@@ -31,8 +31,17 @@ export const metadata: Metadata = {
     default: `${env.NEXT_PUBLIC_APP_NAME} — ZVZ Death Regear`,
     template: `%s • ${env.NEXT_PUBLIC_APP_NAME}`,
   },
-  description:
-    "Guild-run regear management for Albion Online ZVZ. Submit deaths, track replacements, and coordinate crafting.",
+  description: "One Class",
+  openGraph: {
+    title: env.NEXT_PUBLIC_APP_NAME,
+    description: "One Class",
+    siteName: "One Class",
+  },
+  twitter: {
+    card: "summary",
+    title: env.NEXT_PUBLIC_APP_NAME,
+    description: "One Class",
+  },
   applicationName: env.NEXT_PUBLIC_APP_NAME,
   icons: {
     icon: [{ url: "/images/oc-logo-icon.png", type: "image/png", sizes: "192x192" }],

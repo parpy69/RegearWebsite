@@ -56,8 +56,8 @@ export function UserCategoryRoles({
   }
 
   return (
-    <div className="space-y-1.5" title={disabled ? disabledReason : undefined}>
-      <p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+    <div title={disabled ? disabledReason : undefined}>
+      <p className="mb-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:hidden">
         Thread roles
       </p>
       <div className="flex flex-wrap gap-1.5">
@@ -71,7 +71,7 @@ export function UserCategoryRoles({
               onClick={() => toggle(c.id)}
               aria-pressed={on}
               className={cn(
-                "rounded-md border px-2 py-0.5 text-[0.7rem] font-semibold uppercase tracking-wider transition",
+                "h-9 rounded-md border px-2 text-[0.7rem] font-semibold uppercase tracking-wider transition",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                 "disabled:cursor-not-allowed disabled:opacity-50",
                 on
@@ -84,7 +84,7 @@ export function UserCategoryRoles({
           );
         })}
       </div>
-      {error ? <span className="text-xs text-destructive">{error}</span> : null}
+      {error ? <span className="mt-1 block text-xs text-destructive">{error}</span> : null}
     </div>
   );
 }

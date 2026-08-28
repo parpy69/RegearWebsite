@@ -126,13 +126,8 @@ export default async function OfficerOverview() {
                 <Card className="h-full transition-colors hover:border-primary/60">
                   <CardContent className="space-y-3 py-4">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="text-[0.65rem] uppercase tracking-widest text-muted-foreground">
-                          {category.slug}
-                        </div>
-                        <div className="text-base font-semibold text-foreground">
-                          {category.name}
-                        </div>
+                      <div className="text-base font-semibold text-foreground">
+                        {category.name}
                       </div>
                       <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
                     </div>
