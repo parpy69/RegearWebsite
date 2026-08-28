@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { UploadCloud, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+  blobUploadsEnabled,
+  uploadMediaViaBlob,
+} from "@/lib/client-upload";
 
 const ACCEPT = ["image/png", "image/jpeg", "image/webp"] as const;
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -72,9 +76,20 @@ export function VerificationForm({ albionName, wasRejected }: Props) {
     setSubmitting(true);
     setError(null);
     try {
-      const body = new FormData();
-      body.append("screenshot", file);
-      const res = await fetch("/api/verification", { method: "POST", body });
+      let res: Response;
+      if (blobUploadsEnabled()) {
+        const screenshotUrl = await uploadMediaViaBlob(file, "verifications");
+        res = await fetch("/api/verification", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ screenshotUrl }),
+        });
+      } else {
+        const body = new FormData();
+        body.append("screenshot", file);
+        res = await fetch("/api/verification", { method: "POST", body });
+      }
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as
           | { error?: { message?: string } }
@@ -86,8 +101,8 @@ export function VerificationForm({ albionName, wasRejected }: Props) {
       // The server component reads the DB on refresh — it'll flip into the
       // "submitted, waiting for review" branch.
       router.refresh();
-    } catch {
-      setError("Network error. Try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error. Try again.");
       setSubmitting(false);
     }
   }

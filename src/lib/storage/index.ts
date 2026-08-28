@@ -1,15 +1,12 @@
 /**
  * Storage layer entry point.
  *
- * The rest of the app calls `getStorage()` and never sees a concrete driver.
- * Adding S3/R2/GCS is a one-file change: implement `StorageProvider`, extend
- * the `STORAGE_DRIVER` enum in `src/lib/env.ts`, and add a case here.
- *
- * On Vercel the filesystem is read-only, so we default to the `db` driver
- * (Postgres / Neon) unless STORAGE_DRIVER is set explicitly.
+ * Drivers: `local` (disk), `db` (Postgres), `blob` (Vercel Blob).
+ * Default: blob when BLOB_READ_WRITE_TOKEN is set, else db on Vercel, else local.
  */
 
 import { env } from "@/lib/env";
+import { BlobStorageProvider } from "./blob";
 import { DbStorageProvider } from "./db";
 import { LocalStorageProvider } from "./local";
 import type { StorageProvider } from "./types";
@@ -24,6 +21,9 @@ export function getStorage(): StorageProvider {
       return cached;
     case "db":
       cached = new DbStorageProvider();
+      return cached;
+    case "blob":
+      cached = new BlobStorageProvider();
       return cached;
     default: {
       const _exhaustive: never = env.STORAGE_DRIVER;

@@ -59,20 +59,44 @@ export const POST = withSession(async (req, { session }) => {
   }
 
   const contentType = req.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().startsWith("multipart/form-data")) {
-    return jsonError(415, "Expected multipart/form-data");
+  const isMultipart = contentType.toLowerCase().startsWith("multipart/form-data");
+  const isJson = contentType.toLowerCase().includes("application/json");
+
+  if (!isMultipart && !isJson) {
+    return jsonError(415, "Expected multipart/form-data or application/json");
   }
 
-  let form: FormData;
-  try {
-    form = await req.formData();
-  } catch {
-    return jsonError(400, "Invalid multipart body");
-  }
+  let file: File | null = null;
+  let preUploadedUrl: string | null = null;
 
-  const file = form.get("screenshot");
-  if (!(file instanceof File) || file.size === 0) {
-    return jsonError(400, "Screenshot is required");
+  if (isJson) {
+    const body = (await req.json().catch(() => null)) as
+      | { screenshotUrl?: string }
+      | null;
+    if (
+      body?.screenshotUrl &&
+      body.screenshotUrl.startsWith("/api/uploads/verifications/")
+    ) {
+      preUploadedUrl = body.screenshotUrl;
+    } else {
+      return jsonError(400, "screenshotUrl is required");
+    }
+  } else {
+    let form: FormData;
+    try {
+      form = await req.formData();
+    } catch {
+      return jsonError(400, "Invalid multipart body");
+    }
+    const raw = form.get("screenshot");
+    if (raw instanceof File && raw.size > 0) file = raw;
+    const urlField = form.get("screenshotUrl");
+    if (typeof urlField === "string" && urlField.startsWith("/api/uploads/verifications/")) {
+      preUploadedUrl = urlField;
+    }
+    if (!file && !preUploadedUrl) {
+      return jsonError(400, "Screenshot is required");
+    }
   }
 
   const existing = await findLatestForUser(session.user.id);
@@ -87,9 +111,14 @@ export const POST = withSession(async (req, { session }) => {
     });
   }
 
-  let stored: { url: string } | null = null;
+  let stored: { url: string } | null = preUploadedUrl
+    ? { url: preUploadedUrl }
+    : null;
   try {
-    stored = await saveVerificationScreenshot(file);
+    if (!stored && file) {
+      stored = await saveVerificationScreenshot(file);
+    }
+    if (!stored) return jsonError(400, "Screenshot is required");
     const created = await createMembershipRequest({
       userId: session.user.id,
       ignAtRequest: session.user.albionName,
@@ -98,7 +127,7 @@ export const POST = withSession(async (req, { session }) => {
     return jsonOk({ request: created }, 201);
   } catch (err) {
     // Best-effort cleanup — don't leave orphaned bytes if the DB write fails.
-    if (stored) {
+    if (stored && !preUploadedUrl) {
       await deleteByUrl(stored.url).catch(() => {
         // Swallow — orphan is preferable to masking the real error.
       });

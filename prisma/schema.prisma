@@ -283,7 +283,10 @@ model MediaObject {
   key       String
   mime      String
   size      Int
-  data      Bytes
+  /** Inline bytes for the `db` driver. Null when `remoteUrl` is set (blob/R2). */
+  data      Bytes?
+  /** External object URL for the `blob` driver (Vercel Blob / R2 / S3). */
+  remoteUrl String?
   createdAt DateTime @default(now())
 
   @@unique([kind, key])

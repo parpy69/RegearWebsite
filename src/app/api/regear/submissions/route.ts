@@ -55,10 +55,15 @@ export const POST = withAuth(async (req, { session }) => {
   const screenshots = screenshotFields.filter(
     (f): f is File => f instanceof File && f.size > 0,
   );
-  if (screenshots.length === 0) {
+  const preUploadedScreenshots = form
+    .getAll("screenshotUrl")
+    .filter((u): u is string => typeof u === "string" && u.startsWith("/api/uploads/screenshots/"));
+
+  if (screenshots.length === 0 && preUploadedScreenshots.length === 0) {
     return jsonError(400, "At least one death screenshot is required.");
   }
-  if (screenshots.length > MAX_SCREENSHOTS_PER_SUBMISSION) {
+  const totalShots = screenshots.length + preUploadedScreenshots.length;
+  if (totalShots > MAX_SCREENSHOTS_PER_SUBMISSION) {
     return jsonError(
       400,
       `Too many screenshots (max ${MAX_SCREENSHOTS_PER_SUBMISSION}).`,
@@ -67,9 +72,16 @@ export const POST = withAuth(async (req, { session }) => {
 
   const videoField = form.get("video");
   const videoFile = videoField instanceof File && videoField.size > 0 ? videoField : null;
+  const preUploadedVideo =
+    typeof form.get("videoUrl") === "string" &&
+    String(form.get("videoUrl")).startsWith("/api/uploads/videos/")
+      ? String(form.get("videoUrl"))
+      : null;
 
-  const savedScreenshotUrls: string[] = [];
-  let savedVideo: { url: string } | null = null;
+  const savedScreenshotUrls: string[] = [...preUploadedScreenshots];
+  let savedVideo: { url: string } | null = preUploadedVideo
+    ? { url: preUploadedVideo }
+    : null;
   try {
     for (const shot of screenshots) {
       const saved = await saveScreenshot(shot);
@@ -77,9 +89,15 @@ export const POST = withAuth(async (req, { session }) => {
     }
     if (videoFile) savedVideo = await saveVideo(videoFile);
   } catch (err) {
-    // Roll back partial uploads so we don't orphan bytes on disk.
-    for (const url of savedScreenshotUrls) await deleteByUrl(url).catch(() => {});
-    if (savedVideo) await deleteByUrl(savedVideo.url).catch(() => {});
+    // Roll back only files we uploaded in this request (not pre-registered blob URLs).
+    for (const url of savedScreenshotUrls) {
+      if (!preUploadedScreenshots.includes(url)) {
+        await deleteByUrl(url).catch(() => {});
+      }
+    }
+    if (savedVideo && !preUploadedVideo) {
+      await deleteByUrl(savedVideo.url).catch(() => {});
+    }
     if (err instanceof UploadError) return jsonError(400, err.message);
     throw err;
   }
@@ -97,9 +115,15 @@ export const POST = withAuth(async (req, { session }) => {
     });
     return jsonOk({ submission: withRelations }, 201);
   } catch (err) {
-    // Business-logic failure → clean up the media we just wrote.
-    for (const url of savedScreenshotUrls) await deleteByUrl(url).catch(() => {});
-    if (savedVideo) await deleteByUrl(savedVideo.url).catch(() => {});
+    // Business-logic failure → clean up media uploaded in this request only.
+    for (const url of savedScreenshotUrls) {
+      if (!preUploadedScreenshots.includes(url)) {
+        await deleteByUrl(url).catch(() => {});
+      }
+    }
+    if (savedVideo && !preUploadedVideo) {
+      await deleteByUrl(savedVideo.url).catch(() => {});
+    }
     if (err instanceof SubmissionError) return jsonError(err.status, err.message);
     throw err;
   }

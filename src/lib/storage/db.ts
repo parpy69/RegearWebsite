@@ -48,6 +48,7 @@ export class DbStorageProvider implements StorageProvider {
       select: { data: true, mime: true, size: true },
     });
     if (!row) return null;
+    if (!row.data) return null;
     return { bytes: Buffer.from(row.data), mime: row.mime, size: row.size };
   }
 

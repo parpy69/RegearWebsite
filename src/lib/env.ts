@@ -100,19 +100,31 @@ const serverSchema = z.object({
   /**
    * Storage driver for uploads.
    *   - `local` — disk under UPLOAD_DIR (dev / VPS with persistent disk)
-   *   - `db`    — Postgres MediaObject rows (Vercel / serverless)
-   * Defaults to `db` when running on Vercel, otherwise `local`.
+   *   - `db`    — Postgres MediaObject rows (fine for small images)
+   *   - `blob`  — Vercel Blob (needed for large videos on Vercel)
+   * Defaults: blob when BLOB_READ_WRITE_TOKEN is set, else db on Vercel, else local.
    */
-  STORAGE_DRIVER: z.enum(["local", "db"]).default(
-    process.env.VERCEL ? "db" : "local",
+  STORAGE_DRIVER: z.enum(["local", "db", "blob"]).default(
+    process.env.BLOB_READ_WRITE_TOKEN
+      ? "blob"
+      : process.env.VERCEL
+        ? "db"
+        : "local",
   ),
   /** Where the `local` driver writes files. Defaults to <repo>/uploads. */
   UPLOAD_DIR: z.string().optional(),
+  /** Present when a Vercel Blob store is linked — also enables client uploads. */
+  BLOB_READ_WRITE_TOKEN: z.string().optional(),
 });
 
 const clientSchema = z.object({
   NEXT_PUBLIC_APP_NAME: z.string().default("REGEAR"),
   NEXT_PUBLIC_APP_URL: z.string().url(),
+  /** When true, clients upload media straight to Vercel Blob (large videos). */
+  NEXT_PUBLIC_USE_BLOB: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => v === "true"),
 });
 
 // NEXT_PUBLIC_* vars must be referenced explicitly so Next.js can inline them
@@ -120,6 +132,9 @@ const clientSchema = z.object({
 const clientRaw = {
   NEXT_PUBLIC_APP_NAME: emptyToUndefined(process.env.NEXT_PUBLIC_APP_NAME),
   NEXT_PUBLIC_APP_URL: defaultPublicAppUrl(),
+  NEXT_PUBLIC_USE_BLOB:
+    process.env.NEXT_PUBLIC_USE_BLOB ??
+    (process.env.BLOB_READ_WRITE_TOKEN ? "true" : "false"),
 };
 
 const serverRaw = {

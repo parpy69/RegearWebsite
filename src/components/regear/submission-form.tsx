@@ -13,6 +13,10 @@ import {
   type ScreenshotSelection,
 } from "@/components/regear/screenshot-upload";
 import { VideoUpload } from "@/components/regear/video-upload";
+import {
+  blobUploadsEnabled,
+  uploadMediaViaBlob,
+} from "@/lib/client-upload";
 
 export interface SubmissionFormInitial {
   id?: string;
@@ -75,7 +79,6 @@ export function SubmissionForm({
 
     setSubmitting(true);
     try {
-      const form = new FormData();
       const itemsPayload = items.map((i) => ({
         itemId: i.itemId,
         tier: i.tier,
@@ -96,21 +99,35 @@ export function SubmissionForm({
         deathTime: deathTime.trim() || null,
         keepScreenshotIds: screenshots.keepIds,
       };
+
+      const form = new FormData();
       form.append("metadata", JSON.stringify(isEdit ? metaEdit : metaCreate));
-      for (const f of screenshots.newFiles) form.append("screenshot", f);
-      if (video) form.append("video", video);
       if (isEdit && videoCleared && !video) form.append("clearVideo", "true");
 
-      // Vercel serverless request body cap is ~4.5 MB on Hobby. Fail fast
-      // with a readable message instead of hanging until the platform kills us.
-      let approxBytes = 0;
-      for (const f of screenshots.newFiles) approxBytes += f.size;
-      if (video) approxBytes += video.size;
-      if (approxBytes > 4 * 1024 * 1024) {
-        setError(
-          `Upload too large (${(approxBytes / 1024 / 1024).toFixed(1)} MB). Keep screenshots under ~4 MB total on the live site (compress / fewer shots).`,
-        );
-        return;
+      const useBlob = blobUploadsEnabled();
+      if (useBlob) {
+        for (const f of screenshots.newFiles) {
+          const url = await uploadMediaViaBlob(f, "screenshots");
+          form.append("screenshotUrl", url);
+        }
+        if (video) {
+          const url = await uploadMediaViaBlob(video, "videos");
+          form.append("videoUrl", url);
+        }
+      } else {
+        for (const f of screenshots.newFiles) form.append("screenshot", f);
+        if (video) form.append("video", video);
+
+        // Without Blob, Vercel serverless caps the request body ~4.5 MB.
+        let approxBytes = 0;
+        for (const f of screenshots.newFiles) approxBytes += f.size;
+        if (video) approxBytes += video.size;
+        if (approxBytes > 4 * 1024 * 1024) {
+          setError(
+            `Upload too large (${(approxBytes / 1024 / 1024).toFixed(1)} MB). Enable Vercel Blob, or compress screenshots under ~4 MB total.`,
+          );
+          return;
+        }
       }
 
       const res = await fetch(
@@ -141,8 +158,10 @@ export function SubmissionForm({
 
       router.push(threadHref);
       router.refresh();
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Network error. Please try again.",
+      );
     } finally {
       setSubmitting(false);
     }
