@@ -4,6 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { jsonError, jsonOk, parseJson, withMinRole } from "@/lib/api";
 import { normalizeIgn } from "@/lib/ign";
 import { writeAudit } from "@/lib/audit";
+import {
+  SESSION_COOKIE,
+  cookieOptions,
+  signSessionToken,
+} from "@/lib/session";
 
 export const runtime = "nodejs";
 
@@ -25,6 +30,9 @@ type Ctx = { params: Promise<{ id: string }> };
  *
  * A rename that only changes case (e.g. "parpy" → "Parpy") is allowed —
  * `normalizedIgn` stays the same but the display name updates.
+ *
+ * Renaming yourself is allowed; we re-mint the session cookie so the header
+ * JWT picks up the new IGN immediately.
  */
 export const PATCH = withMinRole<Ctx>(
   UserRole.ADMIN,
@@ -83,7 +91,23 @@ export const PATCH = withMinRole<Ctx>(
         metadata: { from: target.albionName, to: updated.albionName },
       });
 
-      return jsonOk({ user: updated });
+      const res = jsonOk({ user: updated });
+
+      if (session.user.id === updated.id) {
+        const { token, expiresAt } = await signSessionToken({
+          userId: updated.id,
+          role: updated.role,
+          status: updated.status,
+          albionName: updated.albionName,
+        });
+        const maxAge = Math.max(
+          1,
+          Math.floor((expiresAt.getTime() - Date.now()) / 1000),
+        );
+        res.cookies.set(SESSION_COOKIE, token, cookieOptions(maxAge));
+      }
+
+      return res;
     } catch (err) {
       if (
         err instanceof Prisma.PrismaClientKnownRequestError &&
