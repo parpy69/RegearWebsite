@@ -39,6 +39,31 @@ async function seedCategories() {
 
 async function seedItems() {
   console.log(`\nSeeding ${ITEM_SEEDS.length} items...`);
+
+  // Explicit renames so existing rows (and their submission FKs) keep their id.
+  const renames: { from: string; to: string }[] = [
+    { from: "golem", to: "Earthrune" },
+  ];
+  for (const r of renames) {
+    const row = await prisma.item.findUnique({
+      where: { normalizedName: r.from },
+    });
+    if (!row) continue;
+    const nextNorm = normalizeItemName(r.to);
+    const clash = await prisma.item.findUnique({
+      where: { normalizedName: nextNorm },
+    });
+    if (clash && clash.id !== row.id) {
+      console.log(`  ⚠ skip rename ${row.name} → ${r.to} (target already exists)`);
+      continue;
+    }
+    await prisma.item.update({
+      where: { id: row.id },
+      data: { name: r.to, normalizedName: nextNorm },
+    });
+    console.log(`  ✓ renamed ${row.name} → ${r.to}`);
+  }
+
   const allowed = new Set(ITEM_SEEDS.map((s) => normalizeItemName(s.name)));
   for (const seed of ITEM_SEEDS) {
     await prisma.item.upsert({
