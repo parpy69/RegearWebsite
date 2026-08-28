@@ -25,6 +25,8 @@ interface SubmissionCardProps {
   currentUserId: string;
   /** If true, render the inline approve/reject/regear controls. */
   showReviewControls?: boolean;
+  /** Admin-only reopen control inside the review bar. */
+  canReopen?: boolean;
 }
 
 export function SubmissionCard({
@@ -32,6 +34,7 @@ export function SubmissionCard({
   editHref,
   currentUserId,
   showReviewControls,
+  canReopen,
 }: SubmissionCardProps) {
   const lightbox = useMediaLightbox();
   const isMine = submission.submitterId === currentUserId;
@@ -146,6 +149,7 @@ export function SubmissionCard({
               submissionId={submission.id}
               status={submission.status}
               reviewNote={submission.reviewNote}
+              canReopen={canReopen}
             />
           ) : null}
         </CardContent>

@@ -441,6 +441,12 @@ export async function reviewSubmission(
   if (!existing) throw new SubmissionError(404, "Submission not found.");
 
   const clearing = input.status === "PENDING";
+  if (clearing && reviewer.role !== "ADMIN") {
+    throw new SubmissionError(
+      403,
+      "Only admins can reopen a reviewed submission.",
+    );
+  }
   return prisma.regearSubmission.update({
     where: { id },
     data: {

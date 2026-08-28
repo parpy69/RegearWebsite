@@ -12,6 +12,8 @@ interface Props {
   submissionId: string;
   status: Status;
   reviewNote?: string | null;
+  /** Reopen (status → PENDING) is admin-only. Officers keep Approve/Reject/Edit. */
+  canReopen?: boolean;
 }
 
 /**
@@ -19,7 +21,12 @@ interface Props {
  * server, then triggers a router refresh so the page's Server Components
  * re-run and every dashboard/thread/summary shows the new numbers.
  */
-export function OfficerReviewBar({ submissionId, status, reviewNote }: Props) {
+export function OfficerReviewBar({
+  submissionId,
+  status,
+  reviewNote,
+  canReopen = false,
+}: Props) {
   const router = useRouter();
   const [note, setNote] = useState(reviewNote ?? "");
   const [showNote, setShowNote] = useState(false);
@@ -87,7 +94,7 @@ export function OfficerReviewBar({ submissionId, status, reviewNote }: Props) {
         <div className="flex flex-wrap gap-1.5">
           {btn("Approve", <CheckCircle2 className="h-3.5 w-3.5" />, "APPROVED", "success")}
           {btn("Reject", <XCircle className="h-3.5 w-3.5" />, "REJECTED", "danger")}
-          {status !== "PENDING"
+          {canReopen && status !== "PENDING"
             ? btn("Reopen", <Undo2 className="h-3.5 w-3.5" />, "PENDING", "muted")
             : null}
           <Button

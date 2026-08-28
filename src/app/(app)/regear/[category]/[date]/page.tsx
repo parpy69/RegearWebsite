@@ -72,6 +72,7 @@ export default async function ThreadPage({
   const thread = result?.thread ?? null;
 
   const isOfficer = hasAtLeastRole(session.user.role, "OFFICER");
+  const isAdmin = session.user.role === "ADMIN";
   // Members only see their own submissions in a thread — keeps the page
   // focused on tracking *my* regears. Officers/admins still see everything.
   const [submissions, tally] = thread
@@ -180,6 +181,7 @@ export default async function ThreadPage({
                 editHref={editHref}
                 currentUserId={session.user.id}
                 showReviewControls={isOfficer}
+                canReopen={isAdmin}
               />
             );
           })}

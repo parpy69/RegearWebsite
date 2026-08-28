@@ -63,6 +63,8 @@ const STATUS_META: Record<
 interface Props {
   submission: SubmissionWithRelations;
   editHref: string;
+  /** Admin-only reopen. Officers keep Approve/Reject/Edit/Delete. */
+  canReopen?: boolean;
 }
 
 /**
@@ -74,7 +76,11 @@ interface Props {
  * `router.refresh()` — the parent page re-runs and every tally updates
  * automatically from the DB.
  */
-export function OfficerSubmissionCard({ submission, editHref }: Props) {
+export function OfficerSubmissionCard({
+  submission,
+  editHref,
+  canReopen = false,
+}: Props) {
   const router = useRouter();
   const lightbox = useMediaLightbox();
   const confirm = useConfirm();
@@ -322,7 +328,7 @@ export function OfficerSubmissionCard({ submission, editHref }: Props) {
               "REJECTED",
               "danger",
             )}
-            {status !== "PENDING"
+            {canReopen && status !== "PENDING"
               ? actionBtn(
                   "Reopen",
                   <Undo2 className="h-3.5 w-3.5" />,
