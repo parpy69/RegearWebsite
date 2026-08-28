@@ -37,7 +37,7 @@ export function MobileNav({
 
       <div
         className={cn(
-          "fixed inset-x-0 top-16 z-40 origin-top border-b border-border bg-background/95 backdrop-blur transition-all",
+          "fixed inset-x-0 top-[4.25rem] z-40 origin-top border-b border-border bg-background/95 backdrop-blur transition-all",
           open ? "opacity-100 translate-y-0" : "pointer-events-none -translate-y-2 opacity-0",
         )}
       >

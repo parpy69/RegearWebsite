@@ -42,6 +42,18 @@ export function formatSubmissionStatusLabel(status: SubmissionStatus | string): 
   return status.toLowerCase();
 }
 
+/** e.g. "Approved by Skadi" / "Denied by Skadi" — null when still pending. */
+export function formatReviewActionBy(
+  status: SubmissionStatus | string,
+  reviewerName: string | null | undefined,
+): string | null {
+  if (!reviewerName) return null;
+  if (status === "APPROVED") return `Approved by ${reviewerName}`;
+  if (status === "REJECTED") return `Denied by ${reviewerName}`;
+  if (status === "REGEARED") return `Marked regeared by ${reviewerName}`;
+  return null;
+}
+
 export const submissionItemSchema = z.object({
   itemId: z.string().min(1, "itemId is required"),
   tier: z.coerce
@@ -230,6 +242,9 @@ export async function createSubmission(
 export const submissionInclude = {
   submitter: {
     select: { id: true, albionName: true, role: true, avatarUrl: true },
+  },
+  reviewedBy: {
+    select: { id: true, albionName: true },
   },
   regearThread: {
     include: { category: true },

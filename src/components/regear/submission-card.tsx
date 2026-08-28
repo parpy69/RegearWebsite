@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
 import { OfficerReviewBar } from "@/components/regear/officer-review-bar";
 import {
+  formatReviewActionBy,
   formatSubmissionStatusLabel,
   type SubmissionWithRelations,
 } from "@/lib/submissions";
@@ -44,6 +45,10 @@ export function SubmissionCard({
   const canEdit = Boolean(editHref);
   const tone = STATUS_TONE[submission.status] ?? "muted";
   const totalUnits = submission.items.reduce((n, i) => n + i.quantity, 0);
+  const reviewAction = formatReviewActionBy(
+    submission.status,
+    submission.reviewedBy?.albionName,
+  );
   const submittedAt = new Date(submission.createdAt).toLocaleString(undefined, {
     hour: "2-digit",
     minute: "2-digit",
@@ -145,12 +150,25 @@ export function SubmissionCard({
           ) : null}
 
           {submission.reviewNote && !showReviewControls ? (
-            <p className="mt-3 whitespace-pre-wrap rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-primary/90">
-              <span className="mr-1 font-semibold uppercase tracking-widest">
-                Officer note
-              </span>
-              {submission.reviewNote}
-            </p>
+            <div className="mt-3 space-y-1 rounded-md border border-primary/30 bg-primary/5 px-3 py-2">
+              {reviewAction ? (
+                <p className="text-xs text-muted-foreground">{reviewAction}</p>
+              ) : submission.reviewedBy?.albionName ? (
+                <p className="text-xs text-muted-foreground">
+                  Note by {submission.reviewedBy.albionName}
+                </p>
+              ) : null}
+              <p className="whitespace-pre-wrap text-xs text-primary/90">
+                <span className="mr-1 uppercase tracking-widest text-primary/60">
+                  Officer note
+                </span>
+                {submission.reviewNote}
+              </p>
+            </div>
+          ) : null}
+
+          {!submission.reviewNote && !showReviewControls && reviewAction ? (
+            <p className="mt-3 text-xs text-muted-foreground">{reviewAction}</p>
           ) : null}
 
           <div className="mt-3 text-[0.65rem] uppercase tracking-widest text-muted-foreground/60">
@@ -163,6 +181,7 @@ export function SubmissionCard({
               submissionId={submission.id}
               status={submission.status}
               reviewNote={submission.reviewNote}
+              reviewerName={submission.reviewedBy?.albionName}
               canReopen={canReopen}
             />
           ) : null}

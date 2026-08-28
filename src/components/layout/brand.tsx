@@ -5,15 +5,15 @@ export function Brand({ href = "/regear" }: { href?: string }) {
   return (
     <Link
       href={href}
-      className="group inline-flex items-center"
+      className="group ml-2 inline-flex items-center sm:ml-3"
       aria-label="One Class home"
     >
       <Image
         src="/images/oc-logo.png"
         alt="One Class Death Regear"
-        width={220}
-        height={48}
-        className="h-10 w-auto object-contain"
+        width={280}
+        height={64}
+        className="h-12 w-auto object-contain sm:h-14"
         priority
       />
     </Link>

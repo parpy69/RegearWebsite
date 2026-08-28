@@ -21,7 +21,10 @@ import {
 import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
-import type { SubmissionWithRelations } from "@/lib/submissions";
+import {
+  formatReviewActionBy,
+  type SubmissionWithRelations,
+} from "@/lib/submissions";
 
 type Status = "PENDING" | "APPROVED" | "REJECTED" | "REGEARED";
 
@@ -92,6 +95,10 @@ export function OfficerSubmissionCard({
 
   const status = submission.status as Status;
   const meta = STATUS_META[status];
+  const reviewAction = formatReviewActionBy(
+    status,
+    submission.reviewedBy?.albionName,
+  );
 
   useEffect(() => {
     setNote(submission.reviewNote ?? "");
@@ -327,12 +334,25 @@ export function OfficerSubmissionCard({
           ) : null}
 
           {submission.reviewNote && !noteOpen ? (
-            <p className="whitespace-pre-wrap rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-primary/90">
-              <span className="mr-1 font-semibold uppercase tracking-widest">
-                Officer note
-              </span>
-              {submission.reviewNote}
-            </p>
+            <div className="space-y-1 rounded-md border border-primary/30 bg-primary/5 px-3 py-2">
+              {reviewAction ? (
+                <p className="text-xs text-muted-foreground">{reviewAction}</p>
+              ) : submission.reviewedBy?.albionName ? (
+                <p className="text-xs text-muted-foreground">
+                  Note by {submission.reviewedBy.albionName}
+                </p>
+              ) : null}
+              <p className="whitespace-pre-wrap text-xs text-primary/90">
+                <span className="mr-1 uppercase tracking-widest text-primary/60">
+                  Officer note
+                </span>
+                {submission.reviewNote}
+              </p>
+            </div>
+          ) : null}
+
+          {!submission.reviewNote && !noteOpen && reviewAction ? (
+            <p className="text-xs text-muted-foreground">{reviewAction}</p>
           ) : null}
 
           <div className="flex flex-wrap items-center gap-1.5 border-t border-border/40 pt-3">
