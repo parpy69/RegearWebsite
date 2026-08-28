@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Search, Plus, X } from "lucide-react";
 import { Input, Label } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -58,9 +59,43 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
   const [quantity, setQuantity] = useState(1);
   const [tier, setTier] = useState<number>(DEFAULT_TIER);
   const [highlight, setHighlight] = useState(0);
+  const [mounted, setMounted] = useState(false);
+  const [dropdownRect, setDropdownRect] = useState<{
+    top: number;
+    left: number;
+    width: number;
+  } | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => setMounted(true), []);
+
+  const syncDropdownRect = useCallback(() => {
+    if (!inputRef.current) return;
+    const r = inputRef.current.getBoundingClientRect();
+    setDropdownRect({
+      top: r.bottom + 4,
+      left: r.left,
+      width: r.width,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!showDropdown || pending) {
+      setDropdownRect(null);
+      return;
+    }
+    syncDropdownRect();
+    window.addEventListener("resize", syncDropdownRect);
+    window.addEventListener("scroll", syncDropdownRect, true);
+    return () => {
+      window.removeEventListener("resize", syncDropdownRect);
+      window.removeEventListener("scroll", syncDropdownRect, true);
+    };
+  }, [showDropdown, pending, syncDropdownRect, query, results.length]);
 
   // Debounced search on query change.
   useEffect(() => {
@@ -80,7 +115,7 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/items/search?q=${encodeURIComponent(q)}&limit=12`,
+          `/api/items/search?q=${encodeURIComponent(q)}&limit=8`,
           { signal: controller.signal, credentials: "include" },
         );
         if (!res.ok) throw new Error("Search failed");
@@ -100,13 +135,20 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
     };
   }, [query, pending]);
 
+  // Keep keyboard-highlighted row visible inside the 3-row scroll window.
+  useEffect(() => {
+    if (!showDropdown || !listRef.current) return;
+    const row = listRef.current.children[highlight] as HTMLElement | undefined;
+    row?.scrollIntoView({ block: "nearest" });
+  }, [highlight, showDropdown]);
+
   // Click outside → close dropdown.
   useEffect(() => {
     function onDoc(e: MouseEvent) {
-      if (!containerRef.current) return;
-      if (!containerRef.current.contains(e.target as Node)) {
-        setShowDropdown(false);
-      }
+      const t = e.target as Node;
+      if (containerRef.current?.contains(t)) return;
+      if (dropdownRef.current?.contains(t)) return;
+      setShowDropdown(false);
     }
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
@@ -250,7 +292,7 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
               ref={inputRef}
               autoComplete="off"
               disabled={disabled}
-              placeholder="e.g. Demonfang, Royal Jacket..."
+              placeholder="e.g. Kingmaker, Merc Jacket..."
               className="pl-9 pr-10"
               value={query}
               onChange={(e) => {
@@ -270,40 +312,65 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
                 <X className="h-4 w-4" />
               </button>
             ) : null}
-            {showDropdown && !pending ? (
-              <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-md border border-border bg-surface-raised shadow-xl">
-                {loading ? (
-                  <div className="px-3 py-2 text-sm text-muted-foreground">Searching…</div>
-                ) : results.length === 0 ? (
-                  <div className="px-3 py-2 text-sm text-muted-foreground">
-                    No items match “{query}”. Ask an officer to add it.
-                  </div>
-                ) : (
-                  <ul className="py-1">
-                    {results.map((item, idx) => (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onMouseEnter={() => setHighlight(idx)}
-                          onClick={() => pickResult(item)}
-                          className={cn(
-                            "flex w-full items-center justify-between px-3 py-2 text-left text-sm transition-colors",
-                            idx === highlight
-                              ? "bg-primary/15 text-foreground"
-                              : "text-foreground/90 hover:bg-surface/70",
-                          )}
+            {mounted && showDropdown && !pending && dropdownRect
+              ? createPortal(
+                  <div
+                    ref={dropdownRef}
+                    role="listbox"
+                    aria-label="Item suggestions"
+                    style={{
+                      position: "fixed",
+                      top: dropdownRect.top,
+                      left: dropdownRect.left,
+                      width: dropdownRect.width,
+                    }}
+                    className="z-[100] overflow-hidden rounded-md border border-border bg-surface-raised shadow-xl"
+                  >
+                    {loading ? (
+                      <div className="px-3 py-2 text-sm text-muted-foreground">
+                        Searching…
+                      </div>
+                    ) : results.length === 0 ? (
+                      <div className="px-3 py-2 text-sm text-muted-foreground">
+                        No items match “{query}”. Ask an officer to add it.
+                      </div>
+                    ) : (
+                      <>
+                        <ul
+                          ref={listRef}
+                          className="max-h-[7.125rem] overflow-y-auto overscroll-contain py-0.5 [scrollbar-width:thin]"
                         >
-                          <span className="font-medium">{item.name}</span>
-                          <span className="text-xs uppercase tracking-widest text-muted-foreground">
-                            {item.slot ?? item.itemType ?? ""}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ) : null}
+                          {results.map((item, idx) => (
+                            <li key={item.id}>
+                              <button
+                                type="button"
+                                role="option"
+                                aria-selected={idx === highlight}
+                                onMouseEnter={() => setHighlight(idx)}
+                                onClick={() => pickResult(item)}
+                                className={cn(
+                                  "block w-full truncate px-3 py-1.5 text-left text-sm transition-colors",
+                                  idx === highlight
+                                    ? "bg-primary/15 text-foreground"
+                                    : "text-foreground/90 hover:bg-surface/70",
+                                )}
+                              >
+                                <span className="font-medium">{item.name}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                        {results.length > 3 ? (
+                          <div className="border-t border-border/60 px-3 py-1 text-[0.65rem] text-muted-foreground">
+                            {results.length} matches — scroll for more
+                          </div>
+                        ) : null}
+                      </>
+                    )}
+                  </div>,
+                  document.body,
+                )
+              : null}
           </div>
           <TierSelect
             value={tier}

@@ -75,11 +75,7 @@ export function ItemRequirements({ aggregates }: Props) {
                         {row.item.name}
                       </span>
                       <span className="text-[0.65rem] font-mono uppercase tracking-widest text-muted-foreground/70">
-                        {[
-                          `T${row.tier}`,
-                          row.item.enchantment ? `.${row.item.enchantment}` : null,
-                          row.item.slot,
-                        ]
+                        {[`T${row.tier}`, row.item.enchantment ? `.${row.item.enchantment}` : null]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>

@@ -249,13 +249,13 @@ async function main() {
   await ensureItemsSeeded();
 
   const scythe = await prisma.item.findUnique({
-    where: { normalizedName: normalizeItemName("Infernal Scythe") },
+    where: { normalizedName: normalizeItemName("Soulscythe") },
   });
   const jacket = await prisma.item.findUnique({
-    where: { normalizedName: normalizeItemName("Royal Jacket") },
+    where: { normalizedName: normalizeItemName("Merc Jacket") },
   });
   const boots = await prisma.item.findUnique({
-    where: { normalizedName: normalizeItemName("Soldier Boots") },
+    where: { normalizedName: normalizeItemName("Judicator Boots") },
   });
   if (!scythe || !jacket || !boots) {
     throw new Error("Expected seed items missing — run `npm run db:seed`.");

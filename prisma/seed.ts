@@ -39,6 +39,7 @@ async function seedCategories() {
 
 async function seedItems() {
   console.log(`\nSeeding ${ITEM_SEEDS.length} items...`);
+  const allowed = new Set(ITEM_SEEDS.map((s) => normalizeItemName(s.name)));
   for (const seed of ITEM_SEEDS) {
     await prisma.item.upsert({
       where: { normalizedName: normalizeItemName(seed.name) },
@@ -63,6 +64,21 @@ async function seedItems() {
       },
     });
   }
+
+  // Drop legacy starter-catalog rows that nobody has submitted yet — keeps
+  // autocomplete from surfacing duplicate shorthand vs full-name pairs.
+  const stale = await prisma.item.findMany({
+    where: { normalizedName: { notIn: [...allowed] } },
+    select: { id: true, name: true, _count: { select: { submissionItems: true } } },
+  });
+  const removable = stale.filter((r) => r._count.submissionItems === 0);
+  if (removable.length > 0) {
+    await prisma.item.deleteMany({
+      where: { id: { in: removable.map((r) => r.id) } },
+    });
+    console.log(`  ✓ removed ${removable.length} unused legacy catalog entries`);
+  }
+
   const total = await prisma.item.count();
   console.log(`  ✓ ${total} items in catalog.`);
 }

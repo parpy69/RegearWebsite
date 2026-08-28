@@ -1,10 +1,9 @@
 /**
- * Curated starter catalog of common Albion Online ZVZ items.
+ * ONE CLASS guild regear catalog.
  *
- * This is NOT exhaustive — it's a starting point so the autocomplete has
- * useful hits from day one. Admins can add more items via `/admin/items`
- * (coming soon) and the normalization on `Item.normalizedName` guarantees
- * duplicates are rejected at the DB level.
+ * Names match guild shorthand so members can search exactly what they type
+ * in Discord. Uniqueness is enforced at the DB layer via `normalizedName`
+ * (case-insensitive, whitespace-collapsed).
  */
 
 export interface ItemSeed {
@@ -27,151 +26,183 @@ export interface ItemSeed {
   iconUrl?: string;
 }
 
+const W = { itemType: "weapon" as const, slot: "mainhand" as const };
+const O = { itemType: "weapon" as const, slot: "offhand" as const };
+const H = { itemType: "armor" as const, slot: "head" as const };
+const C = { itemType: "armor" as const, slot: "chest" as const };
+const S = { itemType: "armor" as const, slot: "shoes" as const };
+
+/** Guild regear items — deduped, exact display names from roster. */
 export const ITEM_SEEDS: readonly ItemSeed[] = [
-  // ------------------------------- Weapons --------------------------------
-  // Cursed / DPS
-  { name: "Infernal Scythe", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Great Cursed Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Cursed Skull", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Damnation Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Demonfang", itemType: "weapon", slot: "mainhand", tier: 8 },
+  // ── Maces / Hammers / Arcane ─────────────────────────────────────────────
+  { name: "1H Mace", ...W },
+  { name: "Heavy Mace", ...W },
+  { name: "Bedrock", ...W },
+  { name: "Great Arcane", ...W },
+  { name: "Golem", ...W },
+  { name: "1H Hammer", ...W },
+  { name: "Staff of Balance", ...W },
+  { name: "BMS", ...W },
+  { name: "Incubus Mace", ...W },
+  { name: "1H Arcane", ...W },
+  { name: "Dreadstorm", ...W },
+  { name: "Camlan", ...W },
+  { name: "Morningstar", ...W },
+  { name: "Icicle", ...W },
+  { name: "Grovekeeper", ...W },
+  { name: "TrueBolt Hammer", ...W },
+  { name: "Great Hammer", ...W },
+  { name: "HOJ", ...W },
+  { name: "Forgehammer", ...W },
+  { name: "Polehammer", ...W },
+  { name: "Oathkeeper", ...W },
+  { name: "Locus", ...W },
+  { name: "Realmbreaker", ...W },
 
-  // Fire / DPS
-  { name: "Great Fire Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Infernal Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Wildfire Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Brimstone Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
+  // ── Axes / Swords / Spears / Staves ──────────────────────────────────────
+  { name: "Bearpaws", ...W },
+  { name: "Carioncaller", ...W },
+  { name: "Halberd", ...W },
+  { name: "Carving", ...W },
+  { name: "Galatine Pair", ...W },
+  { name: "Kingmaker", ...W },
+  { name: "Infinity Blade", ...W },
+  { name: "Clarent Blade", ...W },
+  { name: "Heron Spear", ...W },
+  { name: "Daybreaker", ...W },
+  { name: "Riftglaive", ...W },
+  { name: "Quarterstaff", ...W },
+  { name: "Iron Clad", ...W },
+  { name: "Soulscythe", ...W },
+  { name: "Grailseeker", ...W },
+  { name: "Rootbound", ...W },
+  { name: "Primal Staff", ...W },
+  { name: "Lightcaller", ...W },
+  { name: "Stillgaze Staff", ...W },
+  { name: "1H Nature", ...W },
+  { name: "Blight Staff", ...W },
+  { name: "Rampant Staff", ...W },
+  { name: "Forgebark Staff", ...W },
+  { name: "Mistcaller", ...W },
+  { name: "Leering Cane", ...W },
 
-  // Frost / DPS
-  { name: "Great Frost Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Glacial Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Permafrost Prism", itemType: "weapon", slot: "mainhand", tier: 8 },
+  // ── Bows / Crossbows / Daggers ───────────────────────────────────────────
+  { name: "Siegebow", ...W },
+  { name: "Weeping", ...W },
+  { name: "Heavy Crossbow", ...W },
+  { name: "Bloodletter", ...W },
+  { name: "Bridled Fury", ...W },
+  { name: "Wailing Bow", ...W },
+  { name: "Longbow", ...W },
+  { name: "Badon", ...W },
+  { name: "Mistpiercer", ...W },
 
-  // Arcane / Support
-  { name: "Great Arcane Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Enigmatic Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Occult Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Malevolent Locus", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Locus Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
+  // ── Fists / Gauntlets ────────────────────────────────────────────────────
+  { name: "Fist of Ava", ...W },
+  { name: "Ravenstrike", ...W },
+  { name: "Hellfire Hands", ...W },
+  { name: "Ursine Maulers", ...W },
+  { name: "Spiked Gauntlet", ...W },
+  { name: "BattleBracer", ...W },
 
-  // Holy / Healer
-  { name: "Great Holy Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Divine Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Fallen Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Redemption Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Hallowfall", itemType: "weapon", slot: "mainhand", tier: 8 },
+  // ── Cursed / Fire / Frost / Holy / Arcane staves ─────────────────────────
+  { name: "Infernal Staff", ...W },
+  { name: "Brimstone", ...W },
+  { name: "Blazing", ...W },
+  { name: "Dawnsong", ...W },
+  { name: "Flamewalker Staff", ...W },
+  { name: "Great Holy Staff", ...W },
+  { name: "Redemption Staff", ...W },
+  { name: "Fallen Staff", ...W },
+  { name: "Hallowfall", ...W },
+  { name: "Exalted Staff", ...W },
+  { name: "Enigmatic", ...W },
+  { name: "Witchwork", ...W },
+  { name: "Occult", ...W },
+  { name: "Evensong", ...W },
+  { name: "Astral Staff", ...W },
+  { name: "Great Frost Staff", ...W },
+  { name: "Permafrost", ...W },
+  { name: "Hoarfrost", ...W },
+  { name: "Shadowcaller", ...W },
+  { name: "Lifecurse", ...W },
+  { name: "Damnation", ...W },
+  { name: "Rotcaller", ...W },
 
-  // Nature / Healer
-  { name: "Great Nature Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Wild Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Druidic Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Blight Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Rampant Staff", itemType: "weapon", slot: "mainhand", tier: 8 },
+  // ── Offhands ─────────────────────────────────────────────────────────────
+  { name: "Astral Aegis Shield", ...O },
+  { name: "Unbreakable Ward", ...O },
+  { name: "Facebreaker", ...O },
+  { name: "Sarco Shield", ...O },
+  { name: "Energy Shaper", ...O },
+  { name: "Cryptcandle", ...O },
+  { name: "Blueflame Torch", ...O },
+  { name: "Musiak", ...O },
+  { name: "Eye of Secret", ...O },
+  { name: "Timelocked Grimoire", ...O },
 
-  // Melee — swords / axes / maces / hammers
-  { name: "Carving Sword", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Clarent Blade", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Galatine Pair", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Great Axe", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Halberd", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Bloodletter", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Deathgivers", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Great Hammer", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Grovekeeper", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Realmbreaker", itemType: "weapon", slot: "mainhand", tier: 8 },
+  // ── Head ─────────────────────────────────────────────────────────────────
+  { name: "Hellion Hood", ...H },
+  { name: "Assassin Hood", ...H },
+  { name: "Guardian Helmet", ...H },
+  { name: "Soldier Helmet", ...H },
+  { name: "Demon Helmet", ...H },
+  { name: "Merc Hood", ...H },
+  { name: "Mistwalker Hood", ...H },
+  { name: "Stalker Hood", ...H },
+  { name: "Royal Hood", ...H },
+  { name: "Tenacity Hood", ...H },
+  { name: "Judicator Helmet", ...H },
+  { name: "Knight Helmet", ...H },
+  { name: "Scholar Cowl", ...H },
+  { name: "Royal Cowl", ...H },
+  { name: "Druid Cowl", ...H },
+  { name: "Cowl of Purity", ...H },
+  { name: "Feyscale Hat", ...H },
 
-  // Bows / Crossbows
-  { name: "Warbow", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Bow of Badon", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Wailing Bow", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Whispering Bow", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Heavy Crossbow", itemType: "weapon", slot: "mainhand", tier: 8 },
-  { name: "Boltcasters", itemType: "weapon", slot: "mainhand", tier: 8 },
+  // ── Chest ────────────────────────────────────────────────────────────────
+  { name: "Mistwalker Jacket", ...C },
+  { name: "Jacket of Tenacity", ...C },
+  { name: "Hellion Jacket", ...C },
+  { name: "Assassin Jacket", ...C },
+  { name: "Hunter Jacket", ...C },
+  { name: "Merc Jacket", ...C },
+  { name: "Duskweaver Armor", ...C },
+  { name: "Judicator Armor", ...C },
+  { name: "Armor of Valor", ...C },
+  { name: "Demon Armor", ...C },
+  { name: "Royal Armor", ...C },
+  { name: "Guardian Armor", ...C },
+  { name: "Knight Armor", ...C },
+  { name: "Soldier Armor", ...C },
+  { name: "Scholar Robe", ...C },
+  { name: "Cleric Robe", ...C },
+  { name: "Mage Robe", ...C },
+  { name: "Royal Robe", ...C },
+  { name: "Druid Robe", ...C },
+  { name: "Cultist Robe", ...C },
+  { name: "Robe of Purity", ...C },
+  { name: "Feyscale Robe", ...C },
 
-  // Off-hands
-  { name: "Muisak", itemType: "weapon", slot: "offhand", tier: 8 },
-  { name: "Taproot", itemType: "weapon", slot: "offhand", tier: 8 },
-  { name: "Tome of Spells", itemType: "weapon", slot: "offhand", tier: 8 },
-  { name: "Eye of Secrets", itemType: "weapon", slot: "offhand", tier: 8 },
-  { name: "Cryptcandle", itemType: "weapon", slot: "offhand", tier: 8 },
-  { name: "Sarcophagus", itemType: "weapon", slot: "offhand", tier: 8 },
-  { name: "Shield", itemType: "weapon", slot: "offhand", tier: 8 },
-  { name: "Caitiff Shield", itemType: "weapon", slot: "offhand", tier: 8 },
-
-  // ------------------------------- Armor ----------------------------------
-  // Plate (Tank)
-  { name: "Guardian Helmet", itemType: "armor", slot: "head", tier: 8 },
-  { name: "Guardian Armor", itemType: "armor", slot: "chest", tier: 8 },
-  { name: "Guardian Boots", itemType: "armor", slot: "shoes", tier: 8 },
-  { name: "Knight Helmet", itemType: "armor", slot: "head", tier: 8 },
-  { name: "Knight Armor", itemType: "armor", slot: "chest", tier: 8 },
-  { name: "Knight Boots", itemType: "armor", slot: "shoes", tier: 8 },
-  { name: "Soldier Helmet", itemType: "armor", slot: "head", tier: 8 },
-  { name: "Soldier Armor", itemType: "armor", slot: "chest", tier: 8 },
-  { name: "Soldier Boots", itemType: "armor", slot: "shoes", tier: 8 },
-  { name: "Judicator Helmet", itemType: "armor", slot: "head", tier: 8 },
-  { name: "Judicator Armor", itemType: "armor", slot: "chest", tier: 8 },
-  { name: "Judicator Boots", itemType: "armor", slot: "shoes", tier: 8 },
-
-  // Leather (DPS / Support)
-  { name: "Assassin Hood", itemType: "armor", slot: "head", tier: 8 },
-  { name: "Assassin Jacket", itemType: "armor", slot: "chest", tier: 8 },
-  { name: "Assassin Shoes", itemType: "armor", slot: "shoes", tier: 8 },
-  { name: "Mercenary Hood", itemType: "armor", slot: "head", tier: 8 },
-  { name: "Mercenary Jacket", itemType: "armor", slot: "chest", tier: 8 },
-  { name: "Mercenary Shoes", itemType: "armor", slot: "shoes", tier: 8 },
-  { name: "Hunter Hood", itemType: "armor", slot: "head", tier: 8 },
-  { name: "Hunter Jacket", itemType: "armor", slot: "chest", tier: 8 },
-  { name: "Hunter Shoes", itemType: "armor", slot: "shoes", tier: 8 },
-  { name: "Royal Hood", itemType: "armor", slot: "head", tier: 8 },
-  { name: "Royal Jacket", itemType: "armor", slot: "chest", tier: 8 },
-  { name: "Royal Shoes", itemType: "armor", slot: "shoes", tier: 8 },
-  { name: "Specter Hood", itemType: "armor", slot: "head", tier: 8 },
-  { name: "Specter Jacket", itemType: "armor", slot: "chest", tier: 8 },
-  { name: "Specter Shoes", itemType: "armor", slot: "shoes", tier: 8 },
-
-  // Cloth (Caster / Healer)
-  { name: "Cleric Cowl", itemType: "armor", slot: "head", tier: 8 },
-  { name: "Cleric Robe", itemType: "armor", slot: "chest", tier: 8 },
-  { name: "Cleric Sandals", itemType: "armor", slot: "shoes", tier: 8 },
-  { name: "Scholar Cowl", itemType: "armor", slot: "head", tier: 8 },
-  { name: "Scholar Robe", itemType: "armor", slot: "chest", tier: 8 },
-  { name: "Scholar Sandals", itemType: "armor", slot: "shoes", tier: 8 },
-  { name: "Mage Cowl", itemType: "armor", slot: "head", tier: 8 },
-  { name: "Mage Robe", itemType: "armor", slot: "chest", tier: 8 },
-  { name: "Mage Sandals", itemType: "armor", slot: "shoes", tier: 8 },
-  { name: "Druid Cowl", itemType: "armor", slot: "head", tier: 8 },
-  { name: "Druid Robe", itemType: "armor", slot: "chest", tier: 8 },
-  { name: "Druid Sandals", itemType: "armor", slot: "shoes", tier: 8 },
-
-  // ------------------------------- Capes ----------------------------------
-  { name: "Thetford Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Martlock Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Bridgewatch Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Lymhurst Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Fort Sterling Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Caerleon Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Brecilien Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Keeper Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Morgana Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Heretic Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Undead Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Demon Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Elder's Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Avalonian Cape", itemType: "cape", slot: "cape", tier: 8 },
-  { name: "Stalker Cape", itemType: "cape", slot: "cape", tier: 8 },
-
-  // ---------------------------- Consumables -------------------------------
-  { name: "Beef Stew", itemType: "consumable", slot: "food", tier: 8 },
-  { name: "Roast Pork", itemType: "consumable", slot: "food", tier: 8 },
-  { name: "Avalonian Beef Stew", itemType: "consumable", slot: "food", tier: 8 },
-  { name: "Pork Omelette", itemType: "consumable", slot: "food", tier: 8 },
-  { name: "Chicken Sandwich", itemType: "consumable", slot: "food", tier: 8 },
-  { name: "Healing Potion", itemType: "consumable", slot: "potion", tier: 8 },
-  { name: "Resistance Potion", itemType: "consumable", slot: "potion", tier: 8 },
-  { name: "Poison Potion", itemType: "consumable", slot: "potion", tier: 8 },
-  { name: "Sticky Potion", itemType: "consumable", slot: "potion", tier: 8 },
-  { name: "Gigantify Potion", itemType: "consumable", slot: "potion", tier: 8 },
-  { name: "Invisibility Potion", itemType: "consumable", slot: "potion", tier: 8 },
-  { name: "Cleanse Potion", itemType: "consumable", slot: "potion", tier: 8 },
+  // ── Shoes ────────────────────────────────────────────────────────────────
+  { name: "Mistwalker Shoes", ...S },
+  { name: "Shoe of Tenacity", ...S },
+  { name: "Hellion Shoes", ...S },
+  { name: "Royal Shoes", ...S },
+  { name: "Stalker Shoes", ...S },
+  { name: "Hunter Shoes", ...S },
+  { name: "Merc Shoes", ...S },
+  { name: "Boots of Valor", ...S },
+  { name: "Duskweaver Boots", ...S },
+  { name: "Judicator Boots", ...S },
+  { name: "Graveguard Boots", ...S },
+  { name: "Cleric Sandals", ...S },
+  { name: "Scholar Sandals", ...S },
+  { name: "Mage Sandals", ...S },
+  { name: "Royal Sandals", ...S },
+  { name: "Druid Sandals", ...S },
+  { name: "Feyscale Sandals", ...S },
+  { name: "Purity Sandals", ...S },
+  { name: "Cultist Sandals", ...S },
 ] as const;
+

@@ -171,8 +171,8 @@ export function SubmissionForm({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardContent className="py-5">
+      <Card className="overflow-visible">
+        <CardContent className="overflow-visible py-5">
           <ItemPicker value={items} onChange={setItems} disabled={submitting} />
         </CardContent>
       </Card>

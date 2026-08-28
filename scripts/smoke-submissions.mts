@@ -206,19 +206,19 @@ async function main() {
   await ensureItemsSeeded();
 
   // Grab a couple of real item ids for use in submissions.
-  const infernalScythe = await prisma.item.findUnique({
-    where: { normalizedName: normalizeItemName("Infernal Scythe") },
+  const soulscythe = await prisma.item.findUnique({
+    where: { normalizedName: normalizeItemName("Soulscythe") },
   });
-  const royalJacket = await prisma.item.findUnique({
-    where: { normalizedName: normalizeItemName("Royal Jacket") },
+  const mercJacket = await prisma.item.findUnique({
+    where: { normalizedName: normalizeItemName("Merc Jacket") },
   });
-  const soldierBoots = await prisma.item.findUnique({
-    where: { normalizedName: normalizeItemName("Soldier Boots") },
+  const judicatorBoots = await prisma.item.findUnique({
+    where: { normalizedName: normalizeItemName("Judicator Boots") },
   });
-  const eldersCape = await prisma.item.findUnique({
-    where: { normalizedName: normalizeItemName("Elder's Cape") },
+  const clarentBlade = await prisma.item.findUnique({
+    where: { normalizedName: normalizeItemName("Clarent Blade") },
   });
-  if (!infernalScythe || !royalJacket || !soldierBoots || !eldersCape) {
+  if (!soulscythe || !mercJacket || !judicatorBoots || !clarentBlade) {
     throw new Error("Expected seed items missing — run `npm run db:seed` first.");
   }
 
@@ -253,8 +253,8 @@ async function main() {
     ok("search authenticated OK", res.status === 200);
     const data = (await res.json()) as { items: { name: string }[] };
     ok(
-      'search "scy" surfaces Infernal Scythe',
-      data.items.some((i) => i.name === "Infernal Scythe"),
+      'search "scy" surfaces Soulscythe',
+      data.items.some((i) => i.name === "Soulscythe"),
       data.items.map((i) => i.name),
     );
   }
@@ -265,7 +265,7 @@ async function main() {
     const data = (await res.json()) as { items: { name: string }[] };
     ok(
       "search is case-insensitive",
-      data.items.some((i) => i.name === "Royal Jacket"),
+      data.items.some((i) => i.name === "Merc Jacket"),
     );
   }
   {
@@ -283,10 +283,10 @@ async function main() {
       categorySlug: "dps",
       date: today,
       items: [
-        { itemId: infernalScythe.id, quantity: 1 },
-        { itemId: royalJacket.id, quantity: 1 },
-        { itemId: soldierBoots.id, quantity: 1 },
-        { itemId: eldersCape.id, quantity: 1 },
+        { itemId: soulscythe.id, quantity: 1 },
+        { itemId: mercJacket.id, quantity: 1 },
+        { itemId: judicatorBoots.id, quantity: 1 },
+        { itemId: clarentBlade.id, quantity: 1 },
       ],
       notes: "Died in the middle of a pull.",
     });
@@ -336,7 +336,7 @@ async function main() {
     const res = await createSubmission(memberJar, {
       categorySlug: "dps",
       date: today,
-      items: [{ itemId: infernalScythe.id, quantity: 3 }],
+      items: [{ itemId: soulscythe.id, quantity: 3 }],
       notes: "Died three times in one CTA.",
       screenshotCount: 3,
     });
@@ -355,7 +355,7 @@ async function main() {
     const res = await createSubmission(memberJar, {
       categorySlug: "dps",
       date: today,
-      items: [{ itemId: infernalScythe.id, quantity: 1 }],
+      items: [{ itemId: soulscythe.id, quantity: 1 }],
       screenshotCount: 7, // MAX_SCREENSHOTS_PER_SUBMISSION = 6
     });
     ok("over-cap screenshots rejected (400)", res.status === 400, res.status);
@@ -383,7 +383,7 @@ async function main() {
     const res = await createSubmission(memberJar, {
       categorySlug: "dps",
       date: today,
-      items: [{ itemId: infernalScythe.id, quantity: 1 }],
+      items: [{ itemId: soulscythe.id, quantity: 1 }],
       screenshotCount: 0,
     });
     ok("missing screenshot rejected (400)", res.status === 400, res.status);
@@ -392,7 +392,7 @@ async function main() {
     const res = await createSubmission(memberJar, {
       categorySlug: "wizard",
       date: today,
-      items: [{ itemId: infernalScythe.id, quantity: 1 }],
+      items: [{ itemId: soulscythe.id, quantity: 1 }],
     });
     ok("unknown category rejected (400)", res.status === 400, res.status);
   }
@@ -400,7 +400,7 @@ async function main() {
     const res = await createSubmission(memberJar, {
       categorySlug: "dps",
       date: "9999-01-01",
-      items: [{ itemId: infernalScythe.id, quantity: 1 }],
+      items: [{ itemId: soulscythe.id, quantity: 1 }],
     });
     ok("future-dated submission rejected (400)", res.status === 400, res.status);
   }
@@ -410,8 +410,8 @@ async function main() {
   {
     const res = await patchSubmission(memberJar, subId, {
       items: [
-        { itemId: infernalScythe.id, tier: 8, quantity: 2 },
-        { itemId: royalJacket.id, tier: 8, quantity: 1 },
+        { itemId: soulscythe.id, tier: 8, quantity: 2 },
+        { itemId: mercJacket.id, tier: 8, quantity: 1 },
       ],
       notes: "Actually died twice — updated.",
     });
@@ -584,8 +584,8 @@ async function main() {
       body.includes(member.albionName),
     );
     ok(
-      "thread page shows Infernal Scythe on the submission",
-      body.includes("Infernal Scythe"),
+      "thread page shows Soulscythe on the submission",
+      body.includes("Soulscythe"),
     );
     ok(
       "thread page shows the Submit Regear button",
@@ -600,7 +600,7 @@ async function main() {
     const res = await createSubmission(memberJar, {
       categorySlug: "tank",
       date: today,
-      items: [{ itemId: royalJacket.id, quantity: 1 }],
+      items: [{ itemId: mercJacket.id, quantity: 1 }],
       video: tinyVideoBlob("video/mp4"),
     });
     ok("submission with video created (201)", res.status === 201, res.status);
@@ -652,7 +652,7 @@ async function main() {
     const res = await createSubmission(memberJar, {
       categorySlug: "tank",
       date: today,
-      items: [{ itemId: royalJacket.id, quantity: 1 }],
+      items: [{ itemId: mercJacket.id, quantity: 1 }],
       video: tinyVideoBlob("application/octet-stream"),
     });
     ok("bad video MIME rejected (400)", res.status === 400, res.status);
@@ -662,7 +662,7 @@ async function main() {
     const res = await createSubmission(memberJar, {
       categorySlug: "tank",
       date: today,
-      items: [{ itemId: royalJacket.id, quantity: 1 }],
+      items: [{ itemId: mercJacket.id, quantity: 1 }],
       video: oversized,
     });
     ok("oversized video rejected (400)", res.status === 400, res.status);
