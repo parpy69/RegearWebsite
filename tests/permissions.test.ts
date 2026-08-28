@@ -10,6 +10,11 @@ import {
   type Permission,
   type Role,
 } from "@/lib/permissions";
+import {
+  assignableRolesFor,
+  canChangeUserRole,
+  canKickUser,
+} from "@/lib/user-admin";
 
 /**
  * Exhaustive permission matrix. Each row is:
@@ -20,25 +25,26 @@ import {
  * roles at test time.
  */
 const MATRIX: [Permission, Role[]][] = [
-  ["regear:categories:view", ["MEMBER", "OFFICER", "ADMIN"]],
-  ["regear:threads:view", ["MEMBER", "OFFICER", "ADMIN"]],
-  ["submission:create", ["MEMBER", "OFFICER", "ADMIN"]],
-  ["submission:view:own", ["MEMBER", "OFFICER", "ADMIN"]],
-  ["submission:edit:own", ["MEMBER", "OFFICER", "ADMIN"]],
-  ["submission:view:all", ["OFFICER", "ADMIN"]],
-  ["submission:edit:any", ["OFFICER", "ADMIN"]],
-  ["submission:approve", ["OFFICER", "ADMIN"]],
-  ["submission:reject", ["OFFICER", "ADMIN"]],
-  ["submission:mark_regeared", ["OFFICER", "ADMIN"]],
-  ["submission:view_screenshot", ["OFFICER", "ADMIN"]],
-  ["officer:dashboard", ["OFFICER", "ADMIN"]],
-  ["officer:item_totals", ["OFFICER", "ADMIN"]],
-  ["admin:dashboard", ["ADMIN"]],
-  ["admin:users:manage", ["ADMIN"]],
-  ["admin:users:change_role", ["ADMIN"]],
-  ["admin:categories:manage", ["ADMIN"]],
-  ["admin:items:manage", ["ADMIN"]],
-  ["admin:system:manage", ["ADMIN"]],
+  ["regear:categories:view", ["MEMBER", "OFFICER", "ADMIN", "OWNER"]],
+  ["regear:threads:view", ["MEMBER", "OFFICER", "ADMIN", "OWNER"]],
+  ["submission:create", ["MEMBER", "OFFICER", "ADMIN", "OWNER"]],
+  ["submission:view:own", ["MEMBER", "OFFICER", "ADMIN", "OWNER"]],
+  ["submission:edit:own", ["MEMBER", "OFFICER", "ADMIN", "OWNER"]],
+  ["submission:view:all", ["OFFICER", "ADMIN", "OWNER"]],
+  ["submission:edit:any", ["OFFICER", "ADMIN", "OWNER"]],
+  ["submission:approve", ["OFFICER", "ADMIN", "OWNER"]],
+  ["submission:reject", ["OFFICER", "ADMIN", "OWNER"]],
+  ["submission:mark_regeared", ["OFFICER", "ADMIN", "OWNER"]],
+  ["submission:view_screenshot", ["OFFICER", "ADMIN", "OWNER"]],
+  ["officer:dashboard", ["OFFICER", "ADMIN", "OWNER"]],
+  ["officer:item_totals", ["OFFICER", "ADMIN", "OWNER"]],
+  ["admin:dashboard", ["ADMIN", "OWNER"]],
+  ["admin:users:manage", ["ADMIN", "OWNER"]],
+  ["admin:users:change_role", ["ADMIN", "OWNER"]],
+  ["admin:users:manage_admins", ["OWNER"]],
+  ["admin:categories:manage", ["ADMIN", "OWNER"]],
+  ["admin:items:manage", ["ADMIN", "OWNER"]],
+  ["admin:system:manage", ["ADMIN", "OWNER"]],
 ];
 
 describe("permission matrix", () => {
@@ -65,6 +71,12 @@ describe("role inheritance", () => {
     }
   });
 
+  it("OWNER inherits every ADMIN permission", () => {
+    for (const p of permissionsFor("ADMIN")) {
+      expect(can("OWNER", p)).toBe(true);
+    }
+  });
+
   it("MEMBER has NO admin-only permission", () => {
     const adminOnly = permissionsFor("ADMIN").filter(
       (p) => !permissionsFor("OFFICER").includes(p),
@@ -85,7 +97,7 @@ describe("role inheritance", () => {
 });
 
 describe("hasAtLeastRole", () => {
-  it("respects the MEMBER < OFFICER < ADMIN ordering", () => {
+  it("respects the MEMBER < OFFICER < ADMIN < OWNER ordering", () => {
     expect(hasAtLeastRole("MEMBER", "MEMBER")).toBe(true);
     expect(hasAtLeastRole("MEMBER", "OFFICER")).toBe(false);
     expect(hasAtLeastRole("MEMBER", "ADMIN")).toBe(false);
@@ -97,6 +109,10 @@ describe("hasAtLeastRole", () => {
     expect(hasAtLeastRole("ADMIN", "MEMBER")).toBe(true);
     expect(hasAtLeastRole("ADMIN", "OFFICER")).toBe(true);
     expect(hasAtLeastRole("ADMIN", "ADMIN")).toBe(true);
+    expect(hasAtLeastRole("ADMIN", "OWNER")).toBe(false);
+
+    expect(hasAtLeastRole("OWNER", "ADMIN")).toBe(true);
+    expect(hasAtLeastRole("OWNER", "OWNER")).toBe(true);
   });
 
   it("ROLE_LEVELS assign unique ordinals", () => {
@@ -154,5 +170,48 @@ describe("canViewSubmission", () => {
 
   it("OFFICER+ can view all submissions", () => {
     expect(canViewSubmission(officer, submission)).toBe(true);
+  });
+});
+
+describe("user-admin role gates", () => {
+  const owner = { id: "owner", role: "OWNER" as Role };
+  const adminA = { id: "admin-a", role: "ADMIN" as Role };
+  const adminB = { id: "admin-b", role: "ADMIN" as Role };
+  const officer = { id: "off", role: "OFFICER" as Role };
+  const member = { id: "mem", role: "MEMBER" as Role };
+
+  it("admin can move member ↔ officer only", () => {
+    expect(assignableRolesFor("ADMIN", member, adminA.id)).toEqual([
+      "MEMBER",
+      "OFFICER",
+    ]);
+    expect(
+      canChangeUserRole({ actor: adminA, target: member, nextRole: "OFFICER" }).ok,
+    ).toBe(true);
+    expect(
+      canChangeUserRole({ actor: adminA, target: officer, nextRole: "MEMBER" }).ok,
+    ).toBe(true);
+  });
+
+  it("admin cannot demote or kick another admin", () => {
+    expect(
+      canChangeUserRole({ actor: adminA, target: adminB, nextRole: "OFFICER" }).ok,
+    ).toBe(false);
+    expect(canKickUser({ actor: adminA, target: adminB }).ok).toBe(false);
+  });
+
+  it("owner can change admin roles and kick admins", () => {
+    expect(
+      canChangeUserRole({ actor: owner, target: adminB, nextRole: "OFFICER" }).ok,
+    ).toBe(true);
+    expect(canKickUser({ actor: owner, target: adminB }).ok).toBe(true);
+  });
+
+  it("nobody can kick or demote the owner", () => {
+    expect(canKickUser({ actor: adminA, target: owner }).ok).toBe(false);
+    expect(canKickUser({ actor: owner, target: owner }).ok).toBe(false);
+    expect(
+      canChangeUserRole({ actor: adminA, target: owner, nextRole: "ADMIN" }).ok,
+    ).toBe(false);
   });
 });

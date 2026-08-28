@@ -14,6 +14,7 @@ interface Props {
   status: Status;
   reviewNote?: string | null;
   reviewerName?: string | null;
+  noteAuthorName?: string | null;
   /** Reopen (status → PENDING) is admin-only. Officers keep Approve/Deny/Edit. */
   canReopen?: boolean;
 }
@@ -28,6 +29,7 @@ export function OfficerReviewBar({
   status,
   reviewNote,
   reviewerName,
+  noteAuthorName,
   canReopen = false,
 }: Props) {
   const router = useRouter();
@@ -81,8 +83,6 @@ export function OfficerReviewBar({
   }
 
   const reviewAction = formatReviewActionBy(status, reviewerName);
-  const noteAuthor =
-    reviewNote && reviewerName ? `Note by ${reviewerName}` : null;
 
   const btn = (
     label: string,
@@ -128,9 +128,6 @@ export function OfficerReviewBar({
           {reviewAction ? (
             <div className="text-xs text-muted-foreground">{reviewAction}</div>
           ) : null}
-          {noteAuthor ? (
-            <div className="text-xs text-muted-foreground">{noteAuthor}</div>
-          ) : null}
         </div>
         <div className="flex flex-wrap gap-1.5">
           {btn("Approve", <CheckCircle2 className="h-3.5 w-3.5" />, "APPROVED", "success")}
@@ -173,9 +170,7 @@ export function OfficerReviewBar({
         </div>
       ) : reviewNote ? (
         <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">
-          <span className="mr-1 uppercase tracking-widest text-muted-foreground/70">
-            Officer note
-          </span>
+          {noteAuthorName ? `Note by ${noteAuthorName}: ` : "Note: "}
           {reviewNote}
         </p>
       ) : null}

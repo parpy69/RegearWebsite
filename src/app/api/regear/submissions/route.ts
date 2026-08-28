@@ -9,6 +9,7 @@ import {
 } from "@/lib/submissions";
 import { UploadError, saveScreenshot, saveVideo, deleteByUrl } from "@/lib/uploads";
 import { prisma } from "@/lib/prisma";
+import { hasAtLeastRole } from "@/lib/permissions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -141,8 +142,7 @@ export const GET = withAuth(async (req, { session }) => {
   const threadId = url.searchParams.get("threadId");
   if (!threadId) return jsonError(400, "`threadId` is required.");
 
-  const isOfficer =
-    session.user.role === "OFFICER" || session.user.role === "ADMIN";
+  const isOfficer = hasAtLeastRole(session.user.role, "OFFICER");
   const rows = await prisma.regearSubmission.findMany({
     where: {
       regearThreadId: threadId,

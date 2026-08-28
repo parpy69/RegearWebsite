@@ -51,7 +51,12 @@ export default async function OfficerOverview() {
 
   const todaySummary = summarize(todayTotals);
   const weekSummary = summarize(weekTotals);
-  const roleLabel = user.role === UserRole.ADMIN ? "Admin" : "Officer";
+  const roleLabel =
+    user.role === UserRole.OWNER
+      ? "Owner"
+      : user.role === UserRole.ADMIN
+        ? "Admin"
+        : "Officer";
 
   return (
     <div className="space-y-8">

@@ -79,7 +79,7 @@ export const POST = withApi(async (req) => {
   // Once one active admin exists, this whole branch is dead code — a normal
   // signup with the "magic" IGN just lands as PENDING like everyone else.
   const activeAdminCount = await prisma.user.count({
-    where: { role: "ADMIN", status: "ACTIVE" },
+    where: { role: { in: ["ADMIN", "OWNER"] }, status: "ACTIVE" },
   });
   const bootstrapIgn = normalizeIgn(process.env.INITIAL_ADMIN_ALBION_NAME ?? "");
   const canBootstrap = activeAdminCount === 0;
@@ -95,7 +95,7 @@ export const POST = withApi(async (req) => {
         albionName: input.albionName.trim(),
         normalizedIgn,
         passwordHash,
-        role: shouldBootstrap ? UserRole.ADMIN : UserRole.MEMBER,
+        role: shouldBootstrap ? UserRole.OWNER : UserRole.MEMBER,
         status: shouldBootstrap ? UserStatus.ACTIVE : UserStatus.PENDING,
       },
     });

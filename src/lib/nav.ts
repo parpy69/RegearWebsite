@@ -10,13 +10,43 @@ export interface NavItem {
 }
 
 export const primaryNav: NavItem[] = [
-  { href: "/regear", label: "Regears", icon: "swords", roles: ["MEMBER", "OFFICER", "ADMIN"] },
+  {
+    href: "/regear",
+    label: "Regears",
+    icon: "swords",
+    roles: ["MEMBER", "OFFICER", "ADMIN", "OWNER"],
+  },
 ];
 
 export const officerNav: NavItem[] = [
-  { href: "/officer", label: "Queue", icon: "package-check", roles: ["OFFICER", "ADMIN"] },
-  { href: "/officer/overview", label: "Overview", icon: "dashboard", roles: ["OFFICER", "ADMIN"] },
-  { href: "/officer/tally", label: "Tally", icon: "bar-chart", roles: ["OFFICER", "ADMIN"] },
-  { href: "/admin/requests", label: "Requests", icon: "user-check", roles: ["ADMIN"] },
-  { href: "/admin/users", label: "Users", icon: "users", roles: ["ADMIN"] },
+  {
+    href: "/officer",
+    label: "Queue",
+    icon: "package-check",
+    roles: ["OFFICER", "ADMIN", "OWNER"],
+  },
+  {
+    href: "/officer/overview",
+    label: "Overview",
+    icon: "dashboard",
+    roles: ["OFFICER", "ADMIN", "OWNER"],
+  },
+  {
+    href: "/officer/tally",
+    label: "Tally",
+    icon: "bar-chart",
+    roles: ["OFFICER", "ADMIN", "OWNER"],
+  },
+  {
+    href: "/admin/requests",
+    label: "Requests",
+    icon: "user-check",
+    roles: ["ADMIN", "OWNER"],
+  },
+  {
+    href: "/admin/users",
+    label: "Users",
+    icon: "users",
+    roles: ["ADMIN", "OWNER"],
+  },
 ];

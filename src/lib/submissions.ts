@@ -246,6 +246,9 @@ export const submissionInclude = {
   reviewedBy: {
     select: { id: true, albionName: true },
   },
+  reviewNoteBy: {
+    select: { id: true, albionName: true },
+  },
   regearThread: {
     include: { category: true },
   },
@@ -459,35 +462,52 @@ export interface ReviewSubmissionArgs {
 }
 
 /**
- * Change a submission's status. Only OFFICER/ADMIN callers should reach
- * this function — API layer must gate that. Setting status back to PENDING
- * clears the reviewer stamp so the submitter can edit again.
+ * Change a submission's status and/or officer note. Only OFFICER+ callers
+ * should reach this. Setting status back to PENDING clears the reviewer stamp
+ * so the submitter can edit again — the note itself is preserved.
+ *
+ * Note authorship (`reviewNoteBy`) is only updated when the note text changes,
+ * so Approve/Deny by a different officer does not steal the note attribution.
  */
 export async function reviewSubmission(
   args: ReviewSubmissionArgs,
 ): Promise<SubmissionWithRelations> {
   const { id, reviewer, input } = args;
-  if (reviewer.role !== "OFFICER" && reviewer.role !== "ADMIN") {
+  if (reviewer.role !== "OFFICER" && reviewer.role !== "ADMIN" && reviewer.role !== "OWNER") {
     throw new SubmissionError(403, "Only officers can review submissions.");
   }
   const existing = await prisma.regearSubmission.findUnique({
     where: { id },
-    select: { id: true, status: true },
+    select: { id: true, status: true, reviewNote: true, reviewNoteById: true },
   });
   if (!existing) throw new SubmissionError(404, "Submission not found.");
 
   const clearing = input.status === "PENDING";
-  if (clearing && reviewer.role !== "ADMIN") {
+  if (clearing && reviewer.role !== "ADMIN" && reviewer.role !== "OWNER") {
     throw new SubmissionError(
       403,
       "Only admins can reopen a reviewed submission.",
     );
   }
+
+  const nextNote =
+    input.reviewNote === undefined
+      ? existing.reviewNote
+      : input.reviewNote && input.reviewNote.trim()
+        ? input.reviewNote.trim()
+        : null;
+  const noteChanged = (existing.reviewNote ?? null) !== nextNote;
+
   return prisma.regearSubmission.update({
     where: { id },
     data: {
       status: input.status,
-      reviewNote: input.reviewNote ?? null,
+      reviewNote: nextNote,
+      reviewNoteById: noteChanged
+        ? nextNote
+          ? reviewer.id
+          : null
+        : existing.reviewNoteById,
       reviewedById: clearing ? null : reviewer.id,
       reviewedAt: clearing ? null : new Date(),
     },
@@ -532,7 +552,7 @@ export async function deleteSubmission(
   assertThreadOpenForMember(existing.regearThread, actor);
 
   const isSelf = existing.submitterId === actor.id;
-  const isOfficer = actor.role === "OFFICER" || actor.role === "ADMIN";
+  const isOfficer = actor.role === "OFFICER" || actor.role === "ADMIN" || actor.role === "OWNER";
   if (!isOfficer && !(isSelf && existing.status === "PENDING")) {
     throw new SubmissionError(
       403,

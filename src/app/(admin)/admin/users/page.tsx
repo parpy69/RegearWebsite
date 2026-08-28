@@ -4,6 +4,12 @@ import { UserRole, UserStatus } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatDateTime } from "@/lib/utils";
+import {
+  assignableRolesFor,
+  canChangeUserStatus,
+  canKickUser,
+  isOwnerRole,
+} from "@/lib/user-admin";
 import { PageHeader } from "@/components/ui/container";
 import { Badge } from "@/components/ui/badge";
 import { UserRoleSelect } from "@/components/admin/user-role-select";
@@ -14,10 +20,11 @@ import { UserKickButton } from "@/components/admin/user-kick-button";
 export const metadata: Metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
 
-const toneByRole: Record<UserRole, "muted" | "primary" | "success"> = {
+const toneByRole: Record<UserRole, "muted" | "primary" | "success" | "warning"> = {
   MEMBER: "muted",
   OFFICER: "primary",
   ADMIN: "success",
+  OWNER: "warning",
 };
 
 const toneByStatus: Record<
@@ -34,19 +41,16 @@ const toneByStatus: Record<
 /**
  * Roster management for the admin team.
  *
- * Every user row is directly editable — IGN rename, role change, status change,
- * and Kick (hard delete so they can re-register).
- *
- * Guardrails (mirrored server-side, shown as disabled UI):
- *   - Admins can't demote/lock/kick themselves.
- *   - The last ACTIVE admin can't be demoted/suspended/kicked.
- *   - IGN rename is allowed for everyone including yourself.
+ * Guardrails (mirrored server-side):
+ *   - OWNER cannot be kicked / role-changed / status-changed by anyone.
+ *   - Only OWNER can promote/demote ADMINs or kick ADMINs.
+ *   - ADMINs may only move MEMBER ↔ OFFICER.
  */
 export default async function UsersPage() {
   const { user: actor } = await requireMinRole(UserRole.ADMIN);
 
   const users = await prisma.user.findMany({
-    orderBy: [{ status: "asc" }, { role: "asc" }, { createdAt: "asc" }],
+    orderBy: [{ status: "asc" }, { role: "desc" }, { createdAt: "asc" }],
     select: {
       id: true,
       albionName: true,
@@ -62,9 +66,6 @@ export default async function UsersPage() {
     where: { status: "PENDING" },
   });
 
-  const activeAdminCount = users.filter(
-    (u) => u.role === UserRole.ADMIN && u.status === UserStatus.ACTIVE,
-  ).length;
   const pendingCount = users.filter((u) => u.status === UserStatus.PENDING).length;
 
   return (
@@ -121,20 +122,38 @@ export default async function UsersPage() {
         <ul className="divide-y divide-border">
           {users.map((u) => {
             const isSelf = u.id === actor.id;
-            const isLastAdmin =
-              u.role === UserRole.ADMIN &&
-              u.status === UserStatus.ACTIVE &&
-              activeAdminCount <= 1;
+            const allowedRoles = assignableRolesFor(
+              actor.role,
+              { id: u.id, role: u.role },
+              actor.id,
+            );
+            const roleLocked = allowedRoles.length === 0;
+            const roleLockReason = isSelf
+              ? "You can't change your own role"
+              : isOwnerRole(u.role)
+                ? "Owner role is locked"
+                : u.role === UserRole.ADMIN
+                  ? "Only the owner can change admin roles"
+                  : "You can't change this role";
+
+            const kickGate = canKickUser({
+              actor: { id: actor.id, role: actor.role },
+              target: { id: u.id, role: u.role },
+            });
+            const statusGate = canChangeUserStatus({
+              actor: { id: actor.id, role: actor.role },
+              target: { id: u.id, role: u.role },
+              nextStatus: "SUSPENDED",
+              selfId: actor.id,
+            });
+
             return (
               <li
                 key={u.id}
                 className="grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,2fr)_140px_140px_minmax(0,1.4fr)_minmax(0,1.4fr)_88px] md:items-center md:gap-4"
               >
                 <div className="min-w-0">
-                  <UserIgnEdit
-                    userId={u.id}
-                    currentIgn={u.albionName}
-                  />
+                  <UserIgnEdit userId={u.id} currentIgn={u.albionName} />
                   {isSelf ? (
                     <span className="ml-2 font-sans text-[0.65rem] uppercase tracking-widest text-primary/80">
                       you
@@ -149,28 +168,17 @@ export default async function UsersPage() {
                   <UserRoleSelect
                     userId={u.id}
                     currentRole={u.role}
-                    disabled={isSelf || isLastAdmin}
-                    disabledReason={
-                      isSelf
-                        ? "You can't change your own role"
-                        : isLastAdmin
-                          ? "There must be at least one active admin"
-                          : undefined
-                    }
+                    allowedRoles={allowedRoles}
+                    disabled={roleLocked}
+                    disabledReason={roleLockReason}
                   />
                 </div>
                 <div>
                   <UserStatusSelect
                     userId={u.id}
                     currentStatus={u.status}
-                    disabled={isSelf || isLastAdmin}
-                    disabledReason={
-                      isSelf
-                        ? "You can't change your own status"
-                        : isLastAdmin
-                          ? "This is the only active admin"
-                          : undefined
-                    }
+                    disabled={!statusGate.ok}
+                    disabledReason={!statusGate.ok ? statusGate.message : undefined}
                   />
                 </div>
                 <div className="hidden text-xs text-muted-foreground md:block">
@@ -183,14 +191,8 @@ export default async function UsersPage() {
                   <UserKickButton
                     userId={u.id}
                     albionName={u.albionName}
-                    disabled={isSelf || isLastAdmin}
-                    disabledReason={
-                      isSelf
-                        ? "You can't kick yourself"
-                        : isLastAdmin
-                          ? "Cannot kick the only active admin"
-                          : undefined
-                    }
+                    disabled={!kickGate.ok}
+                    disabledReason={!kickGate.ok ? kickGate.message : undefined}
                   />
                 </div>
               </li>

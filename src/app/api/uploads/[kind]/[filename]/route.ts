@@ -48,7 +48,7 @@ export const GET = withSession<Ctx>(async (_req, { session, params }) => {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
     const isOwner = request.userId === session.user.id;
-    const isAdmin = session.user.role === "ADMIN";
+    const isAdmin = hasAtLeastRole(session.user.role, "ADMIN");
     if (!isOwner && !isAdmin) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }

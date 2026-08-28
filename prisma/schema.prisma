@@ -16,6 +16,7 @@ enum UserRole {
   MEMBER
   OFFICER
   ADMIN
+  OWNER
 }
 
 /**
@@ -102,6 +103,7 @@ model User {
 
   submissions   RegearSubmission[]
   reviewed      RegearSubmission[] @relation("SubmissionReviewer")
+  reviewNotes   RegearSubmission[] @relation("SubmissionNoteAuthor")
   membershipRequests        GuildMembershipRequest[] @relation("MembershipRequestSubmitter")
   membershipRequestReviews  GuildMembershipRequest[] @relation("MembershipRequestReviewer")
   auditActions              AuditLog[]               @relation("AuditActor")
@@ -223,6 +225,9 @@ model RegearSubmission {
   reviewedById   String?
   reviewedAt     DateTime?
   reviewNote     String?
+  /// Who wrote/last edited `reviewNote` — separate from who approved/denied.
+  reviewNoteBy   User?             @relation("SubmissionNoteAuthor", fields: [reviewNoteById], references: [id], onDelete: SetNull)
+  reviewNoteById String?
 
   items          SubmissionItem[]
 

@@ -16,10 +16,11 @@ import { PageHeader } from "@/components/ui/container";
 export const metadata: Metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
 
-const roleTone: Record<UserRole, "muted" | "primary" | "success"> = {
+const roleTone: Record<UserRole, "muted" | "primary" | "success" | "warning"> = {
   MEMBER: "muted",
   OFFICER: "primary",
   ADMIN: "success",
+  OWNER: "warning",
 };
 
 export default async function DashboardPage() {

@@ -337,15 +337,11 @@ export function OfficerSubmissionCard({
             <div className="space-y-1 rounded-md border border-primary/30 bg-primary/5 px-3 py-2">
               {reviewAction ? (
                 <p className="text-xs text-muted-foreground">{reviewAction}</p>
-              ) : submission.reviewedBy?.albionName ? (
-                <p className="text-xs text-muted-foreground">
-                  Note by {submission.reviewedBy.albionName}
-                </p>
               ) : null}
               <p className="whitespace-pre-wrap text-xs text-primary/90">
-                <span className="mr-1 uppercase tracking-widest text-primary/60">
-                  Officer note
-                </span>
+                {submission.reviewNoteBy?.albionName
+                  ? `Note by ${submission.reviewNoteBy.albionName}: `
+                  : "Note: "}
                 {submission.reviewNote}
               </p>
             </div>

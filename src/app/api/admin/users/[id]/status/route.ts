@@ -3,6 +3,7 @@ import { UserRole, UserStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, jsonOk, parseJson, withMinRole } from "@/lib/api";
 import { writeAudit } from "@/lib/audit";
+import { canChangeUserStatus } from "@/lib/user-admin";
 
 export const runtime = "nodejs";
 
@@ -22,15 +23,6 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /**
  * Admin-only endpoint to change a user's account lifecycle status.
- *
- * Guardrails:
- *   - Admins can't lock themselves out (no self-status changes away from
- *     ACTIVE) — prevents the "I just suspended myself" footgun.
- *   - Downgrading the last ACTIVE admin is refused for the same reason.
- *
- * This is the low-level lever powering the (soon-to-be-added) guild
- * verification workflow. Approvers still hit this endpoint; the workflow just
- * wraps it with a nicer UI.
  */
 export const PATCH = withMinRole<Ctx>(UserRole.ADMIN, async (req, { session, params }) => {
   const { id } = await params;
@@ -39,21 +31,27 @@ export const PATCH = withMinRole<Ctx>(UserRole.ADMIN, async (req, { session, par
   const target = await prisma.user.findUnique({ where: { id } });
   if (!target) return jsonError(404, "User not found");
 
-  if (target.id === session.user.id && status !== UserStatus.ACTIVE) {
-    return jsonError(400, "You cannot change your own status away from ACTIVE");
-  }
+  const gate = canChangeUserStatus({
+    actor: { id: session.user.id, role: session.user.role },
+    target: { id: target.id, role: target.role },
+    nextStatus: status,
+    selfId: session.user.id,
+  });
+  if (!gate.ok) return jsonError(403, gate.message);
 
-  // Refuse to leave the guild with zero ACTIVE admins.
   if (
-    target.role === UserRole.ADMIN &&
+    (target.role === UserRole.ADMIN || target.role === UserRole.OWNER) &&
     target.status === UserStatus.ACTIVE &&
     status !== UserStatus.ACTIVE
   ) {
-    const activeAdmins = await prisma.user.count({
-      where: { role: UserRole.ADMIN, status: UserStatus.ACTIVE },
+    const activeStaff = await prisma.user.count({
+      where: {
+        role: { in: [UserRole.ADMIN, UserRole.OWNER] },
+        status: UserStatus.ACTIVE,
+      },
     });
-    if (activeAdmins <= 1) {
-      return jsonError(400, "There must be at least one active admin");
+    if (activeStaff <= 1) {
+      return jsonError(400, "There must be at least one active admin/owner");
     }
   }
 

@@ -2,13 +2,14 @@ import type { SubmissionStatus, UserRole } from "@prisma/client";
 
 export type Role = UserRole;
 
-export const ROLES = ["MEMBER", "OFFICER", "ADMIN"] as const satisfies readonly Role[];
+export const ROLES = ["MEMBER", "OFFICER", "ADMIN", "OWNER"] as const satisfies readonly Role[];
 
 /** Numeric ordering — useful for `hasAtLeastRole` comparisons. */
 export const ROLE_LEVELS: Record<Role, number> = {
   MEMBER: 1,
   OFFICER: 2,
   ADMIN: 3,
+  OWNER: 4,
 };
 
 /**
@@ -36,6 +37,7 @@ export type Permission =
   | "admin:dashboard"
   | "admin:users:manage"
   | "admin:users:change_role"
+  | "admin:users:manage_admins"
   | "admin:categories:manage"
   | "admin:items:manage"
   | "admin:system:manage";
@@ -67,6 +69,7 @@ const basePermissions: Record<Role, Permission[]> = {
     "admin:items:manage",
     "admin:system:manage",
   ],
+  OWNER: ["admin:users:manage_admins"],
 };
 
 const effective: Record<Role, ReadonlySet<Permission>> = {
@@ -77,6 +80,12 @@ const effective: Record<Role, ReadonlySet<Permission>> = {
     ...basePermissions.OFFICER,
     ...basePermissions.ADMIN,
   ]),
+  OWNER: new Set([
+    ...basePermissions.MEMBER,
+    ...basePermissions.OFFICER,
+    ...basePermissions.ADMIN,
+    ...basePermissions.OWNER,
+  ]),
 };
 
 /** Does the given role have this permission? */
@@ -84,7 +93,7 @@ export function can(role: Role, permission: Permission): boolean {
   return effective[role].has(permission);
 }
 
-/** `role >= min` in the OFFICER < ADMIN < ... ordering. */
+/** `role >= min` in the MEMBER < OFFICER < ADMIN < OWNER ordering. */
 export function hasAtLeastRole(role: Role, min: Role): boolean {
   return ROLE_LEVELS[role] >= ROLE_LEVELS[min];
 }

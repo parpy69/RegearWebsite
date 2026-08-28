@@ -3,6 +3,7 @@ import { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, jsonOk, parseJson, withMinRole } from "@/lib/api";
 import { ROLES } from "@/lib/permissions";
+import { canChangeUserRole } from "@/lib/user-admin";
 import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
@@ -20,16 +21,12 @@ export const PATCH = withMinRole<Ctx>(UserRole.ADMIN, async (req, { session, par
   const target = await prisma.user.findUnique({ where: { id } });
   if (!target) return jsonError(404, "User not found");
 
-  if (target.id === session.user.id && role !== UserRole.ADMIN) {
-    return jsonError(400, "You cannot change your own role");
-  }
-
-  if (target.role === UserRole.ADMIN && role !== UserRole.ADMIN) {
-    const adminCount = await prisma.user.count({ where: { role: UserRole.ADMIN } });
-    if (adminCount <= 1) {
-      return jsonError(400, "There must be at least one admin");
-    }
-  }
+  const gate = canChangeUserRole({
+    actor: { id: session.user.id, role: session.user.role },
+    target: { id: target.id, role: target.role },
+    nextRole: role,
+  });
+  if (!gate.ok) return jsonError(403, gate.message);
 
   if (target.role === role) {
     return jsonOk({
