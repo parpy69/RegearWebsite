@@ -8,10 +8,10 @@ const nextConfig = {
     ],
   },
   experimental: {
-    // Screenshots (≤10MB) + OC break videos (≤25MB). Route handlers don't
+    // Screenshots (≤10MB) + OC break videos (≤50MB). Route handlers don't
     // consult this value but server actions do — keep them aligned so a
     // future refactor to actions doesn't silently start rejecting uploads.
-    serverActions: { bodySizeLimit: "30mb" },
+    serverActions: { bodySizeLimit: "55mb" },
   },
 };
 

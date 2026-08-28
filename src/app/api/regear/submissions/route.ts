@@ -21,7 +21,7 @@ export const maxDuration = 60;
  * Fields:
  *  - screenshot: File[]  (1..MAX — PNG/JPEG/WEBP, ≤10 MB each; players who
  *                        die more than once in a CTA attach every shot)
- *  - video:      File    (optional — MP4/WEBM, ≤25 MB, ≤10s enforced client-side)
+ *  - video:      File    (optional — MP4/WEBM, ≤50 MB, ≤10s enforced client-side)
  *  - metadata:   JSON string { categorySlug, date, items, notes?, location?, deathTime? }
  */
 export const POST = withAuth(async (req, { session }) => {

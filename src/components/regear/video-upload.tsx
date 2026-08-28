@@ -5,11 +5,12 @@ import { Upload, X, Video as VideoIcon, Maximize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/input";
 import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
+import { VIDEO_MAX_BYTES, VIDEO_MAX_DURATION_SEC } from "@/lib/uploads";
 import { cn } from "@/lib/utils";
 
 const ACCEPTED = ["video/mp4", "video/webm"] as const;
-const MAX_BYTES = 25 * 1024 * 1024;
-const MAX_DURATION_SEC = 10;
+const MAX_BYTES = VIDEO_MAX_BYTES;
+const MAX_DURATION_SEC = VIDEO_MAX_DURATION_SEC;
 
 interface VideoUploadProps {
   file: File | null;
@@ -30,7 +31,7 @@ interface VideoUploadProps {
  *
  * Client-side guards:
  *   - MIME must be MP4 or WEBM
- *   - Size ≤ 25 MB
+ *   - Size ≤ 50 MB
  *   - Duration ≤ 10 s (parsed from HTMLMediaElement metadata before we hand
  *     the file up to the parent form)
  */
@@ -126,7 +127,7 @@ export function VideoUpload({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor="video" hint="MP4 / WEBM · ≤10 s · ≤25 MB · Optional">
+      <Label htmlFor="video" hint="MP4 / WEBM · ≤10 s · ≤50 MB · Optional">
         OC break video
       </Label>
       <div
@@ -167,7 +168,7 @@ export function VideoUpload({
               Add an OC break clip (optional)
             </div>
             <div className="text-xs text-muted-foreground">
-              MP4 / WEBM · up to 10 seconds · max 25 MB.
+              MP4 / WEBM · up to 10 seconds · max 50 MB.
             </div>
             <Button
               type="button"

@@ -19,7 +19,7 @@ export const SCREENSHOT_MIME_TYPES = new Set([
   "image/webp",
 ]);
 
-export const VIDEO_MAX_BYTES = 25 * 1024 * 1024; // 25 MB
+export const VIDEO_MAX_BYTES = 50 * 1024 * 1024; // 50 MB
 export const VIDEO_MIME_TYPES = new Set(["video/mp4", "video/webm"]);
 export const VIDEO_MAX_DURATION_SEC = 10;
 
@@ -102,9 +102,8 @@ export async function saveVideo(file: File): Promise<StoredMedia> {
     );
   }
   // Duration is enforced client-side via HTMLMediaElement metadata. The size
-  // cap above is the server-side safety net — a 10 s clip realistically fits
-  // in <25 MB even at high bitrates. Wire ffprobe here if you want strict
-  // server-side duration checking later.
+  // cap above is the server-side safety net. Wire ffprobe here if you want
+  // strict server-side duration checking later.
   return putFile(file, "videos");
 }
 
