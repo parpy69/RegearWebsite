@@ -144,6 +144,15 @@ export function SubmissionCard({
             </p>
           ) : null}
 
+          {submission.reviewNote && !showReviewControls ? (
+            <p className="mt-3 whitespace-pre-wrap rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-primary/90">
+              <span className="mr-1 font-semibold uppercase tracking-widest">
+                Officer note
+              </span>
+              {submission.reviewNote}
+            </p>
+          ) : null}
+
           <div className="mt-3 text-[0.65rem] uppercase tracking-widest text-muted-foreground/60">
             {submission.items.length} item{submission.items.length === 1 ? "" : "s"} ·{" "}
             {totalUnits} unit{totalUnits === 1 ? "" : "s"}

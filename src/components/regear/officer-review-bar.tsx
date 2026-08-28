@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, XCircle, Undo2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,11 @@ export function OfficerReviewBar({
   const [showNote, setShowNote] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [savingNote, setSavingNote] = useState(false);
+
+  useEffect(() => {
+    setNote(reviewNote ?? "");
+  }, [reviewNote]);
 
   async function submit(next: Status) {
     setError(null);
@@ -48,6 +53,27 @@ export function OfficerReviewBar({
       setError(body?.error?.message ?? `Request failed (${res.status}).`);
       return;
     }
+    startTransition(() => router.refresh());
+  }
+
+  async function saveNote() {
+    setError(null);
+    setSavingNote(true);
+    const res = await fetch(`/api/regear/submissions/${submissionId}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status,
+        reviewNote: note.trim() ? note.trim() : null,
+      }),
+    });
+    setSavingNote(false);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setError(body?.error?.message ?? `Request failed (${res.status}).`);
+      return;
+    }
+    setShowNote(false);
     startTransition(() => router.refresh());
   }
 
@@ -108,15 +134,35 @@ export function OfficerReviewBar({
         </div>
       </div>
       {showNote ? (
-        <textarea
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          rows={2}
-          placeholder="Optional reason / context (visible to submitter)"
-          className="mt-2 w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
-        />
+        <div className="mt-2 space-y-2">
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={2}
+            placeholder="Optional reason / context (visible to submitter)"
+            className="w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
+          />
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              onClick={saveNote}
+              disabled={pending || savingNote}
+            >
+              {savingNote ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : null}
+              Save note
+            </Button>
+          </div>
+        </div>
       ) : reviewNote ? (
-        <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{reviewNote}</p>
+        <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">
+          <span className="mr-1 font-semibold uppercase tracking-widest text-muted-foreground/80">
+            Officer note
+          </span>
+          {reviewNote}
+        </p>
       ) : null}
       {error ? (
         <p className="mt-2 text-xs text-red-400">{error}</p>

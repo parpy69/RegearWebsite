@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -87,11 +87,15 @@ export function OfficerSubmissionCard({
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState(submission.reviewNote ?? "");
   const [error, setError] = useState<string | null>(null);
-  const [pendingAction, setPendingAction] = useState<Status | "delete" | null>(null);
+  const [pendingAction, setPendingAction] = useState<Status | "delete" | "note" | null>(null);
   const [, startTransition] = useTransition();
 
   const status = submission.status as Status;
   const meta = STATUS_META[status];
+
+  useEffect(() => {
+    setNote(submission.reviewNote ?? "");
+  }, [submission.reviewNote]);
 
   const totalUnits = submission.items.reduce((n, i) => n + i.quantity, 0);
   const submittedAt = new Date(submission.createdAt).toLocaleString(undefined, {
@@ -118,6 +122,28 @@ export function OfficerSubmissionCard({
       setError(body?.error?.message ?? `Request failed (${res.status}).`);
       return;
     }
+    setNoteOpen(false);
+    startTransition(() => router.refresh());
+  }
+
+  async function saveNote() {
+    setError(null);
+    setPendingAction("note");
+    const res = await fetch(`/api/regear/submissions/${submission.id}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status,
+        reviewNote: note.trim() ? note.trim() : null,
+      }),
+    });
+    setPendingAction(null);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setError(body?.error?.message ?? `Request failed (${res.status}).`);
+      return;
+    }
+    setNoteOpen(false);
     startTransition(() => router.refresh());
   }
 
@@ -387,13 +413,28 @@ export function OfficerSubmissionCard({
           </div>
 
           {noteOpen ? (
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              rows={2}
-              placeholder="Optional officer note (visible to submitter). Send with next action."
-              className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
-            />
+            <div className="space-y-2">
+              <textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                rows={2}
+                placeholder="Optional officer note (visible to submitter)"
+                className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={saveNote}
+                  disabled={pendingAction === "note"}
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-primary/50 bg-primary/10 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/20 disabled:opacity-40"
+                >
+                  {pendingAction === "note" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : null}
+                  Save note
+                </button>
+              </div>
+            </div>
           ) : null}
 
           {error ? (
