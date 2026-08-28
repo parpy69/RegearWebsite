@@ -11,17 +11,28 @@
  */
 
 import { getStorage, type MediaKind, type StoredMedia } from "@/lib/storage";
+import {
+  SCREENSHOT_MAX_BYTES,
+  VERIFICATION_MAX_BYTES,
+  VIDEO_MAX_BYTES,
+  VIDEO_MAX_DURATION_SEC,
+} from "@/lib/upload-limits";
 
-export const SCREENSHOT_MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+export {
+  SCREENSHOT_MAX_BYTES,
+  VERIFICATION_MAX_BYTES,
+  VIDEO_MAX_BYTES,
+  VIDEO_MAX_DURATION_SEC,
+};
+
 export const SCREENSHOT_MIME_TYPES = new Set([
   "image/png",
   "image/jpeg",
   "image/webp",
 ]);
 
-export const VIDEO_MAX_BYTES = 50 * 1024 * 1024; // 50 MB
 export const VIDEO_MIME_TYPES = new Set(["video/mp4", "video/webm"]);
-export const VIDEO_MAX_DURATION_SEC = 10;
+export const VERIFICATION_MIME_TYPES = SCREENSHOT_MIME_TYPES;
 
 const MIME_TO_EXT: Record<string, string> = {
   "image/png": "png",
@@ -60,9 +71,6 @@ export async function saveScreenshot(file: File): Promise<StoredMedia> {
 // -----------------------------------------------------------------------------
 // Guild-membership verification screenshots
 // -----------------------------------------------------------------------------
-
-export const VERIFICATION_MAX_BYTES = 10 * 1024 * 1024; // 10 MB — same as death shots.
-export const VERIFICATION_MIME_TYPES = SCREENSHOT_MIME_TYPES;
 
 /**
  * Persist a character-select screenshot for an incoming guild-membership

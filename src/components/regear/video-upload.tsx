@@ -5,7 +5,7 @@ import { Upload, X, Video as VideoIcon, Maximize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/input";
 import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
-import { VIDEO_MAX_BYTES, VIDEO_MAX_DURATION_SEC } from "@/lib/uploads";
+import { VIDEO_MAX_BYTES, VIDEO_MAX_DURATION_SEC } from "@/lib/upload-limits";
 import { cn } from "@/lib/utils";
 
 const ACCEPTED = ["video/mp4", "video/webm"] as const;
