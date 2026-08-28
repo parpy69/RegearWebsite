@@ -31,9 +31,8 @@ export const MAX_TIME_LENGTH = 40;
 // who dies multiple times in one CTA proves every death without spawning a
 // bunch of near-duplicate submissions.
 export const MAX_SCREENSHOTS_PER_SUBMISSION = 6;
-// Guild only regears endgame gear: T8 base, T9 (.1-.2 enchant), T10 (.3-.4).
-// Anything below T8 gets rejected — those deaths aren't regeared anyway.
-export const MIN_ITEM_TIER = 8;
+// Guild regears T7–T10. T7 is flat tier; T8+ covers base and enchant tiers.
+export const MIN_ITEM_TIER = 7;
 export const MAX_ITEM_TIER = 10;
 export const DEFAULT_ITEM_TIER = 8;
 

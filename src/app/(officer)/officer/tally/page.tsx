@@ -94,7 +94,6 @@ export default async function TallyPage({
             <TallyTable
               key={c.id}
               title={c.name}
-              eyebrow={c.slug}
               aggregates={perCategory[idx] ?? []}
               emptyLabel={
                 effectiveFrom || effectiveTo

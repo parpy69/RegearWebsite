@@ -51,11 +51,12 @@ export default async function OfficerOverview() {
 
   const todaySummary = summarize(todayTotals);
   const weekSummary = summarize(weekTotals);
+  const roleLabel = user.role === UserRole.ADMIN ? "Admin" : "Officer";
 
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow={`Officer • ${user.albionName}`}
+        eyebrow={`${roleLabel} • ${user.albionName}`}
         title="Guild overview"
         description={`Rolling numbers across every category for ${formatDateLong(today)}. For the day-to-day review queue, use the Queue tab.`}
       />
@@ -80,15 +81,13 @@ export default async function OfficerOverview() {
           label="Items approved · today"
           value={todaySummary.totalApproved}
           unit="item"
-          hint={`${todaySummary.uniqueItems} unique`}
           tone="primary"
           icon={<Clock className="h-4 w-4" />}
         />
         <StatBox
-          label="Items approved · 7 days"
-          value={weekSummary.totalApproved}
+          label="Items requested · 7 days"
+          value={weekSummary.totalRequested}
           unit="item"
-          hint={`${weekSummary.totalRequested} requested`}
           tone="muted"
           icon={<Clock className="h-4 w-4" />}
         />

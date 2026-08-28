@@ -22,9 +22,9 @@ describe("submissionItemsSchema", () => {
     expect(
       submissionItemsSchema.safeParse([{ itemId: "abc", quantity: 1 }]).success,
     ).toBe(false);
-    // Below the guild's T8 floor.
+    // Below the guild's T7 floor.
     expect(
-      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 7, quantity: 1 }]).success,
+      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 6, quantity: 1 }]).success,
     ).toBe(false);
     // Above T10 ceiling.
     expect(
@@ -35,8 +35,8 @@ describe("submissionItemsSchema", () => {
     ).toBe(false);
   });
 
-  it("accepts T8, T9, and T10", () => {
-    for (const t of [8, 9, 10] as const) {
+  it("accepts T7, T8, T9, and T10", () => {
+    for (const t of [7, 8, 9, 10] as const) {
       const parsed = submissionItemsSchema.parse([
         { itemId: "abc", tier: t, quantity: 1 },
       ]);
