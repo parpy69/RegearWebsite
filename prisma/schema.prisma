@@ -238,6 +238,8 @@ model RegearSubmission {
   @@index([status])
   @@index([createdAt])
   @@index([regearThreadId])
+  @@index([regearThreadId, status])
+  @@index([regearThreadId, createdAt])
 }
 
 model SubmissionScreenshot {

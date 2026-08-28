@@ -1,6 +1,7 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import type { User, UserRole, UserStatus } from "@prisma/client";
+import type { UserRole, UserStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 import { can, hasAtLeastRole, type Permission, type Role } from "@/lib/permissions";
@@ -29,7 +30,7 @@ async function unauthenticatedRedirectTarget(fallback: string): Promise<string> 
  * can do is enforced here (and by the middleware for coarse route protection).
  *
  * Two orthogonal axes of access:
- *   - `role`   (MEMBER / OFFICER / ADMIN) — what powers you have.
+ *   - `role`   (MEMBER / OFFICER / ADMIN / OWNER) — what powers you have.
  *   - `status` (PENDING / ACTIVE / SUSPENDED / REMOVED / REJECTED) — whether
  *     you can use the app at all. Only ACTIVE users pass `requireActiveSession`.
  */
@@ -46,8 +47,8 @@ export interface Session {
   expiresAt: Date;
 }
 
-/** Convert a Prisma `User` row into a serialisable session user. */
-export function toSessionUser(user: User): SessionUser {
+/** Convert a user row (or selected fields) into a serialisable session user. */
+export function toSessionUser(user: SessionUser): SessionUser {
   return {
     id: user.id,
     albionName: user.albionName,
@@ -61,23 +62,26 @@ export function toSessionUser(user: User): SessionUser {
  * user is signed out, the token is invalid, expired, or the underlying user
  * no longer exists.
  *
- * Note: This deliberately re-fetches the user row on every call so role and
- * status changes (e.g. an admin approving a signup or suspending someone)
- * take effect immediately — the JWT is only used to identify who's asking,
- * not what they can do or whether they are still allowed in.
+ * Request-scoped via `React.cache` so layout + page + header share one DB
+ * lookup per render (JWT still only identifies `sub`; role/status always
+ * come from Postgres so admin changes apply immediately).
  */
-export async function getSession(): Promise<Session | null> {
+export const getSession = cache(async (): Promise<Session | null> => {
   const store = await cookies();
   const raw = store.get(SESSION_COOKIE)?.value;
   const payload = await verifySessionToken(raw);
   if (!payload) return null;
 
-  const user = await prisma.user.findUnique({ where: { id: payload.sub } });
+  const user = await prisma.user.findUnique({
+    where: { id: payload.sub },
+    select: { id: true, albionName: true, role: true, status: true },
+  });
   if (!user) return null;
 
   const expMs = typeof payload.exp === "number" ? payload.exp * 1000 : Date.now();
   return { user: toSessionUser(user), expiresAt: new Date(expMs) };
-}
+});
+
 
 /**
  * Require an authenticated session. In a Server Component / server action /

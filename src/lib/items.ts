@@ -162,6 +162,8 @@ export async function searchItems(
       })),
     },
     orderBy: { name: "asc" },
+    // Catalog is small (~150), but cap anyway so a future dump can't OOM.
+    take: Math.max(limit * 25, 80),
   });
 
   return raw

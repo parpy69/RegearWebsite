@@ -118,7 +118,7 @@ const serverSchema = z.object({
 });
 
 const clientSchema = z.object({
-  NEXT_PUBLIC_APP_NAME: z.string().default("REGEAR"),
+  NEXT_PUBLIC_APP_NAME: z.string().default("OC"),
   NEXT_PUBLIC_APP_URL: z.string().url(),
   /** When true, clients upload media straight to Vercel Blob (large videos). */
   NEXT_PUBLIC_USE_BLOB: z

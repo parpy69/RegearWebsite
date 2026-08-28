@@ -322,3 +322,109 @@ export async function submissionStatusCounts(
   }
   return counts;
 }
+
+/**
+ * One round-trip for the overview "per category · today" grid: fold every
+ * submission-item on `date` into a Map keyed by categoryId.
+ */
+export async function categoryTotalsByCategoryIdForDate(
+  date: Date,
+): Promise<Map<string, ItemAggregateWithItem[]>> {
+  return categoryTotalsByCategoryId({ from: date, to: date });
+}
+
+/**
+ * Guild-wide per-category aggregates for an optional inclusive date range.
+ * Used by Overview (today) and Tally (range / all-time).
+ */
+export async function categoryTotalsByCategoryId(
+  opts: { from?: Date; to?: Date } = {},
+): Promise<Map<string, ItemAggregateWithItem[]>> {
+  const dateFilter: Prisma.DateTimeFilter = {};
+  if (opts.from) dateFilter.gte = opts.from;
+  if (opts.to) dateFilter.lte = opts.to;
+  const threadWhere: Prisma.RegearThreadWhereInput =
+    opts.from || opts.to ? { date: dateFilter } : {};
+
+  const rows = await prisma.submissionItem.findMany({
+    where: {
+      submission:
+        Object.keys(threadWhere).length > 0
+          ? { regearThread: threadWhere }
+          : {},
+    },
+    select: {
+      itemId: true,
+      tier: true,
+      quantity: true,
+      submission: {
+        select: {
+          status: true,
+          regearThread: { select: { categoryId: true } },
+        },
+      },
+      item: {
+        select: {
+          id: true,
+          name: true,
+          tier: true,
+          enchantment: true,
+          itemType: true,
+          slot: true,
+        },
+      },
+    },
+  });
+
+  const rowsByCat = new Map<string, AggregationRow[]>();
+  const itemById = new Map<string, (typeof rows)[number]["item"]>();
+  for (const r of rows) {
+    itemById.set(r.itemId, r.item);
+    const catId = r.submission.regearThread.categoryId;
+    const list = rowsByCat.get(catId) ?? [];
+    list.push({
+      itemId: r.itemId,
+      tier: r.tier,
+      quantity: r.quantity,
+      status: r.submission.status,
+    });
+    rowsByCat.set(catId, list);
+  }
+
+  const out = new Map<string, ItemAggregateWithItem[]>();
+  for (const [catId, aggRows] of rowsByCat) {
+    const aggregates = foldToAggregate(aggregateRows(aggRows))
+      .map((agg) => {
+        const item = itemById.get(agg.itemId);
+        if (!item) return null;
+        return { ...agg, item };
+      })
+      .filter((x): x is ItemAggregateWithItem => x !== null)
+      .sort(
+        (a, b) =>
+          b.remaining - a.remaining ||
+          b.requested - a.requested ||
+          a.item.name.localeCompare(b.item.name) ||
+          b.tier - a.tier,
+      );
+    out.set(catId, aggregates);
+  }
+  return out;
+}
+
+/** Pending submission counts for every category on a given calendar day. */
+export async function pendingCountsByCategoryIdForDate(
+  date: Date,
+): Promise<Map<string, number>> {
+  const rows = await prisma.regearSubmission.findMany({
+    where: { status: "PENDING", regearThread: { date } },
+    select: { regearThread: { select: { categoryId: true } } },
+  });
+  const out = new Map<string, number>();
+  for (const r of rows) {
+    const id = r.regearThread.categoryId;
+    out.set(id, (out.get(id) ?? 0) + 1);
+  }
+  return out;
+}
+

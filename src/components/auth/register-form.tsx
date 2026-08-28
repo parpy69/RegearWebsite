@@ -82,15 +82,14 @@ export function RegisterForm() {
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="surface-panel space-y-5 p-6 animate-fade-in"
-    >
-      <div>
-        <h2 className="font-display text-xl font-semibold">Create account</h2>
+    <form onSubmit={onSubmit} className="space-y-5">
+      <div className="space-y-1.5 border-b border-border/50 pb-4">
+        <h2 className="font-display text-2xl font-semibold tracking-wide text-foreground">
+          Create account
+        </h2>
         <p className="text-sm text-muted-foreground">
-          Use your exact Albion in-game name. An officer will verify your
-          guild membership before you can submit regears.
+          Use your exact Albion in-game name. An officer will verify your guild
+          membership before you can submit regears.
         </p>
       </div>
 

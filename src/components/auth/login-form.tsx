@@ -42,12 +42,11 @@ export function LoginForm() {
   }
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="surface-panel space-y-5 p-6 animate-fade-in"
-    >
-      <div>
-        <h2 className="font-display text-xl font-semibold">Welcome back</h2>
+    <form onSubmit={onSubmit} className="space-y-5">
+      <div className="space-y-1.5 border-b border-border/50 pb-4">
+        <h2 className="font-display text-2xl font-semibold tracking-wide text-foreground">
+          Welcome back
+        </h2>
         <p className="text-sm text-muted-foreground">
           Sign in with your Albion in-game name.
         </p>

@@ -35,8 +35,8 @@ export const metadata: Metadata = {
     "Guild-run regear management for Albion Online ZVZ. Submit deaths, track replacements, and coordinate crafting.",
   applicationName: env.NEXT_PUBLIC_APP_NAME,
   icons: {
-    icon: [{ url: "/images/oc-logo.png", type: "image/png" }],
-    apple: [{ url: "/images/oc-logo.png", type: "image/png" }],
+    icon: [{ url: "/images/oc-logo-icon.png", type: "image/png", sizes: "192x192" }],
+    apple: [{ url: "/images/oc-logo-icon.png", type: "image/png" }],
   },
   robots: { index: false, follow: false },
 };

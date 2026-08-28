@@ -95,7 +95,10 @@ export function can(role: Role, permission: Permission): boolean {
 
 /** `role >= min` in the MEMBER < OFFICER < ADMIN < OWNER ordering. */
 export function hasAtLeastRole(role: Role, min: Role): boolean {
-  return ROLE_LEVELS[role] >= ROLE_LEVELS[min];
+  const level = ROLE_LEVELS[role];
+  const minLevel = ROLE_LEVELS[min];
+  if (level == null || minLevel == null) return false;
+  return level >= minLevel;
 }
 
 /** All permissions granted to the role (useful for debug/admin UI). */

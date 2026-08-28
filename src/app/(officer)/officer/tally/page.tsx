@@ -4,7 +4,7 @@ import { requireMinRole } from "@/lib/auth";
 import { PageHeader } from "@/components/ui/container";
 import { TallyTable } from "@/components/regear/tally-table";
 import { TallyRangePicker } from "@/components/regear/tally-range-picker";
-import { categoryTotals } from "@/lib/aggregation";
+import { categoryTotalsByCategoryId } from "@/lib/aggregation";
 import { listCategories } from "@/lib/categories";
 import {
   formatDateLong,
@@ -45,15 +45,13 @@ export default async function TallyPage({
   const today = todayInTimezone(env.GUILD_TIMEZONE);
   const todayIso = todayYmd(env.GUILD_TIMEZONE);
 
-  const categories = await listCategories();
-  const perCategory = await Promise.all(
-    categories.map((c) =>
-      categoryTotals(c.slug, {
-        from: effectiveFrom ?? undefined,
-        to: effectiveTo ?? undefined,
-      }),
-    ),
-  );
+  const [categories, totalsByCategory] = await Promise.all([
+    listCategories(),
+    categoryTotalsByCategoryId({
+      from: effectiveFrom ?? undefined,
+      to: effectiveTo ?? undefined,
+    }),
+  ]);
 
   const rangeLabel = formatRangeLabel(effectiveFrom, effectiveTo, today);
   const dayCount =
@@ -90,11 +88,11 @@ export default async function TallyPage({
           </h2>
         </div>
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-          {categories.map((c, idx) => (
+          {categories.map((c) => (
             <TallyTable
               key={c.id}
               title={c.name}
-              aggregates={perCategory[idx] ?? []}
+              aggregates={totalsByCategory.get(c.id) ?? []}
               emptyLabel={
                 effectiveFrom || effectiveTo
                   ? "No submissions in this category for the selected range."

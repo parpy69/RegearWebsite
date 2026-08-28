@@ -11,8 +11,9 @@ import { listCategories } from "@/lib/categories";
 import { addDays, formatDateLong, formatDateShort, todayInTimezone } from "@/lib/date";
 import { env } from "@/lib/env";
 import {
-  categoryTotals,
+  categoryTotalsByCategoryIdForDate,
   globalTotals,
+  pendingCountsByCategoryIdForDate,
   submissionStatusCounts,
   summarize,
 } from "@/lib/aggregation";
@@ -27,27 +28,37 @@ export default async function OfficerOverview() {
   const today = todayInTimezone(env.GUILD_TIMEZONE);
   const weekAgo = addDays(today, -6);
 
-  const [categories, todayTotals, weekTotals, todayCounts, pendingCounts] =
-    await Promise.all([
-      listCategories(),
-      globalTotals({ from: today, to: today }),
-      globalTotals({ from: weekAgo, to: today }),
-      submissionStatusCounts({ regearThread: { date: today } }),
-      submissionStatusCounts({ status: "PENDING" }),
-    ]);
+  const [
+    categories,
+    todayTotals,
+    weekTotals,
+    todayCounts,
+    pendingCounts,
+    totalsByCategory,
+    pendingByCategory,
+  ] = await Promise.all([
+    listCategories(),
+    globalTotals({ from: today, to: today }),
+    globalTotals({ from: weekAgo, to: today }),
+    submissionStatusCounts({ regearThread: { date: today } }),
+    submissionStatusCounts({ status: "PENDING" }),
+    categoryTotalsByCategoryIdForDate(today),
+    pendingCountsByCategoryIdForDate(today),
+  ]);
 
   const todayIso = today.toISOString().slice(0, 10);
 
-  const perCategory = await Promise.all(
-    categories.map(async (c) => ({
-      category: c,
-      totals: await categoryTotals(c.slug, { from: today, to: today }),
-      pending: await submissionStatusCounts({
-        regearThread: { date: today, categoryId: c.id },
-        status: "PENDING",
-      }),
-    })),
-  );
+  const perCategory = categories.map((c) => ({
+    category: c,
+    totals: totalsByCategory.get(c.id) ?? [],
+    pending: {
+      pending: pendingByCategory.get(c.id) ?? 0,
+      approved: 0,
+      regeared: 0,
+      rejected: 0,
+      total: pendingByCategory.get(c.id) ?? 0,
+    },
+  }));
 
   const todaySummary = summarize(todayTotals);
   const weekSummary = summarize(weekTotals);
