@@ -2,6 +2,7 @@ import { z } from "zod";
 import { UserRole, UserStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, jsonOk, parseJson, withMinRole } from "@/lib/api";
+import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
@@ -56,6 +57,19 @@ export const PATCH = withMinRole<Ctx>(UserRole.ADMIN, async (req, { session, par
     }
   }
 
+  if (target.status === status) {
+    return jsonOk({
+      user: {
+        id: target.id,
+        albionName: target.albionName,
+        role: target.role,
+        status: target.status,
+        createdAt: target.createdAt,
+        updatedAt: target.updatedAt,
+      },
+    });
+  }
+
   const updated = await prisma.user.update({
     where: { id },
     data: { status },
@@ -67,6 +81,15 @@ export const PATCH = withMinRole<Ctx>(UserRole.ADMIN, async (req, { session, par
       createdAt: true,
       updatedAt: true,
     },
+  });
+
+  await writeAudit({
+    actorId: session.user.id,
+    actorNameSnap: session.user.albionName,
+    targetId: updated.id,
+    targetNameSnap: updated.albionName,
+    action: "USER_STATUS_CHANGED",
+    metadata: { from: target.status, to: status },
   });
 
   return jsonOk({ user: updated });

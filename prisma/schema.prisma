@@ -58,6 +58,20 @@ enum MembershipRequestStatus {
   REJECTED
 }
 
+/**
+ * Discrete kinds of admin actions worth auditing. Keep the set small and
+ * strongly typed so `/admin/audit` can render human-readable rows without
+ * having to parse free-form strings.
+ */
+enum AuditAction {
+  USER_IGN_CHANGED
+  USER_ROLE_CHANGED
+  USER_STATUS_CHANGED
+  MEMBERSHIP_APPROVED
+  MEMBERSHIP_REJECTED
+  SUBMISSION_REVIEWED
+}
+
 // -----------------------------------------------------------------------------
 // Identity
 // -----------------------------------------------------------------------------
@@ -81,11 +95,16 @@ model User {
   avatarUrl     String?
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
+  /// Bumped on every successful login. Best-effort "last activity" signal
+  /// for the admin users table. Never used for auth logic.
+  lastLoginAt   DateTime?
 
   submissions   RegearSubmission[]
   reviewed      RegearSubmission[] @relation("SubmissionReviewer")
   membershipRequests        GuildMembershipRequest[] @relation("MembershipRequestSubmitter")
   membershipRequestReviews  GuildMembershipRequest[] @relation("MembershipRequestReviewer")
+  auditActions              AuditLog[]               @relation("AuditActor")
+  auditTargets              AuditLog[]               @relation("AuditTarget")
 
   @@index([role])
   @@index([status])
@@ -251,6 +270,32 @@ model GuildMembershipRequest {
 
   @@index([userId, createdAt])
   @@index([status])
+}
+
+/**
+ * Append-only log of admin actions that affect other users. The `*Snap`
+ * columns preserve the display name at the time of the action so the log
+ * remains readable even if IGNs change or accounts are deleted later.
+ *
+ * `metadata` holds action-specific detail (before/after values, notes).
+ * Shape is documented per-action in `src/lib/audit.ts`.
+ */
+model AuditLog {
+  id             String       @id @default(cuid())
+  actor          User?        @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorId        String?
+  actorNameSnap  String
+  target         User?        @relation("AuditTarget", fields: [targetId], references: [id], onDelete: SetNull)
+  targetId       String?
+  targetNameSnap String?
+  action         AuditAction
+  metadata       Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([createdAt])
+  @@index([actorId])
+  @@index([targetId])
+  @@index([action])
 }
 
 model SubmissionItem {

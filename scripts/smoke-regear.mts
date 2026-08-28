@@ -100,6 +100,7 @@ async function pageResult(jar: { cookie: string | null }, path: string) {
 
 async function main() {
   await ensureServer();
+  await fetch(BASE_URL + "/api/dev-only/reset-rate-limit", { method: "POST" });
 
   // 1. Wipe pre-existing regear data so seeding + upsert behaviours are
   //    exercised from a clean baseline. Order matters: submissions →

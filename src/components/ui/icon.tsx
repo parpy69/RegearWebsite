@@ -7,7 +7,9 @@ import {
   LayoutDashboard,
   PackageCheck,
   Send,
+  ShieldCheck,
   Swords,
+  UserCheck,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -23,6 +25,8 @@ const registry = {
   "bar-chart": BarChart3,
   dashboard: LayoutDashboard,
   users: Users,
+  "user-check": UserCheck,
+  "shield-check": ShieldCheck,
   swords: Swords,
 } satisfies Record<string, LucideIcon>;
 

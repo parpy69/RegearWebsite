@@ -10,8 +10,11 @@ import {
 } from "@/lib/session";
 import { toSessionUser } from "@/lib/auth";
 import { jsonError, jsonOk, parseJson, withApi } from "@/lib/api";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
+
+const LOGIN_LIMIT = { limit: 30, windowMs: 15 * 60_000 };
 
 /**
  * IGN + password login. Case-insensitive on the IGN — we look up by
@@ -30,6 +33,15 @@ const loginSchema = z.object({
 });
 
 export const POST = withApi(async (req) => {
+  const ip = clientIp(req);
+  const rl = rateLimit({ key: `login:${ip}`, ...LOGIN_LIMIT });
+  if (!rl.ok) {
+    return jsonError(429, "Too many login attempts. Try again later.", {
+      code: "RATE_LIMITED",
+      retryAfterMs: rl.retryAfterMs,
+    });
+  }
+
   const input = await parseJson(req, loginSchema);
   const normalizedIgn = normalizeIgn(input.albionName);
 
@@ -65,6 +77,15 @@ export const POST = withApi(async (req) => {
   );
   const store = await cookies();
   store.set(SESSION_COOKIE, token, cookieOptions(maxAge));
+
+  // Best-effort last-login tracker for the admin users page. Fire-and-forget
+  // — a DB blip must not fail a login.
+  prisma.user
+    .update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
+    .catch((err) => {
+      // eslint-disable-next-line no-console
+      console.error("[auth] failed to record lastLoginAt", err);
+    });
 
   return jsonOk({ user: toSessionUser(user) });
 });

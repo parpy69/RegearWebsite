@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { UserRole, UserStatus } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -7,6 +8,7 @@ import { PageHeader } from "@/components/ui/container";
 import { Badge } from "@/components/ui/badge";
 import { UserRoleSelect } from "@/components/admin/user-role-select";
 import { UserStatusSelect } from "@/components/admin/user-status-select";
+import { UserIgnEdit } from "@/components/admin/user-ign-edit";
 
 export const metadata: Metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
@@ -28,6 +30,20 @@ const toneByStatus: Record<
   REMOVED: "destructive",
 };
 
+/**
+ * Roster management for the admin team.
+ *
+ * Every user row is directly editable — IGN rename, role change, status change.
+ * The three actions each hit their own API endpoint so they can be audited
+ * independently.
+ *
+ * Guardrails (mirrored server-side, shown as disabled UI):
+ *   - Admins can't demote/lock themselves.
+ *   - The last ACTIVE admin can't be demoted/suspended (single source of truth).
+ *
+ * Historical submissions stay associated with a user even when their status
+ * flips to REMOVED. Deletion is a manual DB operation, not exposed here.
+ */
 export default async function UsersPage() {
   const { user: actor } = await requireMinRole(UserRole.ADMIN);
 
@@ -40,7 +56,12 @@ export default async function UsersPage() {
       status: true,
       createdAt: true,
       updatedAt: true,
+      lastLoginAt: true,
     },
+  });
+
+  const pendingRequestCount = await prisma.guildMembershipRequest.count({
+    where: { status: "PENDING" },
   });
 
   const activeAdminCount = users.filter(
@@ -56,26 +77,46 @@ export default async function UsersPage() {
         description="Approve new signups, promote officers, and manage the guild roster."
       />
 
-      {pendingCount > 0 ? (
+      {pendingRequestCount > 0 ? (
+        <Link
+          href="/admin/requests"
+          className="surface-panel flex items-center justify-between gap-4 border-primary/40 bg-primary/5 px-6 py-4 transition hover:border-primary hover:bg-primary/10"
+        >
+          <div>
+            <div className="text-sm font-medium text-primary">
+              {pendingRequestCount} verification request
+              {pendingRequestCount === 1 ? "" : "s"} awaiting review
+            </div>
+            <div className="text-xs text-muted-foreground">
+              Open the Requests page to approve or reject with screenshots.
+            </div>
+          </div>
+          <span className="text-xs uppercase tracking-widest text-primary">
+            Review →
+          </span>
+        </Link>
+      ) : pendingCount > 0 ? (
         <div className="surface-panel flex items-center justify-between gap-4 border-warning/40 bg-warning/5 px-6 py-4">
           <div>
             <div className="text-sm font-medium text-warning">
-              {pendingCount} account{pendingCount === 1 ? "" : "s"} waiting for verification
+              {pendingCount} account{pendingCount === 1 ? "" : "s"} in PENDING status
             </div>
             <div className="text-xs text-muted-foreground">
-              Set their status to <span className="font-mono">ACTIVE</span> to
-              let them submit regears.
+              Waiting to submit a verification request, or a request has been
+              rejected. Set their status to <span className="font-mono">ACTIVE</span>{" "}
+              directly if you already know them.
             </div>
           </div>
         </div>
       ) : null}
 
       <div className="surface-panel overflow-hidden">
-        <div className="hidden grid-cols-[minmax(0,2fr)_140px_140px_minmax(0,1.5fr)] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
+        <div className="hidden grid-cols-[minmax(0,2fr)_140px_140px_minmax(0,1.5fr)_minmax(0,1.5fr)] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
           <div>Albion IGN</div>
           <div>Role</div>
           <div>Status</div>
           <div>Joined</div>
+          <div>Last login</div>
         </div>
 
         <ul className="divide-y divide-border">
@@ -88,17 +129,22 @@ export default async function UsersPage() {
             return (
               <li
                 key={u.id}
-                className="grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,2fr)_140px_140px_minmax(0,1.5fr)] md:items-center md:gap-4"
+                className="grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,2fr)_140px_140px_minmax(0,1.5fr)_minmax(0,1.5fr)] md:items-center md:gap-4"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-mono text-sm font-medium text-foreground">
-                    {u.albionName}
-                    {isSelf ? (
-                      <span className="ml-2 font-sans text-[0.65rem] uppercase tracking-widest text-primary/80">
-                        you
-                      </span>
-                    ) : null}
-                  </p>
+                  <UserIgnEdit
+                    userId={u.id}
+                    currentIgn={u.albionName}
+                    disabled={isSelf}
+                    disabledReason={
+                      isSelf ? "You can't rename yourself here" : undefined
+                    }
+                  />
+                  {isSelf ? (
+                    <span className="ml-2 font-sans text-[0.65rem] uppercase tracking-widest text-primary/80">
+                      you
+                    </span>
+                  ) : null}
                   <div className="mt-1 flex items-center gap-1.5 md:hidden">
                     <Badge tone={toneByRole[u.role]}>{u.role}</Badge>
                     <Badge tone={toneByStatus[u.status]}>{u.status}</Badge>
@@ -132,10 +178,11 @@ export default async function UsersPage() {
                     }
                   />
                 </div>
-                <div className="hidden items-center gap-2 text-xs text-muted-foreground md:flex">
-                  <Badge tone={toneByRole[u.role]}>{u.role}</Badge>
-                  <Badge tone={toneByStatus[u.status]}>{u.status}</Badge>
-                  <span>{formatDateTime(u.createdAt)}</span>
+                <div className="hidden text-xs text-muted-foreground md:block">
+                  {formatDateTime(u.createdAt)}
+                </div>
+                <div className="hidden text-xs text-muted-foreground md:block">
+                  {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "—"}
                 </div>
               </li>
             );

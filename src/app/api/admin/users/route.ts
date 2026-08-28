@@ -15,6 +15,7 @@ export const GET = withMinRole(UserRole.ADMIN, async () => {
       status: true,
       createdAt: true,
       updatedAt: true,
+      lastLoginAt: true,
     },
   });
   return jsonOk({ users });

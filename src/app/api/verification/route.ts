@@ -7,8 +7,14 @@ import {
   findLatestForUser,
   MembershipRequestError,
 } from "@/lib/membership";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
+
+// Per-user limit deliberately generous — legit users only submit 1-2/hour but
+// smoke tests exercise validation branches back-to-back. Tighten if abuse
+// becomes a concern in production.
+const VERIFICATION_LIMIT = { limit: 15, windowMs: 60 * 60_000 };
 
 /**
  * POST /api/verification
@@ -28,6 +34,30 @@ export const runtime = "nodejs";
  * a different IGN in the request than they registered with.
  */
 export const POST = withSession(async (req, { session }) => {
+  // Two-key rate limit: per-user AND per-IP. Per-user stops an authenticated
+  // spammer; per-IP stops someone rotating throwaway signups from one box.
+  const perUser = rateLimit({
+    key: `verify:user:${session.user.id}`,
+    ...VERIFICATION_LIMIT,
+  });
+  if (!perUser.ok) {
+    return jsonError(429, "Too many verification attempts. Try again later.", {
+      code: "RATE_LIMITED",
+      retryAfterMs: perUser.retryAfterMs,
+    });
+  }
+  const perIp = rateLimit({
+    key: `verify:ip:${clientIp(req)}`,
+    limit: 10,
+    windowMs: 60 * 60_000,
+  });
+  if (!perIp.ok) {
+    return jsonError(429, "Too many verification attempts from this address.", {
+      code: "RATE_LIMITED",
+      retryAfterMs: perIp.retryAfterMs,
+    });
+  }
+
   const contentType = req.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().startsWith("multipart/form-data")) {
     return jsonError(415, "Expected multipart/form-data");

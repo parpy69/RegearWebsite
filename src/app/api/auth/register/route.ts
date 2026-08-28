@@ -11,8 +11,15 @@ import {
 } from "@/lib/session";
 import { toSessionUser } from "@/lib/auth";
 import { jsonError, jsonOk, parseJson, withApi } from "@/lib/api";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
+
+// Moderate anti-flood limit. Single-node in-memory counter — behind a real
+// LB this becomes per-instance. Guild-scale traffic makes strict limits
+// unnecessary; the goal here is to blunt drive-by signup floods, not zero
+// them out. Swap the module for a Redis-backed store if scale ever demands.
+const REGISTER_LIMIT = { limit: 20, windowMs: 15 * 60_000 };
 
 /**
  * IGN-only signup. Registration is intentionally minimal: only in-game name +
@@ -47,6 +54,15 @@ const registerSchema = z
   });
 
 export const POST = withApi(async (req) => {
+  const ip = clientIp(req);
+  const rl = rateLimit({ key: `register:${ip}`, ...REGISTER_LIMIT });
+  if (!rl.ok) {
+    return jsonError(429, "Too many signups from this address. Try again later.", {
+      code: "RATE_LIMITED",
+      retryAfterMs: rl.retryAfterMs,
+    });
+  }
+
   const input = await parseJson(req, registerSchema);
 
   const normalizedIgn = normalizeIgn(input.albionName);

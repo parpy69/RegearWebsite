@@ -243,6 +243,7 @@ function tallyEq(
 
 async function main() {
   await ensureServer();
+  await fetch(BASE_URL + "/api/dev-only/reset-rate-limit", { method: "POST" });
 
   console.log("prepare");
   await ensureItemsSeeded();

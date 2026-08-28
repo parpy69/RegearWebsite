@@ -120,6 +120,7 @@ async function pageStatus(jar: Jar, path: string) {
 
 async function main() {
   await ensureServer();
+  await fetch(BASE_URL + "/api/dev-only/reset-rate-limit", { method: "POST" });
 
   console.log("register");
   const user = await registerUser("Verifier");

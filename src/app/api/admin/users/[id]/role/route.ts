@@ -3,6 +3,7 @@ import { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, jsonOk, parseJson, withMinRole } from "@/lib/api";
 import { ROLES } from "@/lib/permissions";
+import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
@@ -30,6 +31,19 @@ export const PATCH = withMinRole<Ctx>(UserRole.ADMIN, async (req, { session, par
     }
   }
 
+  if (target.role === role) {
+    return jsonOk({
+      user: {
+        id: target.id,
+        albionName: target.albionName,
+        role: target.role,
+        status: target.status,
+        createdAt: target.createdAt,
+        updatedAt: target.updatedAt,
+      },
+    });
+  }
+
   const updated = await prisma.user.update({
     where: { id },
     data: { role },
@@ -41,6 +55,15 @@ export const PATCH = withMinRole<Ctx>(UserRole.ADMIN, async (req, { session, par
       createdAt: true,
       updatedAt: true,
     },
+  });
+
+  await writeAudit({
+    actorId: session.user.id,
+    actorNameSnap: session.user.albionName,
+    targetId: updated.id,
+    targetNameSnap: updated.albionName,
+    action: "USER_ROLE_CHANGED",
+    metadata: { from: target.role, to: role },
   });
 
   return jsonOk({ user: updated });

@@ -126,6 +126,7 @@ async function loginAs(jar: Jar, u: { albionName: string; password: string }) {
 
 async function main() {
   await ensureServer();
+  await fetch(BASE_URL + "/api/dev-only/reset-rate-limit", { method: "POST" });
 
   const allIgns = Object.values(USERS).map((u) => u.albionName.toLowerCase());
   await prisma.user.deleteMany({
