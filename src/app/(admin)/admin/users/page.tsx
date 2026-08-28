@@ -38,8 +38,9 @@ const toneByStatus: Record<
  * independently.
  *
  * Guardrails (mirrored server-side, shown as disabled UI):
- *   - Admins can't demote/lock themselves.
- *   - The last ACTIVE admin can't be demoted/suspended (single source of truth).
+ *   - Admins can't demote/lock themselves (role + status).
+ *   - The last ACTIVE admin can't be demoted/suspended.
+ *   - IGN rename is allowed for everyone including yourself.
  *
  * Historical submissions stay associated with a user even when their status
  * flips to REMOVED. Deletion is a manual DB operation, not exposed here.
@@ -135,10 +136,6 @@ export default async function UsersPage() {
                   <UserIgnEdit
                     userId={u.id}
                     currentIgn={u.albionName}
-                    disabled={isSelf}
-                    disabledReason={
-                      isSelf ? "You can't rename yourself here" : undefined
-                    }
                   />
                   {isSelf ? (
                     <span className="ml-2 font-sans text-[0.65rem] uppercase tracking-widest text-primary/80">
