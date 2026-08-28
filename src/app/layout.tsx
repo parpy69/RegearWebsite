@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Cinzel, Inter, JetBrains_Mono } from "next/font/google";
 import { SiteHeader } from "@/components/layout/site-header";
+import { ThemeScript } from "@/components/theme/theme-script";
 import { env } from "@/lib/env";
+import { DEFAULT_THEME } from "@/lib/theme";
 import "./globals.css";
 
 const sans = Inter({
@@ -49,9 +51,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${display.variable} ${mono.variable} dark`}
+      className={`${sans.variable} ${display.variable} ${mono.variable} ${DEFAULT_THEME}`}
       suppressHydrationWarning
     >
+      <head>
+        <ThemeScript />
+      </head>
       <body className="flex min-h-dvh flex-col font-sans">
         <SiteHeader />
         <main className="flex-1">{children}</main>

@@ -48,21 +48,18 @@ export const CATEGORY_SEEDS: readonly CategorySeed[] = [
     name: "Runho BS",
     description: "Runho battle squad kit.",
     accent: "warning",
-    color: "#73435f",
   },
   {
     slug: "rookie-bs",
     name: "Rookie BS",
     description: "Rookie battle squad kit — entry-level ZVZ gear.",
-    accent: "primary",
-    color: "#73435f",
+    accent: "warning",
   },
   {
     slug: "akorthus-bs",
     name: "Akorthus BS",
     description: "Akorthus battle squad kit.",
-    accent: "accent",
-    color: "#73435f",
+    accent: "warning",
   },
 ] as const;
 

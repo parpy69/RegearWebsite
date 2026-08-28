@@ -7,6 +7,7 @@ import { NavLink } from "./nav-link";
 import { MobileNav } from "./mobile-nav";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { SessionSync } from "@/components/auth/session-sync";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 function filterForRole(items: NavItem[], role: UserRole | null): NavItem[] {
   return items.filter((item) => {
@@ -47,6 +48,7 @@ export async function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
+          <ThemeToggle />
           {session ? (
             <div className="hidden items-center gap-3 md:flex">
               <Link

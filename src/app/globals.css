@@ -7,7 +7,9 @@
 /* -------------------------------------------------------------------------- */
 
 @layer base {
-  :root {
+  :root,
+  .dark {
+    color-scheme: dark;
     /* Dark-first Albion-inspired palette. HSL triplets so tailwind opacity mods
        (e.g. `bg-primary/40`) work. */
     --background: 30 10% 6%;
@@ -42,8 +44,36 @@
     --warning-foreground: 30 20% 8%;
   }
 
-  html {
-    color-scheme: dark;
+  .light {
+    color-scheme: light;
+    --background: 40 28% 97%;
+    --foreground: 30 18% 10%;
+
+    --surface: 40 24% 94%;
+    --surface-raised: 40 20% 90%;
+
+    --border: 36 16% 82%;
+    --input: 36 16% 88%;
+    --ring: 42 85% 40%;
+
+    --muted: 40 14% 91%;
+    --muted-foreground: 36 10% 38%;
+
+    --primary: 42 85% 42%;
+    --primary-foreground: 40 30% 98%;
+    --primary-muted: 42 40% 78%;
+
+    --accent: 22 75% 46%;
+    --accent-foreground: 40 30% 98%;
+
+    --destructive: 0 65% 48%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 142 48% 36%;
+    --success-foreground: 0 0% 100%;
+
+    --warning: 40 85% 40%;
+    --warning-foreground: 30 20% 8%;
   }
 
   * {
@@ -65,6 +95,20 @@
         hsl(var(--background)) 100%
       );
     min-height: 100dvh;
+  }
+
+  .light body {
+    background-image:
+      radial-gradient(
+        ellipse 80% 60% at 50% -20%,
+        hsl(var(--primary) / 0.08),
+        transparent 70%
+      ),
+      linear-gradient(
+        to bottom,
+        hsl(var(--background)) 0%,
+        hsl(var(--background)) 100%
+      );
   }
 
   ::selection {
