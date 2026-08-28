@@ -66,21 +66,26 @@ export function SubmissionCard({
               </div>
             </div>
             <div className="flex items-center gap-2">
-              {submission.screenshotUrl ? (
+              {submission.screenshots.length > 0 ? (
                 <button
                   type="button"
                   onClick={() =>
-                    lightbox.open({
-                      url: submission.screenshotUrl,
-                      kind: "image",
-                      alt: `${submission.submitter.albionName} death screenshot`,
-                    })
+                    lightbox.openGallery(
+                      submission.screenshots.map((s, i) => ({
+                        url: s.url,
+                        kind: "image",
+                        alt: `${submission.submitter.albionName} death ${i + 1}`,
+                      })),
+                      0,
+                    )
                   }
                   className="inline-flex items-center gap-1 rounded-md border border-border bg-surface/60 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-surface-raised/70 hover:text-foreground"
-                  aria-label="View screenshot"
+                  aria-label="View screenshots"
                 >
                   <ImageIcon className="h-3.5 w-3.5" />
-                  Screenshot
+                  {submission.screenshots.length === 1
+                    ? "Screenshot"
+                    : `Screenshots (${submission.screenshots.length})`}
                 </button>
               ) : null}
               {submission.ocBreakVideoUrl ? (
@@ -145,7 +150,14 @@ export function SubmissionCard({
           ) : null}
         </CardContent>
       </Card>
-      <MediaLightbox media={lightbox.media} onClose={lightbox.close} />
+      <MediaLightbox
+        media={lightbox.media}
+        onClose={lightbox.close}
+        onPrev={lightbox.total > 1 ? lightbox.prev : undefined}
+        onNext={lightbox.total > 1 ? lightbox.next : undefined}
+        index={lightbox.index}
+        total={lightbox.total}
+      />
     </>
   );
 }

@@ -11,13 +11,20 @@ interface FieldError {
   message: string;
 }
 
+/**
+ * IGN-only signup. Client-side we mirror the server's checks (matching
+ * passwords + non-empty IGN) so the user gets fast feedback, but the server
+ * repeats every check — never trust the client.
+ *
+ * After a successful signup we push the user to /verify. New accounts land
+ * as PENDING and can't touch regear routes until an admin approves them.
+ */
 export function RegisterForm() {
   const router = useRouter();
   const [form, setForm] = useState({
-    name: "",
     albionName: "",
-    email: "",
     password: "",
+    confirmPassword: "",
   });
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -25,12 +32,26 @@ export function RegisterForm() {
 
   function update<K extends keyof typeof form>(key: K, value: string) {
     setForm((f) => ({ ...f, [key]: value }));
+    // Clear the field-specific error the moment the user starts fixing it,
+    // otherwise stale "passwords do not match" text lingers.
+    setFieldErrors((m) => {
+      if (!m[key]) return m;
+      const rest = { ...m };
+      delete rest[key];
+      return rest;
+    });
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setFieldErrors({});
+
+    if (form.password !== form.confirmPassword) {
+      setFieldErrors({ confirmPassword: "Passwords do not match" });
+      return;
+    }
+
     const res = await fetch("/api/auth/register", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -55,7 +76,7 @@ export function RegisterForm() {
       return;
     }
     startTransition(() => {
-      router.push("/regear");
+      router.push("/verify");
       router.refresh();
     });
   }
@@ -68,35 +89,19 @@ export function RegisterForm() {
       <div>
         <h2 className="font-display text-xl font-semibold">Create account</h2>
         <p className="text-sm text-muted-foreground">
-          Register with your Albion in-game name so submissions are linked to your character.
+          Use your exact Albion in-game name. An officer will verify your
+          guild membership before you can submit regears.
         </p>
       </div>
 
       <Field
-        id="name"
-        label="Real / display name"
-        autoComplete="name"
-        value={form.name}
-        onChange={(v) => update("name", v)}
-        error={fieldErrors.name}
-      />
-      <Field
         id="albionName"
-        label="Albion username"
-        hint="Exact in-game name"
-        autoComplete="off"
+        label="In-game name"
+        hint="Exact IGN, case doesn't matter for login"
+        autoComplete="username"
         value={form.albionName}
         onChange={(v) => update("albionName", v)}
         error={fieldErrors.albionName}
-      />
-      <Field
-        id="email"
-        label="Email"
-        type="email"
-        autoComplete="email"
-        value={form.email}
-        onChange={(v) => update("email", v)}
-        error={fieldErrors.email}
       />
       <Field
         id="password"
@@ -107,6 +112,15 @@ export function RegisterForm() {
         value={form.password}
         onChange={(v) => update("password", v)}
         error={fieldErrors.password}
+      />
+      <Field
+        id="confirmPassword"
+        label="Confirm password"
+        type="password"
+        autoComplete="new-password"
+        value={form.confirmPassword}
+        onChange={(v) => update("confirmPassword", v)}
+        error={fieldErrors.confirmPassword}
       />
 
       {error && Object.keys(fieldErrors).length === 0 ? (
@@ -162,6 +176,9 @@ function Field({
         type={type}
         required
         autoComplete={autoComplete}
+        autoCapitalize={type === "password" ? undefined : "off"}
+        autoCorrect={type === "password" ? undefined : "off"}
+        spellCheck={type === "password" ? undefined : false}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}

@@ -180,9 +180,6 @@ export function OfficerSubmissionCard({ submission, editHref }: Props) {
                   <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                   <span className="truncate">{submission.submitter.albionName}</span>
                 </div>
-                <span className="text-xs text-muted-foreground">
-                  · {submission.submitter.name}
-                </span>
                 <span
                   className={cn(
                     "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-widest",
@@ -218,31 +215,46 @@ export function OfficerSubmissionCard({ submission, editHref }: Props) {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              {submission.screenshotUrl ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    lightbox.open({
-                      url: submission.screenshotUrl,
-                      kind: "image",
-                      alt: `${submission.submitter.albionName} death screenshot`,
-                    })
-                  }
-                  aria-label="View death screenshot"
-                  className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-md border border-border bg-surface"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={submission.screenshotUrl}
-                    alt=""
-                    className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                    loading="lazy"
-                  />
-                  <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-                    <ImageIcon className="h-4 w-4 text-white" />
-                  </span>
-                </button>
-              ) : null}
+              {submission.screenshots.length > 0
+                ? submission.screenshots.slice(0, 3).map((shot, idx) => {
+                    const extra = submission.screenshots.length - 3;
+                    const isLastVisible = idx === 2 && extra > 0;
+                    return (
+                      <button
+                        key={shot.id}
+                        type="button"
+                        onClick={() =>
+                          lightbox.openGallery(
+                            submission.screenshots.map((s, i) => ({
+                              url: s.url,
+                              kind: "image",
+                              alt: `${submission.submitter.albionName} death ${i + 1}`,
+                            })),
+                            idx,
+                          )
+                        }
+                        aria-label={`View death screenshot ${idx + 1}`}
+                        className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-md border border-border bg-surface"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={shot.url}
+                          alt=""
+                          className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                          loading="lazy"
+                        />
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+                          <ImageIcon className="h-4 w-4 text-white" />
+                        </span>
+                        {isLastVisible ? (
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/70 font-mono text-xs font-bold text-white">
+                            +{extra}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })
+                : null}
               {submission.ocBreakVideoUrl ? (
                 <button
                   type="button"
@@ -343,8 +355,9 @@ export function OfficerSubmissionCard({ submission, editHref }: Props) {
                     message: (
                       <>
                         This will permanently remove {submission.items.length} item
-                        {submission.items.length === 1 ? "" : "s"} and the attached
-                        screenshot
+                        {submission.items.length === 1 ? "" : "s"} and{" "}
+                        {submission.screenshots.length} screenshot
+                        {submission.screenshots.length === 1 ? "" : "s"}
                         {submission.ocBreakVideoUrl ? " + video" : ""}. The tally will
                         recompute immediately. This cannot be undone.
                       </>
@@ -384,7 +397,14 @@ export function OfficerSubmissionCard({ submission, editHref }: Props) {
           ) : null}
         </div>
       </article>
-      <MediaLightbox media={lightbox.media} onClose={lightbox.close} />
+      <MediaLightbox
+        media={lightbox.media}
+        onClose={lightbox.close}
+        onPrev={lightbox.total > 1 ? lightbox.prev : undefined}
+        onNext={lightbox.total > 1 ? lightbox.next : undefined}
+        index={lightbox.index}
+        total={lightbox.total}
+      />
       {confirm.dialog}
     </>
   );

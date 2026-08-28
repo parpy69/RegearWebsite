@@ -123,7 +123,7 @@ export default async function OfficerQueuePage({
       />
 
       <PageHeader
-        eyebrow={`Officer • ${user.name}`}
+        eyebrow={`Officer • ${user.albionName}`}
         title={`${category.name.toUpperCase()} REGEAR`}
         description={formatDateLong(date)}
         actions={

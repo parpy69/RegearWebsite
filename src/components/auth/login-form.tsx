@@ -11,7 +11,7 @@ export function LoginForm() {
   const params = useSearchParams();
   const next = params.get("next") || "/regear";
 
-  const [email, setEmail] = useState("");
+  const [albionName, setAlbionName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -22,15 +22,21 @@ export function LoginForm() {
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ albionName, password }),
     });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       setError(body?.error?.message ?? "Sign-in failed");
       return;
     }
+    // The server tells us whether we're ACTIVE or still pending — route
+    // accordingly so we don't bounce through /regear → /verify on every
+    // login.
+    const body = await res.json().catch(() => ({}));
+    const isActive = body?.user?.status === "ACTIVE";
+    const target = isActive ? next : "/verify";
     startTransition(() => {
-      router.push(next);
+      router.push(target);
       router.refresh();
     });
   }
@@ -43,20 +49,23 @@ export function LoginForm() {
       <div>
         <h2 className="font-display text-xl font-semibold">Welcome back</h2>
         <p className="text-sm text-muted-foreground">
-          Sign in to submit your regears.
+          Sign in with your Albion in-game name.
         </p>
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="albionName">In-game name</Label>
         <Input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
+          id="albionName"
+          name="albionName"
+          type="text"
+          autoComplete="username"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
           required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          value={albionName}
+          onChange={(e) => setAlbionName(e.target.value)}
         />
       </div>
       <div className="space-y-1.5">

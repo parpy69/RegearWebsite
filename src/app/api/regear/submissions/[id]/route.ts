@@ -4,6 +4,7 @@ import {
   submissionUpdateSchema,
   updateSubmission,
   deleteSubmission,
+  MAX_SCREENSHOTS_PER_SUBMISSION,
   SubmissionError,
 } from "@/lib/submissions";
 import { UploadError, saveScreenshot, saveVideo, deleteByUrl } from "@/lib/uploads";
@@ -37,11 +38,15 @@ export const GET = withAuth<Ctx>(async (_req, { session, params }) => {
 /**
  * PATCH /api/regear/submissions/[id]
  *
- *   - multipart: `metadata` JSON string, optional `screenshot` and `video`
- *   - json:      { items?, notes?, location?, deathTime?, clearVideo? }
+ *   - multipart: `metadata` JSON, plus:
+ *       - `screenshot` (repeated, optional) — new files to append.
+ *         `metadata.keepScreenshotIds` (optional) — ids to retain; anything
+ *         not listed is deleted. Omit to keep the current set unchanged.
+ *       - `video` (optional) — replaces the OC break clip.
+ *       - `clearVideo=true` — drops the OC break clip.
+ *   - json:      { items?, notes?, location?, deathTime?, keepScreenshotIds?, clearVideo? }
  *
- * Owner may edit while PENDING; officers may edit anytime. Replacing a
- * screenshot or video evicts the previous file from storage.
+ * Owner may edit while PENDING; officers may edit anytime.
  */
 export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
   const { id } = await params;
@@ -50,7 +55,7 @@ export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
 
   const contentType = req.headers.get("content-type") ?? "";
   let patchJson: unknown;
-  let newScreenshotFile: File | null = null;
+  const newScreenshotFiles: File[] = [];
   let newVideoFile: File | null = null;
   let clearVideo = false;
 
@@ -68,8 +73,9 @@ export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
     } catch {
       return jsonError(400, "`metadata` must be valid JSON.");
     }
-    const s = form.get("screenshot");
-    if (s instanceof File && s.size > 0) newScreenshotFile = s;
+    for (const s of form.getAll("screenshot")) {
+      if (s instanceof File && s.size > 0) newScreenshotFiles.push(s);
+    }
     const v = form.get("video");
     if (v instanceof File && v.size > 0) newVideoFile = v;
     if (form.get("clearVideo") === "true") clearVideo = true;
@@ -92,16 +98,22 @@ export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
     });
   }
 
-  let newScreenshotUrl: string | undefined;
+  if (newScreenshotFiles.length > MAX_SCREENSHOTS_PER_SUBMISSION) {
+    return jsonError(
+      400,
+      `Too many screenshots in one request (max ${MAX_SCREENSHOTS_PER_SUBMISSION}).`,
+    );
+  }
+
+  const newScreenshotUrls: string[] = [];
   let newVideoUrl: string | null | undefined;
-  const previousScreenshotUrl = newScreenshotFile ? existing.screenshotUrl : null;
   const previousVideoUrl =
     newVideoFile || clearVideo ? existing.ocBreakVideoUrl : null;
 
   try {
-    if (newScreenshotFile) {
-      const saved = await saveScreenshot(newScreenshotFile);
-      newScreenshotUrl = saved.url;
+    for (const shot of newScreenshotFiles) {
+      const saved = await saveScreenshot(shot);
+      newScreenshotUrls.push(saved.url);
     }
     if (newVideoFile) {
       const saved = await saveVideo(newVideoFile);
@@ -110,26 +122,26 @@ export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
       newVideoUrl = null;
     }
   } catch (err) {
-    if (newScreenshotUrl) await deleteByUrl(newScreenshotUrl).catch(() => {});
+    for (const url of newScreenshotUrls) await deleteByUrl(url).catch(() => {});
     if (typeof newVideoUrl === "string") await deleteByUrl(newVideoUrl).catch(() => {});
     if (err instanceof UploadError) return jsonError(400, err.message);
     throw err;
   }
 
   try {
-    const updated = await updateSubmission({
+    const { submission, removedScreenshotUrls } = await updateSubmission({
       id,
       actor: { id: session.user.id, role: session.user.role },
       patch: parsed.data,
-      newScreenshotUrl,
+      newScreenshotUrls,
       newVideoUrl,
     });
-    if (previousScreenshotUrl) await deleteByUrl(previousScreenshotUrl).catch(() => {});
+    for (const url of removedScreenshotUrls) await deleteByUrl(url).catch(() => {});
     if (previousVideoUrl) await deleteByUrl(previousVideoUrl).catch(() => {});
-    return jsonOk({ submission: updated });
+    return jsonOk({ submission });
   } catch (err) {
     // Update rejected — roll back any bytes we just wrote.
-    if (newScreenshotUrl) await deleteByUrl(newScreenshotUrl).catch(() => {});
+    for (const url of newScreenshotUrls) await deleteByUrl(url).catch(() => {});
     if (typeof newVideoUrl === "string") await deleteByUrl(newVideoUrl).catch(() => {});
     if (err instanceof SubmissionError) return jsonError(err.status, err.message);
     throw err;
@@ -149,7 +161,7 @@ export const DELETE = withAuth<Ctx>(async (_req, { session, params }) => {
       id,
       actor: { id: session.user.id, role: session.user.role },
     });
-    if (media.screenshotUrl) await deleteByUrl(media.screenshotUrl).catch(() => {});
+    for (const url of media.screenshotUrls) await deleteByUrl(url).catch(() => {});
     if (media.ocBreakVideoUrl) await deleteByUrl(media.ocBreakVideoUrl).catch(() => {});
     return jsonOk({ ok: true });
   } catch (err) {

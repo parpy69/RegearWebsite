@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z, type ZodTypeAny } from "zod";
 import {
   AuthError,
+  requireActiveSession,
   requireMinRole,
   requirePermission,
   requireSession,
@@ -48,7 +49,13 @@ export function withApi<Ctx>(handler: ApiHandler<Ctx>): ApiHandler<Ctx> {
       return await handler(req, ctx);
     } catch (err) {
       if (err instanceof AuthError) {
-        return jsonError(err.code === "UNAUTHENTICATED" ? 401 : 403, err.message);
+        const status =
+          err.code === "UNAUTHENTICATED"
+            ? 401
+            : err.code === "INACTIVE"
+              ? 403
+              : 403;
+        return jsonError(status, err.message, { code: err.code });
       }
       if (err instanceof z.ZodError) {
         return jsonError(400, "Invalid request", { issues: err.issues });
@@ -65,10 +72,29 @@ export function withApi<Ctx>(handler: ApiHandler<Ctx>): ApiHandler<Ctx> {
   };
 }
 
-/** Require an authenticated session. Returns 401 JSON when signed out. */
-export function withAuth<Ctx>(handler: AuthedApiHandler<Ctx>): ApiHandler<Ctx> {
+/**
+ * Require an authenticated session. Returns 401 JSON when signed out.
+ *
+ * ⚠ This does NOT enforce account status. It's for endpoints that must
+ * remain reachable to non-ACTIVE users (e.g. `/api/auth/logout`,
+ * `/api/auth/me`). For anything regear-related use `withAuth` instead —
+ * it additionally requires `status === ACTIVE`.
+ */
+export function withSession<Ctx>(handler: AuthedApiHandler<Ctx>): ApiHandler<Ctx> {
   return withApi(async (req, ctx) => {
     const session = await requireSession({ mode: "throw" });
+    return handler(req, { ...(ctx as Ctx), session });
+  });
+}
+
+/**
+ * Require an authenticated session AND `status === ACTIVE`. Returns 401 for
+ * unauthenticated and 403 with `code: "INACTIVE"` for PENDING/SUSPENDED/etc.
+ * accounts. This is the default gate for regear API routes.
+ */
+export function withAuth<Ctx>(handler: AuthedApiHandler<Ctx>): ApiHandler<Ctx> {
+  return withApi(async (req, ctx) => {
+    const session = await requireActiveSession({ mode: "throw" });
     return handler(req, { ...(ctx as Ctx), session });
   });
 }

@@ -7,13 +7,12 @@ export const dynamic = "force-dynamic";
 
 export const GET = withMinRole(UserRole.ADMIN, async () => {
   const users = await prisma.user.findMany({
-    orderBy: [{ role: "asc" }, { createdAt: "asc" }],
+    orderBy: [{ status: "asc" }, { role: "asc" }, { createdAt: "asc" }],
     select: {
       id: true,
-      email: true,
-      name: true,
       albionName: true,
       role: true,
+      status: true,
       createdAt: true,
       updatedAt: true,
     },

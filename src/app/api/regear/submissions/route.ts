@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { jsonError, jsonOk, withAuth } from "@/lib/api";
 import {
   createSubmission,
+  MAX_SCREENSHOTS_PER_SUBMISSION,
   submissionInclude,
   submissionMetadataSchema,
   SubmissionError,
@@ -17,8 +18,9 @@ export const dynamic = "force-dynamic";
  * Content-Type: multipart/form-data
  *
  * Fields:
- *  - screenshot: File   (required — PNG/JPEG/WEBP, ≤10 MB)
- *  - video:      File   (optional — MP4/WEBM, ≤25 MB, ≤10s enforced client-side)
+ *  - screenshot: File[]  (1..MAX — PNG/JPEG/WEBP, ≤10 MB each; players who
+ *                        die more than once in a CTA attach every shot)
+ *  - video:      File    (optional — MP4/WEBM, ≤25 MB, ≤10s enforced client-side)
  *  - metadata:   JSON string { categorySlug, date, items, notes?, location?, deathTime? }
  */
 export const POST = withAuth(async (req, { session }) => {
@@ -48,21 +50,35 @@ export const POST = withAuth(async (req, { session }) => {
     });
   }
 
-  const screenshot = form.get("screenshot");
-  if (!(screenshot instanceof File)) {
-    return jsonError(400, "Death screenshot is required.");
+  const screenshotFields = form.getAll("screenshot");
+  const screenshots = screenshotFields.filter(
+    (f): f is File => f instanceof File && f.size > 0,
+  );
+  if (screenshots.length === 0) {
+    return jsonError(400, "At least one death screenshot is required.");
   }
+  if (screenshots.length > MAX_SCREENSHOTS_PER_SUBMISSION) {
+    return jsonError(
+      400,
+      `Too many screenshots (max ${MAX_SCREENSHOTS_PER_SUBMISSION}).`,
+    );
+  }
+
   const videoField = form.get("video");
   const videoFile = videoField instanceof File && videoField.size > 0 ? videoField : null;
 
-  let savedScreenshot;
-  let savedVideo = null;
+  const savedScreenshotUrls: string[] = [];
+  let savedVideo: { url: string } | null = null;
   try {
-    savedScreenshot = await saveScreenshot(screenshot);
+    for (const shot of screenshots) {
+      const saved = await saveScreenshot(shot);
+      savedScreenshotUrls.push(saved.url);
+    }
     if (videoFile) savedVideo = await saveVideo(videoFile);
   } catch (err) {
     // Roll back partial uploads so we don't orphan bytes on disk.
-    if (savedScreenshot) await deleteByUrl(savedScreenshot.url).catch(() => {});
+    for (const url of savedScreenshotUrls) await deleteByUrl(url).catch(() => {});
+    if (savedVideo) await deleteByUrl(savedVideo.url).catch(() => {});
     if (err instanceof UploadError) return jsonError(400, err.message);
     throw err;
   }
@@ -71,7 +87,7 @@ export const POST = withAuth(async (req, { session }) => {
     const created = await createSubmission({
       submitterId: session.user.id,
       meta: metaResult.data,
-      screenshotUrl: savedScreenshot.url,
+      screenshotUrls: savedScreenshotUrls,
       ocBreakVideoUrl: savedVideo?.url ?? null,
     });
     const withRelations = await prisma.regearSubmission.findUnique({
@@ -81,7 +97,7 @@ export const POST = withAuth(async (req, { session }) => {
     return jsonOk({ submission: withRelations }, 201);
   } catch (err) {
     // Business-logic failure → clean up the media we just wrote.
-    await deleteByUrl(savedScreenshot.url).catch(() => {});
+    for (const url of savedScreenshotUrls) await deleteByUrl(url).catch(() => {});
     if (savedVideo) await deleteByUrl(savedVideo.url).catch(() => {});
     if (err instanceof SubmissionError) return jsonError(err.status, err.message);
     throw err;
@@ -90,15 +106,23 @@ export const POST = withAuth(async (req, { session }) => {
 
 /**
  * GET /api/regear/submissions?threadId=<id>
- * Auth required. Returns every submission in the thread with relations.
+ *
+ * Auth required. Officers/admins receive every submission in the thread;
+ * members receive only their own. This mirrors what the thread page renders,
+ * so a member can't sidestep the UI to peek at teammates' regears.
  */
-export const GET = withAuth(async (req) => {
+export const GET = withAuth(async (req, { session }) => {
   const url = new URL(req.url);
   const threadId = url.searchParams.get("threadId");
   if (!threadId) return jsonError(400, "`threadId` is required.");
 
+  const isOfficer =
+    session.user.role === "OFFICER" || session.user.role === "ADMIN";
   const rows = await prisma.regearSubmission.findMany({
-    where: { regearThreadId: threadId },
+    where: {
+      regearThreadId: threadId,
+      ...(isOfficer ? {} : { submitterId: session.user.id }),
+    },
     include: submissionInclude,
     orderBy: { createdAt: "desc" },
   });

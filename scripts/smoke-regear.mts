@@ -13,7 +13,7 @@
  *   - Only ADMIN can browse without a session? No — every signed-in role can view.
  */
 
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, UserStatus } from "@prisma/client";
 import {
   CATEGORY_SEEDS,
   ensureCategoriesSeeded,
@@ -54,19 +54,37 @@ async function ensureServer() {
 async function registerAndLogin(cookieJar: { cookie: string | null }) {
   const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const info = {
-    name: "Regear Smoker",
     albionName: `RegSmoker_${suffix}`,
-    email: `regsmoke_${suffix}@smoke.local`,
     password: "regear22regear22",
+    confirmPassword: "regear22regear22",
   };
   const res = await fetch(BASE_URL + "/api/auth/register", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(info),
   });
-  const setCookie = res.headers.get("set-cookie");
+  const status = res.status;
+
+  // Flip to ACTIVE directly in the DB so we don't depend on an admin approver.
+  // Middleware uses the JWT `status` claim for its fast-path, so we must
+  // re-login afterwards to mint a new token that says ACTIVE.
+  await prisma.user.update({
+    where: { normalizedIgn: info.albionName.toLowerCase() },
+    data: { status: UserStatus.ACTIVE },
+  });
+
+  const login = await fetch(BASE_URL + "/api/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      albionName: info.albionName,
+      password: info.password,
+    }),
+  });
+  const setCookie = login.headers.get("set-cookie");
   if (setCookie) cookieJar.cookie = setCookie.split(";")[0];
-  return { email: info.email, status: res.status };
+
+  return { albionName: info.albionName, status };
 }
 
 async function pageResult(jar: { cookie: string | null }, path: string) {
@@ -83,8 +101,12 @@ async function pageResult(jar: { cookie: string | null }, path: string) {
 async function main() {
   await ensureServer();
 
-  // 1. Wipe pre-existing regear data (categories + threads) so seeding + upsert
-  //    behaviours are exercised from a clean baseline.
+  // 1. Wipe pre-existing regear data so seeding + upsert behaviours are
+  //    exercised from a clean baseline. Order matters: submissions →
+  //    screenshots → threads → categories, otherwise RESTRICT FKs bite.
+  await prisma.submissionScreenshot.deleteMany({});
+  await prisma.submissionItem.deleteMany({});
+  await prisma.regearSubmission.deleteMany({});
   await prisma.regearThread.deleteMany({});
   await prisma.category.deleteMany({});
   resetCategorySeedCache();
@@ -192,7 +214,11 @@ async function main() {
     );
     ok(
       "thread page shows empty state copy",
-      r.body.includes("No regear submissions yet"),
+      // Members see the personal variant; officers see the guild-wide one.
+      // The smoke user is a fresh MEMBER, so we match the member copy.
+      r.body.includes("haven&#x27;t submitted a regear yet") ||
+        r.body.includes("haven't submitted a regear yet") ||
+        r.body.includes("No regear submissions yet"),
     );
     ok("thread page marks today with 'Today' badge", r.body.includes("Today"));
   }
@@ -263,7 +289,7 @@ async function main() {
   // -------------------- Cleanup --------------------
   await prisma.regearThread.deleteMany({});
   await prisma.user.deleteMany({
-    where: { email: { contains: "@smoke.local" } },
+    where: { normalizedIgn: { startsWith: "regsmoker_" } },
   });
   // Categories stay — they're static app data.
   await prisma.$disconnect();

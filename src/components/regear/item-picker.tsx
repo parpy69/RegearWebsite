@@ -28,8 +28,9 @@ interface ItemPickerProps {
   disabled?: boolean;
 }
 
-// Albion gear runs T3–T8. Order high→low so the default (T8) sits at the top.
-const TIER_OPTIONS = [8, 7, 6, 5, 4, 3] as const;
+// Guild only regears T8 / T9 / T10 (T8 + enchant tiers). Order high→low so
+// the default (T8) sits at the top.
+const TIER_OPTIONS = [10, 9, 8] as const;
 const DEFAULT_TIER = 8;
 
 function keyFor(itemId: string, tier: number) {
@@ -116,11 +117,11 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
     setQuery(item.name);
     setShowDropdown(false);
     setQuantity(1);
-    // Default tier: use the catalog's tier when it's a valid Albion tier,
-    // otherwise T8 (endgame ZVZ default).
-    const catalog = typeof item.tier === "number" && item.tier >= 3 && item.tier <= 8
-      ? item.tier
-      : DEFAULT_TIER;
+    // Guild only regears T8/T9/T10 — snap the picker default to a valid tier.
+    const catalog =
+      typeof item.tier === "number" && item.tier >= 8 && item.tier <= 10
+        ? item.tier
+        : DEFAULT_TIER;
     setTier(catalog);
   }, []);
 
@@ -135,7 +136,7 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
   const addItem = useCallback(() => {
     if (!pending || quantity < 1) return;
     const q = Math.max(1, Math.min(999, Math.floor(quantity)));
-    const t = Math.max(3, Math.min(8, Math.floor(tier)));
+    const t = Math.max(8, Math.min(10, Math.floor(tier)));
     const existingIdx = value.findIndex(
       (v) => v.itemId === pending.id && v.tier === t,
     );
@@ -175,7 +176,7 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
 
   const setItemTier = useCallback(
     (itemId: string, oldTier: number, newTier: number) => {
-      const t = Math.max(3, Math.min(8, Math.floor(newTier)));
+      const t = Math.max(8, Math.min(10, Math.floor(newTier)));
       // Moving to a tier we already track for this item → merge quantities.
       const collisionIdx = value.findIndex(
         (v) => v.itemId === itemId && v.tier === t && !(v.itemId === itemId && v.tier === oldTier),

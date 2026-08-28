@@ -58,6 +58,34 @@ export async function saveScreenshot(file: File): Promise<StoredMedia> {
 }
 
 // -----------------------------------------------------------------------------
+// Guild-membership verification screenshots
+// -----------------------------------------------------------------------------
+
+export const VERIFICATION_MAX_BYTES = 10 * 1024 * 1024; // 10 MB — same as death shots.
+export const VERIFICATION_MIME_TYPES = SCREENSHOT_MIME_TYPES;
+
+/**
+ * Persist a character-select screenshot for an incoming guild-membership
+ * verification request. Same MIME/size envelope as death screenshots — the
+ * only difference is where it lands on disk (kind = "verifications") so we
+ * can key ACLs off the folder in the uploads route.
+ */
+export async function saveVerificationScreenshot(file: File): Promise<StoredMedia> {
+  if (!VERIFICATION_MIME_TYPES.has(file.type)) {
+    throw new UploadError(
+      `Unsupported image type "${file.type || "unknown"}". Use PNG, JPEG or WEBP.`,
+    );
+  }
+  if (file.size <= 0) throw new UploadError("Screenshot is empty.");
+  if (file.size > VERIFICATION_MAX_BYTES) {
+    throw new UploadError(
+      `Screenshot too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max ${VERIFICATION_MAX_BYTES / 1024 / 1024} MB.`,
+    );
+  }
+  return putFile(file, "verifications");
+}
+
+// -----------------------------------------------------------------------------
 // OC-break video uploads
 // -----------------------------------------------------------------------------
 

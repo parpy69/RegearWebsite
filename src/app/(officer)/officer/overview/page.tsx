@@ -55,36 +55,39 @@ export default async function OfficerOverview() {
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow={`Officer • ${user.name}`}
+        eyebrow={`Officer • ${user.albionName}`}
         title="Guild overview"
         description={`Rolling numbers across every category for ${formatDateLong(today)}. For the day-to-day review queue, use the Queue tab.`}
       />
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatBox
-          label="Pending review"
+          label="Regears pending"
           value={pendingCounts.pending}
+          unit="submission"
           hint="across all threads"
           tone="warning"
           icon={<ClipboardList className="h-4 w-4" />}
         />
         <StatBox
-          label="Approved today"
+          label="Regears approved · today"
           value={todayCounts.approved + todayCounts.regeared}
-          hint={`${todayCounts.regeared} regeared`}
+          unit="submission"
           tone="success"
           icon={<PackageCheck className="h-4 w-4" />}
         />
         <StatBox
           label="Items approved · today"
           value={todaySummary.totalApproved}
-          hint={`${todaySummary.uniqueItems} unique items`}
+          unit="item"
+          hint={`${todaySummary.uniqueItems} unique`}
           tone="primary"
           icon={<Clock className="h-4 w-4" />}
         />
         <StatBox
           label="Items approved · 7 days"
           value={weekSummary.totalApproved}
+          unit="item"
           hint={`${weekSummary.totalRequested} requested`}
           tone="muted"
           icon={<Clock className="h-4 w-4" />}
@@ -119,8 +122,17 @@ export default async function OfficerOverview() {
                       <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs">
-                      <Mini label="Requested" value={s.totalRequested} />
-                      <Mini label="Approved" value={s.totalApproved} emphasis />
+                      <Mini
+                        label="Items requested"
+                        value={s.totalRequested}
+                        unit="item"
+                      />
+                      <Mini
+                        label="Items approved"
+                        value={s.totalApproved}
+                        unit="item"
+                        emphasis
+                      />
                     </div>
                     {pending.pending > 0 ? (
                       <Badge tone="warning">
@@ -169,12 +181,19 @@ function SectionHeading({ title, subtitle }: { title: string; subtitle?: string 
 function StatBox({
   label,
   value,
+  unit,
   hint,
   tone,
   icon,
 }: {
   label: string;
   value: number;
+  /**
+   * Human-readable unit for the number ("item", "submission"). Rendered inline
+   * next to the value so "4" reads unambiguously as "4 items" and not "4
+   * regears". Auto-pluralized.
+   */
+  unit?: string;
   hint?: string;
   tone: "primary" | "success" | "warning" | "muted";
   icon?: React.ReactNode;
@@ -191,8 +210,15 @@ function StatBox({
         {icon}
         {label}
       </div>
-      <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">
-        {value}
+      <div className="mt-1 flex items-baseline gap-1.5">
+        <span className="font-mono text-2xl font-semibold tabular-nums text-foreground">
+          {value}
+        </span>
+        {unit ? (
+          <span className="text-xs uppercase tracking-widest text-muted-foreground">
+            {value === 1 ? unit : `${unit}s`}
+          </span>
+        ) : null}
       </div>
       {hint ? (
         <div className="text-[0.65rem] uppercase tracking-widest text-muted-foreground/80">
@@ -206,16 +232,18 @@ function StatBox({
 function Mini({
   label,
   value,
+  unit,
   emphasis,
 }: {
   label: string;
   value: number;
+  unit?: string;
   emphasis?: boolean;
 }) {
   return (
     <div
       className={cn(
-        "rounded-md border border-border/60 bg-surface/40 px-2 py-1 text-center",
+        "rounded-md border border-border/60 bg-surface/40 px-2 py-1.5 text-center",
         emphasis && "border-primary/40 bg-primary/10",
       )}
     >
@@ -224,11 +252,23 @@ function Mini({
       </div>
       <div
         className={cn(
-          "font-mono text-sm tabular-nums text-foreground",
+          "mt-0.5 flex items-baseline justify-center gap-1",
           emphasis && "text-primary",
         )}
       >
-        {value}
+        <span
+          className={cn(
+            "font-mono text-sm font-semibold tabular-nums text-foreground",
+            emphasis && "text-primary",
+          )}
+        >
+          {value}
+        </span>
+        {unit ? (
+          <span className="text-[0.6rem] uppercase tracking-widest text-muted-foreground">
+            {value === 1 ? unit : `${unit}s`}
+          </span>
+        ) : null}
       </div>
     </div>
   );

@@ -8,10 +8,16 @@ import { todayYmd } from "@/lib/date";
  * Edge middleware — first layer of route protection AND URL normalisation.
  *
  * Auth gating (authoritative check is still server-side in route handlers /
- * layouts via `requireSession` etc.):
+ * layouts via `requireActiveSession` etc.):
  *   - Unauthenticated users hitting a protected route → /login.
+ *   - Signed-in but not ACTIVE → /verify (they still hold a session cookie
+ *     so we can show them the verification form or waiting-for-review copy).
  *   - Insufficient role → /forbidden.
- *   - Signed-in users on /login|/register → /regear.
+ *   - Signed-in users on /login|/register → /regear (or /verify if not
+ *     ACTIVE yet).
+ *
+ * Note the JWT `status` claim can go stale — the DB is source of truth and
+ * `requireActiveSession` re-checks it. This middleware is a fast-path only.
  *
  * URL normalisation for /regear:
  *   - `/regear/<known-slug>` → 307 redirect to today's canonical URL. Runs
@@ -19,15 +25,13 @@ import { todayYmd } from "@/lib/date";
  *     redirect instead of Next's <meta refresh> fallback.
  *
  * Invalid slugs / dates are handled server-side in the page via `notFound()`.
- * Because the parent async layout has already started streaming by then, the
- * response is 200 with the not-found body inline — same page users see for a
- * real 404, just without the status header. Acceptable trade-off for an
- * internal tool (robots are already excluded via metadata).
  */
 
 interface RouteGuard {
   match: (pathname: string) => boolean;
   minRole?: Role;
+  /** If true, ACTIVE status is not required. Used for /verify itself. */
+  allowInactive?: boolean;
 }
 
 const guards: RouteGuard[] = [
@@ -37,6 +41,12 @@ const guards: RouteGuard[] = [
   { match: (p) => p === "/regear" || p.startsWith("/regear/") },
   { match: (p) => p === "/officer" || p.startsWith("/officer/"), minRole: "OFFICER" },
   { match: (p) => p === "/admin" || p.startsWith("/admin/"), minRole: "ADMIN" },
+  // /verify is intentionally reachable for any signed-in user regardless of
+  // status — that's the whole point of it.
+  {
+    match: (p) => p === "/verify" || p.startsWith("/verify/"),
+    allowInactive: true,
+  },
 ];
 
 const authPages = new Set(["/login", "/register"]);
@@ -50,13 +60,11 @@ export async function middleware(req: NextRequest) {
   // Signed-in users don't need the auth pages.
   if (session && authPages.has(pathname)) {
     const url = req.nextUrl.clone();
-    url.pathname = "/regear";
+    url.pathname = session.status === "ACTIVE" ? "/regear" : "/verify";
     url.search = "";
     return NextResponse.redirect(url);
   }
 
-  // Auth guard first — no point normalising /regear URLs if the user
-  // can't reach them.
   const guard = guards.find((g) => g.match(pathname));
   if (guard) {
     if (!session) {
@@ -65,6 +73,16 @@ export async function middleware(req: NextRequest) {
       url.searchParams.set("next", pathname);
       return NextResponse.redirect(url);
     }
+
+    // Status gate before role gate — no point telling a PENDING officer they
+    // need higher perms; they need approval first.
+    if (!guard.allowInactive && session.status !== "ACTIVE") {
+      const url = req.nextUrl.clone();
+      url.pathname = "/verify";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+
     if (guard.minRole && !hasAtLeastRole(session.role, guard.minRole)) {
       const url = req.nextUrl.clone();
       url.pathname = "/forbidden";
@@ -74,7 +92,7 @@ export async function middleware(req: NextRequest) {
   }
 
   // /regear/<slug>  →  /regear/<slug>/<today>  (real HTTP 307)
-  const dateless = /^\/regear\/([^\/]+)\/?$/.exec(pathname);
+  const dateless = /^\/regear\/([^/]+)\/?$/.exec(pathname);
   if (dateless) {
     const slug = dateless[1];
     if (isKnownCategorySlug(slug)) {
@@ -84,7 +102,6 @@ export async function middleware(req: NextRequest) {
       url.search = "";
       return NextResponse.redirect(url);
     }
-    // Unknown slug falls through to the page, which renders notFound().
   }
 
   return NextResponse.next();

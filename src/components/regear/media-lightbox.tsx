@@ -2,23 +2,34 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { X, ExternalLink } from "lucide-react";
+import { X, ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
 
 export type LightboxMedia = { url: string; kind: "image" | "video"; alt?: string };
 
 interface MediaLightboxProps {
   media: LightboxMedia | null;
   onClose: () => void;
+  /** Optional gallery navigation — provide when the current media is part of a series. */
+  onPrev?: () => void;
+  onNext?: () => void;
+  /** Counter shown top-left (e.g. "2 / 5"). Omit to hide. */
+  index?: number;
+  total?: number;
 }
 
 /**
  * Modal that renders an image or video full-screen, with backdrop dismiss,
- * Escape close, and a fallback "open in new tab" link.
- *
- * Rendered via `createPortal` so it escapes any parent `overflow-hidden`
- * that would otherwise clip it inside a card.
+ * Escape close, arrow-key navigation between items in a gallery, and a
+ * fallback "open in new tab" link.
  */
-export function MediaLightbox({ media, onClose }: MediaLightboxProps) {
+export function MediaLightbox({
+  media,
+  onClose,
+  onPrev,
+  onNext,
+  index,
+  total,
+}: MediaLightboxProps) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -29,6 +40,8 @@ export function MediaLightbox({ media, onClose }: MediaLightboxProps) {
     if (!media) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowLeft" && onPrev) onPrev();
+      else if (e.key === "ArrowRight" && onNext) onNext();
     };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -37,10 +50,14 @@ export function MediaLightbox({ media, onClose }: MediaLightboxProps) {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [media, onClose]);
+  }, [media, onClose, onPrev, onNext]);
 
   if (!mounted || !media) return null;
 
+  // The image/video itself swallows click events so users don't accidentally
+  // close the modal while inspecting the media. Everything else in the
+  // backdrop — sides, top/bottom padding, empty space around a portrait
+  // screenshot — bubbles up to the root and closes.
   const content: ReactNode =
     media.kind === "image" ? (
       // eslint-disable-next-line @next/next/no-img-element
@@ -48,6 +65,7 @@ export function MediaLightbox({ media, onClose }: MediaLightboxProps) {
         src={media.url}
         alt={media.alt ?? "Death screenshot"}
         className="max-h-full max-w-full object-contain"
+        onClick={(e) => e.stopPropagation()}
       />
     ) : (
       <video
@@ -56,23 +74,33 @@ export function MediaLightbox({ media, onClose }: MediaLightboxProps) {
         autoPlay
         playsInline
         className="max-h-full max-w-full"
+        onClick={(e) => e.stopPropagation()}
       />
     );
+
+  const showCounter = typeof index === "number" && typeof total === "number" && total > 1;
 
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label={media.kind === "image" ? "Death screenshot" : "OC break video"}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex flex-col bg-black/85 backdrop-blur-sm"
       onClick={onClose}
     >
+      {/* Top bar — always inside the viewport, holds counter + actions. */}
       <div
-        className="relative flex max-h-[92vh] max-w-[92vw] items-center justify-center"
+        className="flex items-center justify-between gap-3 px-4 pt-3 pb-1 md:px-6 md:pt-4"
         onClick={(e) => e.stopPropagation()}
       >
-        {content}
-        <div className="absolute -top-3 right-0 flex translate-x-2 -translate-y-full items-center gap-2 md:top-2 md:translate-x-0 md:translate-y-0">
+        <div className="pointer-events-none min-w-0">
+          {showCounter ? (
+            <span className="rounded-full bg-black/70 px-3 py-1 font-mono text-xs text-white">
+              {(index ?? 0) + 1} / {total}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-2">
           <a
             href={media.url}
             target="_blank"
@@ -92,18 +120,88 @@ export function MediaLightbox({ media, onClose }: MediaLightboxProps) {
           </button>
         </div>
       </div>
+
+      {/* Content stage — image/video is bounded by the flex-1 area so it can
+          never overflow past the top bar or the bottom of the viewport. */}
+      <div className="relative flex flex-1 items-center justify-center px-4 pb-4 md:px-16 md:pb-8">
+        {onPrev ? (
+          <button
+            type="button"
+            aria-label="Previous"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPrev();
+            }}
+            className="absolute left-2 top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black/90 md:left-4"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+        ) : null}
+        {onNext ? (
+          <button
+            type="button"
+            aria-label="Next"
+            onClick={(e) => {
+              e.stopPropagation();
+              onNext();
+            }}
+            className="absolute right-2 top-1/2 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black/90 md:right-4"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        ) : null}
+
+        <div className="flex h-full max-h-full w-full max-w-[88vw] items-center justify-center">
+          {content}
+        </div>
+      </div>
     </div>,
     document.body,
   );
 }
 
 /**
- * Convenience hook for wiring a lightbox open/close pair without every
- * caller having to manage its own state.
+ * Convenience hook — supports either a single media open() or a gallery
+ * openGallery(items, startIndex). When a gallery is active, `prev`/`next`
+ * cycle through its items and the lightbox renders navigation controls.
  */
 export function useMediaLightbox() {
-  const [media, setMedia] = useState<LightboxMedia | null>(null);
-  const open = useCallback((m: LightboxMedia) => setMedia(m), []);
-  const close = useCallback(() => setMedia(null), []);
-  return { media, open, close } as const;
+  const [gallery, setGallery] = useState<LightboxMedia[] | null>(null);
+  const [index, setIndex] = useState(0);
+
+  const open = useCallback((m: LightboxMedia) => {
+    setGallery([m]);
+    setIndex(0);
+  }, []);
+  const openGallery = useCallback(
+    (items: LightboxMedia[], startIndex = 0) => {
+      if (items.length === 0) return;
+      setGallery(items);
+      setIndex(Math.max(0, Math.min(items.length - 1, startIndex)));
+    },
+    [],
+  );
+  const close = useCallback(() => {
+    setGallery(null);
+    setIndex(0);
+  }, []);
+  const prev = useCallback(() => {
+    setGallery((g) => {
+      if (!g || g.length < 2) return g;
+      setIndex((i) => (i - 1 + g.length) % g.length);
+      return g;
+    });
+  }, []);
+  const next = useCallback(() => {
+    setGallery((g) => {
+      if (!g || g.length < 2) return g;
+      setIndex((i) => (i + 1) % g.length);
+      return g;
+    });
+  }, []);
+
+  const media = gallery && gallery.length > 0 ? gallery[index] : null;
+  const total = gallery?.length ?? 0;
+
+  return { media, open, openGallery, close, prev, next, index, total } as const;
 }

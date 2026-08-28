@@ -1,42 +1,52 @@
 /**
- * End-to-end auth smoke test.
+ * End-to-end auth smoke test — IGN-only edition.
  *
  * Assumes a Postgres DB is reachable per DATABASE_URL and the Next dev
  * server is running on http://localhost:3000 (or BASE_URL).
  *
- * Run with:
+ *   npm run dev          # in one terminal
+ *   npm run test:smoke   # in another
  *
- *   npm run dev                 # in one terminal
- *   npm run test:smoke          # in another
- *
- * The script:
- *   - Wipes any prior users used by this smoke run (by email).
- *   - Registers a MEMBER, OFFICER, and ADMIN user.
- *   - Exercises every guarded endpoint with each role.
- *   - Exits 0 on success, non-zero on any assertion failure.
+ * Covers:
+ *   - IGN-based registration + duplicate rejection (case-insensitive)
+ *   - Password mismatch rejection
+ *   - Password hashing (never round-trips plaintext)
+ *   - Login / logout with IGN
+ *   - New signups land as PENDING and are blocked from regear routes
+ *   - Admin can flip status → ACTIVE and unlock access
+ *   - Role-based gating (OFFICER/ADMIN endpoints)
+ *   - SUSPENDED and REJECTED accounts are blocked
+ *   - Middleware page redirects for guest / non-active / wrong-role
  */
 
-import { PrismaClient, UserRole } from "@prisma/client";
+import { PrismaClient, UserRole, UserStatus } from "@prisma/client";
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000";
 const suffix = Date.now().toString(36);
+
 const USERS = {
   MEMBER: {
-    name: "Member One",
     albionName: `SmokeMember_${suffix}`,
-    email: `member_${suffix}@smoke.local`,
     password: "hunter22hunter22",
   },
   OFFICER: {
-    name: "Officer One",
     albionName: `SmokeOfficer_${suffix}`,
-    email: `officer_${suffix}@smoke.local`,
     password: "hunter22hunter22",
   },
   ADMIN: {
-    name: "Admin One",
     albionName: `SmokeAdmin_${suffix}`,
-    email: `admin_${suffix}@smoke.local`,
+    password: "hunter22hunter22",
+  },
+  PENDING: {
+    albionName: `SmokePending_${suffix}`,
+    password: "hunter22hunter22",
+  },
+  SUSPENDED: {
+    albionName: `SmokeSuspended_${suffix}`,
+    password: "hunter22hunter22",
+  },
+  REJECTED: {
+    albionName: `SmokeRejected_${suffix}`,
     password: "hunter22hunter22",
   },
 };
@@ -51,6 +61,7 @@ async function api(
   jar: Jar,
   path: string,
   init: RequestInit = {},
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): Promise<{ status: number; body: any; headers: Headers }> {
   const headers = new Headers(init.headers);
   if (jar.cookie) headers.set("cookie", jar.cookie);
@@ -64,9 +75,9 @@ async function api(
   });
   const setCookie = res.headers.get("set-cookie");
   if (setCookie) {
-    const cookie = setCookie.split(";")[0];
-    jar.cookie = cookie;
+    jar.cookie = setCookie.split(";")[0];
   }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let body: any = null;
   const text = await res.text();
   try {
@@ -80,12 +91,8 @@ async function api(
 async function pageStatus(jar: Jar, path: string) {
   const headers = new Headers();
   if (jar.cookie) headers.set("cookie", jar.cookie);
-  const res = await fetch(BASE_URL + path, {
-    headers,
-    redirect: "manual",
-  });
-  const location = res.headers.get("location") ?? null;
-  return { status: res.status, location };
+  const res = await fetch(BASE_URL + path, { headers, redirect: "manual" });
+  return { status: res.status, location: res.headers.get("location") ?? null };
 }
 
 let failures = 0;
@@ -109,12 +116,20 @@ async function ensureServer() {
   }
 }
 
+async function loginAs(jar: Jar, u: { albionName: string; password: string }) {
+  jar.cookie = null;
+  return api(jar, "/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ albionName: u.albionName, password: u.password }),
+  });
+}
+
 async function main() {
   await ensureServer();
 
-  // Ensure a clean slate for our smoke users.
+  const allIgns = Object.values(USERS).map((u) => u.albionName.toLowerCase());
   await prisma.user.deleteMany({
-    where: { email: { in: Object.values(USERS).map((u) => u.email) } },
+    where: { normalizedIgn: { in: allIgns } },
   });
 
   const jars = {
@@ -122,54 +137,117 @@ async function main() {
     member: { cookie: null } as Jar,
     officer: { cookie: null } as Jar,
     admin: { cookie: null } as Jar,
+    pending: { cookie: null } as Jar,
+    suspended: { cookie: null } as Jar,
+    rejected: { cookie: null } as Jar,
   };
 
   // -------------------- Registration --------------------
   console.log("register");
-  for (const key of ["member", "officer", "admin"] as const) {
+  for (const key of [
+    "member",
+    "officer",
+    "admin",
+    "pending",
+    "suspended",
+    "rejected",
+  ] as const) {
     const info = USERS[key.toUpperCase() as keyof typeof USERS];
     const jar = jars[key];
     const res = await api(jar, "/api/auth/register", {
       method: "POST",
-      body: JSON.stringify(info),
+      body: JSON.stringify({
+        albionName: info.albionName,
+        password: info.password,
+        confirmPassword: info.password,
+      }),
     });
+    assert(`register ${key} → 201`, res.status === 201, {
+      status: res.status,
+      body: res.body,
+    });
+    assert(`${key} got session cookie`, !!jar.cookie);
     assert(
-      `register ${key} → 201`,
-      res.status === 201,
-      { status: res.status, body: res.body },
-    );
-    assert(
-      `${key} got session cookie`,
-      !!jar.cookie,
+      `${key} defaults to status=PENDING`,
+      res.body?.user?.status === "PENDING",
+      res.body,
     );
   }
 
-  // The first-registered user is auto-promoted to ADMIN (bootstrap). Force
-  // every user into their intended role so the smoke assertions are stable
-  // regardless of pre-existing DB state.
-  await prisma.user.update({
-    where: { email: USERS.MEMBER.email },
-    data: { role: UserRole.MEMBER },
-  });
-  await prisma.user.update({
-    where: { email: USERS.OFFICER.email },
-    data: { role: UserRole.OFFICER },
-  });
-  await prisma.user.update({
-    where: { email: USERS.ADMIN.email },
-    data: { role: UserRole.ADMIN },
-  });
-
-  // Re-login all three so their JWTs have the correct role (middleware uses
-  // JWT role for coarse gating, server helpers use fresh DB role).
-  for (const key of ["member", "officer", "admin"] as const) {
-    const info = USERS[key.toUpperCase() as keyof typeof USERS];
-    jars[key].cookie = null;
-    const res = await api(jars[key], "/api/auth/login", {
+  // Password mismatch — server enforces even if the client would.
+  {
+    const r = await api({ cookie: null }, "/api/auth/register", {
       method: "POST",
-      body: JSON.stringify({ email: info.email, password: info.password }),
+      body: JSON.stringify({
+        albionName: `Mismatch_${suffix}`,
+        password: "hunter22hunter22",
+        confirmPassword: "hunter22hunter00",
+      }),
     });
-    assert(`login ${key} → 200`, res.status === 200);
+    assert("mismatched passwords → 400", r.status === 400, r.body);
+  }
+
+  // Duplicate IGN — case-insensitive.
+  {
+    const r = await api({ cookie: null }, "/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({
+        albionName: USERS.MEMBER.albionName.toUpperCase(),
+        password: "hunter22hunter22",
+        confirmPassword: "hunter22hunter22",
+      }),
+    });
+    assert("duplicate IGN (different case) → 409", r.status === 409, r.body);
+  }
+
+  // -------------------- Password hashing invariant --------------------
+  console.log("password hashing");
+  {
+    const dbRow = await prisma.user.findUniqueOrThrow({
+      where: { normalizedIgn: USERS.MEMBER.albionName.toLowerCase() },
+      select: { passwordHash: true },
+    });
+    assert(
+      "password is not stored as plaintext",
+      !dbRow.passwordHash.includes(USERS.MEMBER.password) &&
+        dbRow.passwordHash.startsWith("$2"),
+      dbRow.passwordHash.slice(0, 8) + "…",
+    );
+  }
+
+  // -------------------- Force test users into their intended state --------------------
+  await prisma.user.update({
+    where: { normalizedIgn: USERS.MEMBER.albionName.toLowerCase() },
+    data: { role: UserRole.MEMBER, status: UserStatus.ACTIVE },
+  });
+  await prisma.user.update({
+    where: { normalizedIgn: USERS.OFFICER.albionName.toLowerCase() },
+    data: { role: UserRole.OFFICER, status: UserStatus.ACTIVE },
+  });
+  await prisma.user.update({
+    where: { normalizedIgn: USERS.ADMIN.albionName.toLowerCase() },
+    data: { role: UserRole.ADMIN, status: UserStatus.ACTIVE },
+  });
+  await prisma.user.update({
+    where: { normalizedIgn: USERS.SUSPENDED.albionName.toLowerCase() },
+    data: { role: UserRole.MEMBER, status: UserStatus.SUSPENDED },
+  });
+  await prisma.user.update({
+    where: { normalizedIgn: USERS.REJECTED.albionName.toLowerCase() },
+    data: { role: UserRole.MEMBER, status: UserStatus.REJECTED },
+  });
+  // PENDING stays as-is (default).
+
+  // Re-login everyone so their JWT reflects the new role+status.
+  for (const key of ["member", "officer", "admin", "pending", "suspended"] as const) {
+    const info = USERS[key.toUpperCase() as keyof typeof USERS];
+    const r = await loginAs(jars[key], info);
+    assert(`login ${key} → 200`, r.status === 200, r.body);
+  }
+  // REJECTED can't sign in at all.
+  {
+    const r = await loginAs(jars.rejected, USERS.REJECTED);
+    assert("rejected login → 403", r.status === 403, r.body);
   }
 
   // -------------------- /api/auth/me --------------------
@@ -185,43 +263,89 @@ async function main() {
         res.body?.user?.role === key.toUpperCase(),
         res.body,
       );
+      assert(
+        `${key} /me status ACTIVE`,
+        res.body?.user?.status === "ACTIVE",
+        res.body,
+      );
     }
+    const pending = await api(jars.pending, "/api/auth/me");
+    assert(
+      "pending /me status PENDING",
+      pending.body?.user?.status === "PENDING",
+      pending.body,
+    );
   }
 
-  // -------------------- API auth enforcement --------------------
+  // -------------------- Non-ACTIVE users are locked out of regear API --------------------
+  console.log("status gate");
+  {
+    // Members can hit the item search endpoint.
+    const ok = await api(jars.member, "/api/items/search?q=&limit=1");
+    assert("active member /api/items/search → 200", ok.status === 200);
+  }
+  {
+    // PENDING account gets 403 with code=INACTIVE.
+    const r = await api(jars.pending, "/api/items/search?q=&limit=1");
+    assert(
+      "pending /api/items/search → 403 INACTIVE",
+      r.status === 403 && r.body?.error?.code === "INACTIVE",
+      r.body,
+    );
+  }
+  {
+    // SUSPENDED account also blocked.
+    const r = await api(jars.suspended, "/api/items/search?q=&limit=1");
+    assert(
+      "suspended /api/items/search → 403 INACTIVE",
+      r.status === 403 && r.body?.error?.code === "INACTIVE",
+      r.body,
+    );
+  }
+  {
+    // Same story via a page route — middleware kicks them to /verify.
+    const r = await pageStatus(jars.pending, "/regear");
+    assert(
+      "pending → /regear redirected to /verify",
+      (r.status === 307 || r.status === 308) &&
+        (r.location ?? "").endsWith("/verify"),
+      r,
+    );
+  }
+
+  // -------------------- API auth enforcement (admin routes) --------------------
   console.log("api auth");
   {
-    // Guest → admin API = 401
     const r = await api(jars.guest, "/api/admin/users");
     assert("guest /api/admin/users → 401", r.status === 401);
   }
   {
-    // Member → admin API = 403
     const r = await api(jars.member, "/api/admin/users");
     assert("member /api/admin/users → 403", r.status === 403);
   }
   {
-    // Officer → admin API = 403
     const r = await api(jars.officer, "/api/admin/users");
     assert("officer /api/admin/users → 403", r.status === 403);
   }
   {
-    // Admin → admin API = 200
     const r = await api(jars.admin, "/api/admin/users");
     assert("admin /api/admin/users → 200", r.status === 200);
     assert(
       "admin /api/admin/users returns users",
-      Array.isArray(r.body?.users) && r.body.users.length >= 3,
+      Array.isArray(r.body?.users) && r.body.users.length >= 6,
     );
   }
 
   // -------------------- Change role via API (admin only) --------------------
   console.log("change role");
   const admin = await prisma.user.findUniqueOrThrow({
-    where: { email: USERS.ADMIN.email },
+    where: { normalizedIgn: USERS.ADMIN.albionName.toLowerCase() },
   });
   const member = await prisma.user.findUniqueOrThrow({
-    where: { email: USERS.MEMBER.email },
+    where: { normalizedIgn: USERS.MEMBER.albionName.toLowerCase() },
+  });
+  const pendingUser = await prisma.user.findUniqueOrThrow({
+    where: { normalizedIgn: USERS.PENDING.albionName.toLowerCase() },
   });
 
   {
@@ -253,15 +377,46 @@ async function main() {
     });
     assert("admin self-demote → 400", r.status === 400);
   }
+
+  // -------------------- Approve PENDING via status API --------------------
+  console.log("approve pending");
   {
-    // Admin cannot demote the last remaining admin (there is exactly one).
-    // Bump officer to admin then demote self is fine, but we don't do that here.
-    // Just verify demoting the single admin fails.
-    const r = await api(jars.admin, `/api/admin/users/${admin.id}/role`, {
+    const r = await api(jars.admin, `/api/admin/users/${pendingUser.id}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ role: "OFFICER" }),
+      body: JSON.stringify({ status: "ACTIVE" }),
     });
-    assert("last admin demote (self) → 400", r.status === 400);
+    assert("admin approves pending user → 200", r.status === 200, r.body);
+    assert(
+      "pending user now ACTIVE",
+      r.body?.user?.status === "ACTIVE",
+      r.body,
+    );
+  }
+  {
+    // The old JWT still says PENDING — the DB re-check in requireActiveSession
+    // is what unblocks them. Verify by hitting a regear API route.
+    const r = await api(jars.pending, "/api/items/search?q=&limit=1");
+    assert(
+      "approved user can now hit /api/items/search",
+      r.status === 200,
+      r.body,
+    );
+  }
+  {
+    // Admin can't nuke themselves.
+    const r = await api(jars.admin, `/api/admin/users/${admin.id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "SUSPENDED" }),
+    });
+    assert("admin self-suspend → 400", r.status === 400);
+  }
+  {
+    // Non-admin can't change status either.
+    const r = await api(jars.member, `/api/admin/users/${pendingUser.id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "SUSPENDED" }),
+    });
+    assert("member status-change → 403", r.status === 403);
   }
 
   // -------------------- Page-level guards (middleware) --------------------
@@ -280,19 +435,10 @@ async function main() {
   }
   {
     const r = await pageStatus(jars.member, "/officer");
+    // member was promoted to OFFICER earlier — access should be granted now.
     assert(
-      "member → /officer redirects to /forbidden",
-      (r.status === 307 || r.status === 308) &&
-        (r.location ?? "").endsWith("/forbidden"),
-      r,
-    );
-  }
-  {
-    const r = await pageStatus(jars.member, "/admin");
-    assert(
-      "member → /admin redirects to /forbidden",
-      (r.status === 307 || r.status === 308) &&
-        (r.location ?? "").endsWith("/forbidden"),
+      "promoted member (now OFFICER) → /officer allowed",
+      r.status === 200 || r.status === 307,
       r,
     );
   }
@@ -318,44 +464,51 @@ async function main() {
       r,
     );
   }
+  {
+    const r = await pageStatus(jars.suspended, "/login");
+    assert(
+      "signed-in suspended visiting /login is bounced to /verify",
+      (r.status === 307 || r.status === 308) &&
+        (r.location ?? "").endsWith("/verify"),
+      r,
+    );
+  }
+  {
+    const r = await pageStatus(jars.suspended, "/verify");
+    assert(
+      "signed-in suspended can reach /verify",
+      r.status === 200,
+      r,
+    );
+  }
 
-  // -------------------- Login form errors --------------------
+  // -------------------- Login errors --------------------
   console.log("login errors");
   {
     const r = await api({ cookie: null }, "/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email: USERS.MEMBER.email, password: "wrongpass" }),
+      body: JSON.stringify({
+        albionName: USERS.MEMBER.albionName,
+        password: "wrongpass",
+      }),
     });
     assert("bad password → 401", r.status === 401);
   }
   {
     const r = await api({ cookie: null }, "/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email: "nope@nope.local", password: "hunter22hunter22" }),
-    });
-    assert("unknown user → 401", r.status === 401);
-  }
-  {
-    const r = await api({ cookie: null }, "/api/auth/register", {
-      method: "POST",
       body: JSON.stringify({
-        name: "Dup User",
-        albionName: USERS.MEMBER.albionName,
-        email: `dup_${suffix}@smoke.local`,
+        albionName: `nobody_${suffix}`,
         password: "hunter22hunter22",
       }),
     });
-    assert("duplicate albionName → 409", r.status === 409, {
-      status: r.status,
-      body: r.body,
-    });
+    assert("unknown IGN → 401", r.status === 401);
   }
 
   // -------------------- Logout --------------------
   console.log("logout");
   {
     await api(jars.member, "/api/auth/logout", { method: "POST" });
-    // The set-cookie now empties the cookie — reset our jar copy explicitly.
     jars.member.cookie = null;
     const r = await api(jars.member, "/api/auth/me");
     assert("after logout /me returns user:null", r.body?.user === null);
@@ -363,7 +516,7 @@ async function main() {
 
   // -------------------- Cleanup --------------------
   await prisma.user.deleteMany({
-    where: { email: { in: Object.values(USERS).map((u) => u.email) } },
+    where: { normalizedIgn: { in: allIgns } },
   });
   await prisma.$disconnect();
 

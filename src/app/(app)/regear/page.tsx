@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireSession } from "@/lib/auth";
+import { requireActiveSession } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { listCategories } from "@/lib/categories";
 import { guildToday } from "@/lib/threads";
@@ -46,7 +46,7 @@ const accentClasses: Record<
 };
 
 export default async function RegearHomePage() {
-  await requireSession();
+  await requireActiveSession();
   const categories = await listCategories();
 
   const today = guildToday();

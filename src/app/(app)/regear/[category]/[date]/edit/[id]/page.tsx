@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { requireSession } from "@/lib/auth";
+import { requireActiveSession } from "@/lib/auth";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
 import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
 import { getSubmissionById } from "@/lib/submissions";
@@ -32,7 +32,7 @@ export default async function EditSubmissionPage({
 }: {
   params: Promise<Params>;
 }) {
-  const session = await requireSession();
+  const session = await requireActiveSession();
   const { category: categorySlug, date: dateParam, id } = await params;
 
   if (!isKnownCategorySlug(categorySlug)) notFound();
@@ -102,7 +102,10 @@ export default async function EditSubmissionPage({
           notes: submission.notes ?? undefined,
           location: submission.location ?? undefined,
           deathTime: submission.deathTime ?? undefined,
-          existingScreenshotUrl: submission.screenshotUrl,
+          existingScreenshots: submission.screenshots.map((s) => ({
+            id: s.id,
+            url: s.url,
+          })),
           existingVideoUrl: submission.ocBreakVideoUrl,
         }}
       />

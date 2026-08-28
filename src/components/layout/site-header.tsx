@@ -18,9 +18,13 @@ function filterForRole(items: NavItem[], role: UserRole | null): NavItem[] {
 export async function SiteHeader() {
   const session = await getSession();
   const role = session?.user.role ?? null;
+  // Non-ACTIVE users have no functional pages to reach — the middleware will
+  // just bounce them back to /verify. Hide the nav entirely so we don't tempt
+  // them to click something that pretends to work.
+  const isActive = session?.user.status === "ACTIVE";
 
-  const primary = filterForRole(primaryNav, role);
-  const officer = filterForRole(officerNav, role);
+  const primary = isActive ? filterForRole(primaryNav, role) : [];
+  const officer = isActive ? filterForRole(officerNav, role) : [];
   const allHrefs = [...primary, ...officer].map((n) => n.href);
 
   return (
@@ -44,14 +48,16 @@ export async function SiteHeader() {
           {session ? (
             <div className="hidden items-center gap-3 md:flex">
               <Link
-                href="/regear"
+                href={isActive ? "/regear" : "/verify"}
                 className="rounded-md px-2 py-1 text-right leading-tight transition-colors hover:bg-surface-raised/60"
               >
                 <div className="text-sm font-medium text-foreground">
-                  {session.user.name}
+                  {session.user.albionName}
                 </div>
                 <div className="text-[0.65rem] uppercase tracking-widest text-primary/80">
-                  {session.user.role.toLowerCase()}
+                  {isActive
+                    ? session.user.role.toLowerCase()
+                    : session.user.status.toLowerCase()}
                 </div>
               </Link>
               <SignOutButton />

@@ -6,7 +6,7 @@
  * `getStorage()` in `./index.ts`, keeping swap-out to a one-file change.
  */
 
-export type MediaKind = "screenshots" | "videos";
+export type MediaKind = "screenshots" | "videos" | "verifications";
 
 export interface PutInput {
   bytes: Buffer;

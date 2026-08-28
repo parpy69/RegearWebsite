@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { requireSession } from "@/lib/auth";
+import { requireActiveSession } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
 import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
@@ -31,7 +31,7 @@ export default async function SubmitPage({
 }: {
   params: Promise<Params>;
 }) {
-  await requireSession();
+  await requireActiveSession();
 
   const { category: categorySlug, date: dateParam } = await params;
   if (!isKnownCategorySlug(categorySlug)) notFound();

@@ -83,7 +83,7 @@ export class LocalStorageProvider implements StorageProvider {
   }
 
   keyFromUrl(url: string): { kind: MediaKind; key: string } | null {
-    const m = /\/api\/uploads\/(screenshots|videos)\/([^/?#]+)/.exec(url);
+    const m = /\/api\/uploads\/(screenshots|videos|verifications)\/([^/?#]+)/.exec(url);
     if (!m) return null;
     const kind = m[1] as MediaKind;
     const key = m[2];

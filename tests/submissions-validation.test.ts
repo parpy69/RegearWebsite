@@ -22,15 +22,26 @@ describe("submissionItemsSchema", () => {
     expect(
       submissionItemsSchema.safeParse([{ itemId: "abc", quantity: 1 }]).success,
     ).toBe(false);
+    // Below the guild's T8 floor.
     expect(
-      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 2, quantity: 1 }]).success,
+      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 7, quantity: 1 }]).success,
+    ).toBe(false);
+    // Above T10 ceiling.
+    expect(
+      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 11, quantity: 1 }]).success,
     ).toBe(false);
     expect(
-      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 9, quantity: 1 }]).success,
+      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 8.5, quantity: 1 }]).success,
     ).toBe(false);
-    expect(
-      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 7.5, quantity: 1 }]).success,
-    ).toBe(false);
+  });
+
+  it("accepts T8, T9, and T10", () => {
+    for (const t of [8, 9, 10] as const) {
+      const parsed = submissionItemsSchema.parse([
+        { itemId: "abc", tier: t, quantity: 1 },
+      ]);
+      expect(parsed[0].tier).toBe(t);
+    }
   });
 
   it("collapses duplicate (itemId, tier) entries by summing quantities", () => {
@@ -47,12 +58,12 @@ describe("submissionItemsSchema", () => {
 
   it("keeps the same itemId at different tiers as separate entries", () => {
     const parsed = submissionItemsSchema.parse([
-      { itemId: "abc", tier: 8, quantity: 2 },
-      { itemId: "abc", tier: 7, quantity: 1 },
+      { itemId: "abc", tier: 10, quantity: 2 },
+      { itemId: "abc", tier: 9, quantity: 1 },
     ]);
     expect(parsed).toEqual([
-      { itemId: "abc", tier: 8, quantity: 2 },
-      { itemId: "abc", tier: 7, quantity: 1 },
+      { itemId: "abc", tier: 10, quantity: 2 },
+      { itemId: "abc", tier: 9, quantity: 1 },
     ]);
   });
 

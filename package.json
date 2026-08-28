@@ -19,7 +19,8 @@
     "test:smoke": "tsx scripts/smoke-auth.mts",
     "test:regear": "tsx scripts/smoke-regear.mts",
     "test:submissions": "tsx scripts/smoke-submissions.mts",
-    "test:aggregation": "tsx scripts/smoke-aggregation.mts"
+    "test:aggregation": "tsx scripts/smoke-aggregation.mts",
+    "test:verification": "tsx scripts/smoke-verification.mts"
   },
   "dependencies": {
     "@prisma/client": "^6.1.0",

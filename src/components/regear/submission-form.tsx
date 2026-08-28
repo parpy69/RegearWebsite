@@ -7,7 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { ItemPicker, type SelectedItem } from "@/components/regear/item-picker";
-import { ScreenshotUpload } from "@/components/regear/screenshot-upload";
+import {
+  ScreenshotUpload,
+  type ExistingScreenshot,
+  type ScreenshotSelection,
+} from "@/components/regear/screenshot-upload";
 import { VideoUpload } from "@/components/regear/video-upload";
 
 export interface SubmissionFormInitial {
@@ -16,7 +20,7 @@ export interface SubmissionFormInitial {
   notes?: string;
   location?: string;
   deathTime?: string;
-  existingScreenshotUrl?: string;
+  existingScreenshots?: ExistingScreenshot[];
   existingVideoUrl?: string | null;
 }
 
@@ -39,7 +43,11 @@ export function SubmissionForm({
 }: SubmissionFormProps) {
   const router = useRouter();
   const [items, setItems] = useState<SelectedItem[]>(initial?.items ?? []);
-  const [screenshot, setScreenshot] = useState<File | null>(null);
+  const initialExisting = initial?.existingScreenshots ?? [];
+  const [screenshots, setScreenshots] = useState<ScreenshotSelection>({
+    keepIds: initialExisting.map((e) => e.id),
+    newFiles: [],
+  });
   const [video, setVideo] = useState<File | null>(null);
   const [videoCleared, setVideoCleared] = useState(false);
   const [notes, setNotes] = useState(initial?.notes ?? "");
@@ -49,7 +57,8 @@ export function SubmissionForm({
   const [error, setError] = useState<string | null>(null);
 
   const isEdit = mode === "edit";
-  const canSubmit = items.length > 0 && (isEdit || screenshot !== null);
+  const totalScreenshots = screenshots.keepIds.length + screenshots.newFiles.length;
+  const canSubmit = items.length > 0 && totalScreenshots > 0;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -59,8 +68,8 @@ export function SubmissionForm({
       setError("Add at least one item before submitting.");
       return;
     }
-    if (!isEdit && !screenshot) {
-      setError("A death screenshot is required.");
+    if (totalScreenshots === 0) {
+      setError("At least one death screenshot is required.");
       return;
     }
 
@@ -85,9 +94,10 @@ export function SubmissionForm({
         notes: notes.trim() || null,
         location: location.trim() || null,
         deathTime: deathTime.trim() || null,
+        keepScreenshotIds: screenshots.keepIds,
       };
       form.append("metadata", JSON.stringify(isEdit ? metaEdit : metaCreate));
-      if (screenshot) form.append("screenshot", screenshot);
+      for (const f of screenshots.newFiles) form.append("screenshot", f);
       if (video) form.append("video", video);
       if (isEdit && videoCleared && !video) form.append("clearVideo", "true");
 
@@ -139,10 +149,10 @@ export function SubmissionForm({
       <Card>
         <CardContent className="py-5">
           <ScreenshotUpload
-            file={screenshot}
-            onFileChange={setScreenshot}
-            existingUrl={initial?.existingScreenshotUrl ?? null}
-            required={!isEdit}
+            existing={initialExisting}
+            selection={screenshots}
+            onChange={setScreenshots}
+            required
             disabled={submitting}
           />
         </CardContent>

@@ -18,6 +18,25 @@ enum UserRole {
   ADMIN
 }
 
+/**
+ * Account lifecycle. Independent of `UserRole` — a MEMBER can be PENDING
+ * (awaiting guild verification) or ACTIVE. Only ACTIVE accounts can access
+ * the regear system; every other state locks the user out server-side.
+ *
+ *   - PENDING   — freshly registered, awaiting admin/officer approval.
+ *   - ACTIVE    — verified guild member, full role-based access.
+ *   - SUSPENDED — temporarily blocked (rule-breakers, disputes).
+ *   - REMOVED   — no longer in the guild, soft-deleted account.
+ *   - REJECTED  — verification denied; can re-request later.
+ */
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REMOVED
+  REJECTED
+}
+
 enum SubmissionStatus {
   PENDING
   APPROVED
@@ -25,26 +44,51 @@ enum SubmissionStatus {
   REGEARED
 }
 
+/**
+ * Lifecycle of a single `GuildMembershipRequest`. A user submits a
+ * character-select screenshot and an admin manually approves or rejects it.
+ *
+ *   - PENDING  — freshly submitted, awaits admin review.
+ *   - APPROVED — admin verified, user's account moves to `status = ACTIVE`.
+ *   - REJECTED — admin refused; user may submit a fresh request.
+ */
+enum MembershipRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 // -----------------------------------------------------------------------------
 // Identity
 // -----------------------------------------------------------------------------
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
+  id            String     @id @default(cuid())
+  // Albion in-game name. Unique. This is BOTH the login identifier and the
+  // display handle — the app is IGN-only, there are no emails or Discord IDs.
+  // Case-preserving; uniqueness is enforced case-insensitively at the app
+  // layer via `normalizedIgn`.
+  albionName    String     @unique
+  // Lowercased, whitespace-collapsed form of `albionName`. Used to prevent
+  // signups like "Player123" vs "player123" from colliding at login time.
+  normalizedIgn String     @unique
   passwordHash  String
-  name          String
-  albionName    String    @unique
-  role          UserRole  @default(MEMBER)
+  role          UserRole   @default(MEMBER)
+  // Account lifecycle — access to the regear system requires ACTIVE.
+  // Role and status are deliberately separate: an OFFICER who is SUSPENDED
+  // still keeps their role but can't perform any actions until reinstated.
+  status        UserStatus @default(PENDING)
   avatarUrl     String?
-  discordId     String?   @unique
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
   submissions   RegearSubmission[]
   reviewed      RegearSubmission[] @relation("SubmissionReviewer")
+  membershipRequests        GuildMembershipRequest[] @relation("MembershipRequestSubmitter")
+  membershipRequestReviews  GuildMembershipRequest[] @relation("MembershipRequestReviewer")
 
   @@index([role])
+  @@index([status])
 }
 
 // -----------------------------------------------------------------------------
@@ -135,8 +179,11 @@ model RegearSubmission {
   deathTime      String?
   location       String?           // zone / territory
   notes          String?
-  // Death screenshot (required) — served via /api/uploads/screenshots/<file>
-  screenshotUrl   String
+  // Death screenshots — at least one required, up to N per submission.
+  // Served via /api/uploads/screenshots/<file>. Stored in a related table so
+  // players who died more than once in the same CTA can attach every proof
+  // shot to a single submission.
+  screenshots     SubmissionScreenshot[]
   // Optional short clip of the OC break moment. Served via
   // /api/uploads/videos/<file>. Enforced to ≤10s in the client + a size cap
   // on the server.
@@ -160,6 +207,50 @@ model RegearSubmission {
   @@index([status])
   @@index([createdAt])
   @@index([regearThreadId])
+}
+
+model SubmissionScreenshot {
+  id           String            @id @default(cuid())
+  submission   RegearSubmission  @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  submissionId String
+  url          String            @unique
+  // Stable ordering — new files append with sortOrder = max+1, so galleries
+  // render in upload order without relying on createdAt ties.
+  sortOrder    Int               @default(0)
+  createdAt    DateTime          @default(now())
+
+  @@index([submissionId, sortOrder])
+}
+
+/**
+ * A user's request to be verified as a guild member. Blocks regear access
+ * until an admin approves.
+ *
+ * A user can have MANY requests over time (rejection is not terminal — they
+ * can resubmit with a fresh screenshot). The application layer enforces
+ * "only one open PENDING request at a time" so we don't spam admins.
+ *
+ * `ignAtRequest` is denormalised — if the user renames their IGN later the
+ * admin still sees what they claimed at request time. `screenshotUrl` is
+ * served via /api/uploads/verifications/<file> with the same auth-gated
+ * ACL as death screenshots (submitter + officers/admins only).
+ */
+model GuildMembershipRequest {
+  id            String                   @id @default(cuid())
+  user          User                     @relation("MembershipRequestSubmitter", fields: [userId], references: [id], onDelete: Cascade)
+  userId        String
+  ignAtRequest  String
+  screenshotUrl String                   @unique
+  status        MembershipRequestStatus  @default(PENDING)
+  reviewedBy    User?                    @relation("MembershipRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedById  String?
+  reviewedAt    DateTime?
+  reviewNote    String?
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status])
 }
 
 model SubmissionItem {

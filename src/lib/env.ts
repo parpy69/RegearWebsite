@@ -25,12 +25,15 @@ const serverSchema = z.object({
     .positive()
     .default(60 * 60 * 24 * 7),
   /**
-   * Optional email that will be automatically promoted to ADMIN the first
-   * time it registers. Useful for bootstrapping a fresh install.
+   * Optional Albion in-game name that will be automatically promoted to ADMIN
+   * (and marked ACTIVE, bypassing guild verification) the first time it
+   * registers. Used to bootstrap a fresh install.
    */
-  INITIAL_ADMIN_EMAIL: z
+  INITIAL_ADMIN_ALBION_NAME: z
     .string()
-    .email()
+    .trim()
+    .min(2)
+    .max(40)
     .optional()
     .or(z.literal("").transform(() => undefined)),
   /**

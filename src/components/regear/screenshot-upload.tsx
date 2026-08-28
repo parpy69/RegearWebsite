@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Upload, X, ImageIcon, Maximize2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Upload, X, ImageIcon, Maximize2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/input";
 import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
@@ -10,37 +10,62 @@ import { cn } from "@/lib/utils";
 const ACCEPTED = ["image/png", "image/jpeg", "image/webp"] as const;
 const MAX_BYTES = 10 * 1024 * 1024;
 
+export interface ExistingScreenshot {
+  id: string;
+  url: string;
+}
+
+export interface ScreenshotSelection {
+  /** IDs of existing (server-side) screenshots the user wants to keep. */
+  keepIds: string[];
+  /** New files staged for upload with the next submit. */
+  newFiles: File[];
+}
+
 interface ScreenshotUploadProps {
-  /** File chosen by the user (null if none / cleared). */
-  file: File | null;
-  onFileChange: (file: File | null) => void;
-  /** URL of the existing screenshot (edit mode) — shown when no new file is picked. */
-  existingUrl?: string | null;
+  existing?: ExistingScreenshot[];
+  selection: ScreenshotSelection;
+  onChange: (next: ScreenshotSelection) => void;
   disabled?: boolean;
   required?: boolean;
+  /** Hard cap enforced client-side; server enforces the same. */
+  max?: number;
+}
+
+interface Slot {
+  key: string;
+  kind: "existing" | "new";
+  previewUrl: string;
+  label: string;
+  onRemove: () => void;
 }
 
 export function ScreenshotUpload({
-  file,
-  onFileChange,
-  existingUrl,
+  existing = [],
+  selection,
+  onChange,
   disabled,
   required = true,
+  max = 6,
 }: ScreenshotUploadProps) {
-  const [preview, setPreview] = useState<string | null>(existingUrl ?? null);
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const lightbox = useMediaLightbox();
 
+  // Object URLs for staged files. Created synchronously so the first render
+  // after picking a file already has a valid src (using useEffect here caused
+  // the initial render to pass "" and trip Next's empty-src warning).
+  // Cleanup runs when the list of URLs changes or on unmount.
+  const newFileUrls = useMemo(
+    () => selection.newFiles.map((f) => URL.createObjectURL(f)),
+    [selection.newFiles],
+  );
   useEffect(() => {
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setPreview(url);
-      return () => URL.revokeObjectURL(url);
-    }
-    setPreview(existingUrl ?? null);
-  }, [file, existingUrl]);
+    return () => {
+      for (const url of newFileUrls) URL.revokeObjectURL(url);
+    };
+  }, [newFileUrls]);
 
   const validate = useCallback((f: File): string | null => {
     if (!(ACCEPTED as readonly string[]).includes(f.type))
@@ -50,48 +75,121 @@ export function ScreenshotUpload({
     return null;
   }, []);
 
-  const handleFile = useCallback(
-    (f: File | null) => {
+  const currentCount = selection.keepIds.length + selection.newFiles.length;
+  const remaining = Math.max(0, max - currentCount);
+
+  const addFiles = useCallback(
+    (files: File[]) => {
       setError(null);
-      if (!f) {
-        onFileChange(null);
-        return;
+      if (files.length === 0) return;
+      const capped = files.slice(0, remaining);
+      for (const f of capped) {
+        const err = validate(f);
+        if (err) {
+          setError(err);
+          return;
+        }
       }
-      const err = validate(f);
-      if (err) {
-        setError(err);
-        return;
+      if (capped.length < files.length) {
+        setError(`Max ${max} screenshots per submission — extras were ignored.`);
       }
-      onFileChange(f);
+      onChange({
+        keepIds: selection.keepIds,
+        newFiles: [...selection.newFiles, ...capped],
+      });
     },
-    [onFileChange, validate],
+    [max, onChange, remaining, selection.keepIds, selection.newFiles, validate],
   );
+
+  const removeExisting = useCallback(
+    (id: string) => {
+      setError(null);
+      onChange({
+        keepIds: selection.keepIds.filter((k) => k !== id),
+        newFiles: selection.newFiles,
+      });
+    },
+    [onChange, selection.keepIds, selection.newFiles],
+  );
+
+  const removeNew = useCallback(
+    (idx: number) => {
+      setError(null);
+      const nextFiles = selection.newFiles.slice();
+      nextFiles.splice(idx, 1);
+      onChange({ keepIds: selection.keepIds, newFiles: nextFiles });
+    },
+    [onChange, selection.keepIds, selection.newFiles],
+  );
+
+  const slots: Slot[] = useMemo(() => {
+    const s: Slot[] = [];
+    const keepSet = new Set(selection.keepIds);
+    let idx = 0;
+    for (const e of existing) {
+      if (!keepSet.has(e.id)) continue;
+      idx += 1;
+      s.push({
+        key: `e-${e.id}`,
+        kind: "existing",
+        previewUrl: e.url,
+        label: `Existing screenshot ${idx}`,
+        onRemove: () => removeExisting(e.id),
+      });
+    }
+    selection.newFiles.forEach((_f, i) => {
+      idx += 1;
+      s.push({
+        key: `n-${i}`,
+        kind: "new",
+        previewUrl: newFileUrls[i] ?? "",
+        label: `New screenshot ${idx}`,
+        onRemove: () => removeNew(i),
+      });
+    });
+    return s;
+  }, [existing, selection.keepIds, selection.newFiles, newFileUrls, removeExisting, removeNew]);
+
+  const openLightboxAt = useCallback(
+    (index: number) => {
+      lightbox.openGallery(
+        slots.map((s) => ({ url: s.previewUrl, kind: "image", alt: s.label })),
+        index,
+      );
+    },
+    [lightbox, slots],
+  );
+
+  const canAddMore = remaining > 0 && !disabled;
 
   return (
     <div className="space-y-2">
-      <Label htmlFor="screenshot" hint="PNG / JPEG / WEBP · max 10 MB">
-        Death screenshot{required ? " *" : ""}
+      <Label
+        htmlFor="screenshot"
+        hint={`PNG / JPEG / WEBP · max ${MAX_BYTES / 1024 / 1024} MB · up to ${max}`}
+      >
+        Death screenshots{required ? " *" : ""}
       </Label>
+
       <div
         className={cn(
-          "relative flex flex-col items-center justify-center overflow-hidden rounded-md border border-dashed transition-colors",
-          "min-h-[220px] cursor-pointer bg-surface/40",
-          dragOver
-            ? "border-primary/70 bg-primary/5"
-            : "border-border hover:border-primary/50 hover:bg-surface/70",
+          "space-y-3 rounded-md border border-dashed bg-surface/40 p-3",
+          dragOver ? "border-primary/70 bg-primary/5" : "border-border",
           disabled && "pointer-events-none opacity-60",
         )}
-        onClick={() => inputRef.current?.click()}
         onDragOver={(e) => {
           e.preventDefault();
-          setDragOver(true);
+          if (canAddMore) setDragOver(true);
         }}
         onDragLeave={() => setDragOver(false)}
         onDrop={(e) => {
           e.preventDefault();
           setDragOver(false);
-          const f = e.dataTransfer.files?.[0];
-          if (f) handleFile(f);
+          if (!canAddMore) return;
+          const files = Array.from(e.dataTransfer.files ?? []).filter((f) =>
+            f.type.startsWith("image/"),
+          );
+          if (files.length) addFiles(files);
         }}
       >
         <input
@@ -100,49 +198,27 @@ export function ScreenshotUpload({
           type="file"
           accept={ACCEPTED.join(",")}
           disabled={disabled}
+          multiple
           className="sr-only"
-          onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            if (files.length) addFiles(files);
+            if (inputRef.current) inputRef.current.value = "";
+          }}
         />
-        {preview ? (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={preview}
-              alt="Death screenshot preview"
-              className="max-h-[360px] w-full object-contain"
-            />
-            <button
-              type="button"
-              aria-label="View full size"
-              onClick={(e) => {
-                e.stopPropagation();
-                lightbox.open({ url: preview, kind: "image", alt: "Death screenshot" });
-              }}
-              className="absolute left-2 top-2 rounded-full bg-black/70 p-1.5 text-white hover:bg-black/85"
-            >
-              <Maximize2 className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleFile(null);
-                if (inputRef.current) inputRef.current.value = "";
-              }}
-              aria-label="Remove screenshot"
-              className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white hover:bg-black/85"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </>
-        ) : (
-          <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+
+        {slots.length === 0 ? (
+          <div
+            className="flex cursor-pointer flex-col items-center gap-2 px-4 py-8 text-center hover:bg-surface/70"
+            onClick={() => inputRef.current?.click()}
+          >
             <ImageIcon className="h-8 w-8 text-muted-foreground" aria-hidden />
             <div className="text-sm font-medium text-foreground">
-              Drop your death screenshot here
+              Drop your death screenshot{max > 1 ? "s" : ""} here
             </div>
             <div className="text-xs text-muted-foreground">
-              or click to browse. PNG / JPEG / WEBP up to 10 MB.
+              or click to browse. PNG / JPEG / WEBP up to{" "}
+              {MAX_BYTES / 1024 / 1024} MB. Attach up to {max} — one per death.
             </div>
             <Button
               type="button"
@@ -155,23 +231,76 @@ export function ScreenshotUpload({
               }}
             >
               <Upload className="h-4 w-4" />
-              Choose file
+              Choose files
             </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+            {slots.map((slot, i) => (
+              <div
+                key={slot.key}
+                className="group relative overflow-hidden rounded-md border border-border/70 bg-surface-raised/60"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={slot.previewUrl}
+                  alt={slot.label}
+                  className="h-32 w-full object-cover"
+                />
+                <button
+                  type="button"
+                  aria-label={`View ${slot.label}`}
+                  onClick={() => openLightboxAt(i)}
+                  className="absolute left-1.5 top-1.5 rounded-full bg-black/70 p-1 text-white opacity-0 transition-opacity hover:bg-black/85 group-hover:opacity-100"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remove ${slot.label}`}
+                  onClick={slot.onRemove}
+                  className="absolute right-1.5 top-1.5 rounded-full bg-black/70 p-1 text-white hover:bg-black/85"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+                <div className="absolute bottom-1 left-1 rounded-sm bg-black/60 px-1.5 py-0.5 font-mono text-[0.6rem] uppercase tracking-widest text-white/90">
+                  {slot.kind === "existing" ? "saved" : "new"} · {i + 1}
+                </div>
+              </div>
+            ))}
+            {canAddMore ? (
+              <button
+                type="button"
+                onClick={() => inputRef.current?.click()}
+                className="flex h-32 w-full flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border/70 bg-surface/50 text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
+              >
+                <Plus className="h-5 w-5" />
+                Add more ({remaining} left)
+              </button>
+            ) : null}
           </div>
         )}
       </div>
+
       {error ? (
         <p className="text-xs text-destructive">{error}</p>
-      ) : file ? (
+      ) : currentCount === 0 && required ? (
         <p className="text-xs text-muted-foreground">
-          {file.name} · {(file.size / 1024).toFixed(0)} KB
+          At least one death screenshot is required.
         </p>
-      ) : existingUrl ? (
+      ) : (
         <p className="text-xs text-muted-foreground">
-          Existing screenshot kept. Choose a new file to replace it.
+          {currentCount} attached · {remaining} slot{remaining === 1 ? "" : "s"} remaining
         </p>
-      ) : null}
-      <MediaLightbox media={lightbox.media} onClose={lightbox.close} />
+      )}
+      <MediaLightbox
+        media={lightbox.media}
+        onClose={lightbox.close}
+        onPrev={lightbox.total > 1 ? lightbox.prev : undefined}
+        onNext={lightbox.total > 1 ? lightbox.next : undefined}
+        index={lightbox.index}
+        total={lightbox.total}
+      />
     </div>
   );
 }

@@ -1,13 +1,22 @@
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
-import type { UserRole } from "@prisma/client";
+import type { UserRole, UserStatus } from "@prisma/client";
 
 /** Cookie name used to store the session JWT. */
 export const SESSION_COOKIE = "regear_session";
 
-/** Payload embedded in the session JWT. Kept minimal so it fits in one cookie. */
+/**
+ * Payload embedded in the session JWT. Kept minimal so it fits in one cookie.
+ *
+ * `status` is mirrored here purely so edge middleware can steer PENDING /
+ * SUSPENDED users to /verify without a DB round-trip. It CAN go stale
+ * (e.g. an admin marks a user ACTIVE mid-session) — server routes always
+ * re-fetch the user via `getSession()` and treat the DB as source of truth,
+ * so a stale JWT can never grant access it shouldn't.
+ */
 export interface SessionTokenPayload extends JWTPayload {
   sub: string; // user id
   role: UserRole;
+  status: UserStatus;
   albionName: string;
 }
 
@@ -27,6 +36,7 @@ export async function signSessionToken(
   payload: {
     userId: string;
     role: UserRole;
+    status: UserStatus;
     albionName: string;
   },
   options: {
@@ -40,6 +50,7 @@ export async function signSessionToken(
 
   const token = await new SignJWT({
     role: payload.role,
+    status: payload.status,
     albionName: payload.albionName,
   })
     .setProtectedHeader({ alg: "HS256" })
@@ -69,6 +80,11 @@ export async function verifySessionToken(
       typeof payload.albionName !== "string"
     ) {
       return null;
+    }
+    // `status` was added later — older tokens without it are treated as
+    // ACTIVE so live sessions don't get bounced when the app rolls out.
+    if (typeof payload.status !== "string") {
+      payload.status = "ACTIVE";
     }
     return payload as SessionTokenPayload;
   } catch {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { UserRole } from "@prisma/client";
-import { requireSession } from "@/lib/auth";
+import { requireActiveSession } from "@/lib/auth";
 import { permissionsFor, hasAtLeastRole } from "@/lib/permissions";
 import {
   Card,
@@ -23,7 +23,7 @@ const roleTone: Record<UserRole, "muted" | "primary" | "success"> = {
 };
 
 export default async function DashboardPage() {
-  const { user, expiresAt } = await requireSession();
+  const { user, expiresAt } = await requireActiveSession();
   const permissions = permissionsFor(user.role);
   const isOfficer = hasAtLeastRole(user.role, UserRole.OFFICER);
   const isAdmin = hasAtLeastRole(user.role, UserRole.ADMIN);
@@ -32,7 +32,7 @@ export default async function DashboardPage() {
     <div className="space-y-8">
       <PageHeader
         eyebrow={`Signed in as ${user.role.toLowerCase()}`}
-        title={`Welcome, ${user.name.split(" ")[0]}`}
+        title={`Welcome, ${user.albionName}`}
         description="Here's your regear dashboard. Feature slices ship in follow-up steps."
       />
 
@@ -43,13 +43,17 @@ export default async function DashboardPage() {
             <CardDescription>What we associate submissions with.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <Row label="Name" value={user.name} />
             <Row label="Albion" value={user.albionName} mono />
-            <Row label="Email" value={user.email} mono />
             <Row
               label="Role"
               value={
                 <Badge tone={roleTone[user.role]}>{user.role}</Badge>
+              }
+            />
+            <Row
+              label="Status"
+              value={
+                <Badge tone="success">{user.status}</Badge>
               }
             />
           </CardContent>

@@ -27,10 +27,14 @@ export const MAX_QUANTITY_PER_ITEM = 999;
 export const MAX_NOTES_LENGTH = 2000;
 export const MAX_LOCATION_LENGTH = 120;
 export const MAX_TIME_LENGTH = 40;
-// Albion gear runs T3–T8. We allow T3 so rookies who die in low tier can still
-// log it; the picker defaults to T8 so ZVZ submissions stay one click.
-export const MIN_ITEM_TIER = 3;
-export const MAX_ITEM_TIER = 8;
+// A single submission can attach up to this many death screenshots — a player
+// who dies multiple times in one CTA proves every death without spawning a
+// bunch of near-duplicate submissions.
+export const MAX_SCREENSHOTS_PER_SUBMISSION = 6;
+// Guild only regears endgame gear: T8 base, T9 (.1-.2 enchant), T10 (.3-.4).
+// Anything below T8 gets rejected — those deaths aren't regeared anyway.
+export const MIN_ITEM_TIER = 8;
+export const MAX_ITEM_TIER = 10;
 export const DEFAULT_ITEM_TIER = 8;
 
 export const submissionItemSchema = z.object({
@@ -87,11 +91,15 @@ export type SubmissionMetadataInput = z.infer<typeof submissionMetadataSchema>;
 
 // Update accepts a subset — thread stays fixed, items optional, notes/location
 // individually replaceable.
+// `keepScreenshotIds` names the surviving screenshots after the edit; anything
+// not listed is deleted. Combined with the new files uploaded in the same
+// multipart request this gives the client full control over the final set.
 export const submissionUpdateSchema = z.object({
   items: submissionItemsSchema.optional(),
   notes: z.string().max(MAX_NOTES_LENGTH).optional().nullable(),
   location: z.string().max(MAX_LOCATION_LENGTH).optional().nullable(),
   deathTime: z.string().max(MAX_TIME_LENGTH).optional().nullable(),
+  keepScreenshotIds: z.array(z.string().min(1)).max(MAX_SCREENSHOTS_PER_SUBMISSION).optional(),
 });
 export type SubmissionUpdateInput = z.infer<typeof submissionUpdateSchema>;
 
@@ -135,16 +143,27 @@ async function assertItemsExist(
 export interface CreateSubmissionArgs {
   submitterId: string;
   meta: SubmissionMetadataInput;
-  screenshotUrl: string;
+  /** At least one URL, up to MAX_SCREENSHOTS_PER_SUBMISSION. Order preserved. */
+  screenshotUrls: string[];
   ocBreakVideoUrl?: string | null;
 }
 
 export async function createSubmission(
   args: CreateSubmissionArgs,
 ): Promise<RegearSubmission> {
-  const { meta, submitterId, screenshotUrl, ocBreakVideoUrl } = args;
+  const { meta, submitterId, screenshotUrls, ocBreakVideoUrl } = args;
   const date = parseDateOnly(meta.date);
   if (!date) throw new SubmissionError(400, "Invalid date.");
+
+  if (!Array.isArray(screenshotUrls) || screenshotUrls.length === 0) {
+    throw new SubmissionError(400, "At least one death screenshot is required.");
+  }
+  if (screenshotUrls.length > MAX_SCREENSHOTS_PER_SUBMISSION) {
+    throw new SubmissionError(
+      400,
+      `Too many screenshots (max ${MAX_SCREENSHOTS_PER_SUBMISSION}).`,
+    );
+  }
 
   assertNotFuture(date);
   await assertItemsExist(meta.items);
@@ -161,7 +180,6 @@ export async function createSubmission(
       data: {
         submitterId,
         regearThreadId: threadResult.thread.id,
-        screenshotUrl,
         ocBreakVideoUrl: ocBreakVideoUrl ?? null,
         notes: meta.notes ?? null,
         location: meta.location ?? null,
@@ -176,6 +194,11 @@ export async function createSubmission(
             })),
           },
         },
+        screenshots: {
+          createMany: {
+            data: screenshotUrls.map((url, i) => ({ url, sortOrder: i })),
+          },
+        },
       },
     });
     return created;
@@ -188,7 +211,7 @@ export async function createSubmission(
 
 export const submissionInclude = {
   submitter: {
-    select: { id: true, name: true, albionName: true, role: true, avatarUrl: true },
+    select: { id: true, albionName: true, role: true, avatarUrl: true },
   },
   regearThread: {
     include: { category: true },
@@ -208,6 +231,9 @@ export const submissionInclude = {
     },
     orderBy: { item: { name: "asc" } },
   },
+  screenshots: {
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+  },
 } satisfies Prisma.RegearSubmissionInclude;
 
 export type SubmissionWithRelations = Prisma.RegearSubmissionGetPayload<{
@@ -225,9 +251,13 @@ export async function getSubmissionById(
 
 export async function listSubmissionsForThread(
   threadId: string,
+  opts: { submitterId?: string } = {},
 ): Promise<SubmissionWithRelations[]> {
   return prisma.regearSubmission.findMany({
-    where: { regearThreadId: threadId },
+    where: {
+      regearThreadId: threadId,
+      ...(opts.submitterId ? { submitterId: opts.submitterId } : {}),
+    },
     include: submissionInclude,
     orderBy: { createdAt: "desc" },
   });
@@ -241,18 +271,34 @@ export interface UpdateSubmissionArgs {
   id: string;
   actor: { id: string; role: Role };
   patch: SubmissionUpdateInput;
-  newScreenshotUrl?: string;
+  /**
+   * URLs of newly uploaded screenshots to append to the surviving set.
+   * The caller is responsible for having already run `saveScreenshot` and
+   * for cleaning up the bytes if the DB write throws.
+   */
+  newScreenshotUrls?: string[];
   /** `undefined` = no change, `null` = clear, string = replace. */
   newVideoUrl?: string | null;
 }
 
+/** URLs of screenshot files that were dropped and now need cleanup on disk. */
+export interface UpdateResult {
+  submission: SubmissionWithRelations;
+  removedScreenshotUrls: string[];
+}
+
 export async function updateSubmission(
   args: UpdateSubmissionArgs,
-): Promise<SubmissionWithRelations> {
-  const { id, actor, patch, newScreenshotUrl, newVideoUrl } = args;
+): Promise<UpdateResult> {
+  const { id, actor, patch, newScreenshotUrls, newVideoUrl } = args;
   const existing = await prisma.regearSubmission.findUnique({
     where: { id },
-    select: { id: true, submitterId: true, status: true, screenshotUrl: true },
+    select: {
+      id: true,
+      submitterId: true,
+      status: true,
+      screenshots: { select: { id: true, url: true, sortOrder: true } },
+    },
   });
   if (!existing) throw new SubmissionError(404, "Submission not found.");
 
@@ -270,7 +316,50 @@ export async function updateSubmission(
 
   if (patch.items) await assertItemsExist(patch.items);
 
-  return prisma.$transaction(async (tx) => {
+  // Resolve the screenshot diff. If keepScreenshotIds is undefined, the
+  // caller isn't managing screenshots in this request → keep everything as
+  // is. If it's provided, anything not listed is deleted.
+  const keepIds =
+    patch.keepScreenshotIds !== undefined
+      ? new Set(patch.keepScreenshotIds)
+      : null;
+  const survivors = keepIds
+    ? existing.screenshots.filter((s) => keepIds.has(s.id))
+    : existing.screenshots;
+  if (keepIds) {
+    for (const wantedId of keepIds) {
+      if (!existing.screenshots.some((s) => s.id === wantedId)) {
+        throw new SubmissionError(
+          400,
+          `Unknown screenshot id: ${wantedId}`,
+        );
+      }
+    }
+  }
+  const removed = existing.screenshots.filter(
+    (s) => !survivors.some((k) => k.id === s.id),
+  );
+  const additions = newScreenshotUrls ?? [];
+  const finalCount = survivors.length + additions.length;
+  if (finalCount < 1) {
+    throw new SubmissionError(
+      400,
+      "Every submission must keep at least one death screenshot.",
+    );
+  }
+  if (finalCount > MAX_SCREENSHOTS_PER_SUBMISSION) {
+    throw new SubmissionError(
+      400,
+      `Too many screenshots (max ${MAX_SCREENSHOTS_PER_SUBMISSION}).`,
+    );
+  }
+
+  const nextSortStart = survivors.reduce(
+    (m, s) => Math.max(m, s.sortOrder),
+    -1,
+  );
+
+  const submission = await prisma.$transaction(async (tx) => {
     if (patch.items) {
       // Replace items wholesale — simplest correct semantics.
       await tx.submissionItem.deleteMany({ where: { submissionId: id } });
@@ -284,19 +373,34 @@ export async function updateSubmission(
       });
     }
 
-    const updated = await tx.regearSubmission.update({
+    if (removed.length > 0) {
+      await tx.submissionScreenshot.deleteMany({
+        where: { id: { in: removed.map((r) => r.id) } },
+      });
+    }
+    if (additions.length > 0) {
+      await tx.submissionScreenshot.createMany({
+        data: additions.map((url, i) => ({
+          submissionId: id,
+          url,
+          sortOrder: nextSortStart + 1 + i,
+        })),
+      });
+    }
+
+    return tx.regearSubmission.update({
       where: { id },
       data: {
         ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
         ...(patch.location !== undefined ? { location: patch.location } : {}),
         ...(patch.deathTime !== undefined ? { deathTime: patch.deathTime } : {}),
-        ...(newScreenshotUrl ? { screenshotUrl: newScreenshotUrl } : {}),
         ...(newVideoUrl !== undefined ? { ocBreakVideoUrl: newVideoUrl } : {}),
       },
       include: submissionInclude,
     });
-    return updated;
   });
+
+  return { submission, removedScreenshotUrls: removed.map((r) => r.url) };
 }
 
 // -----------------------------------------------------------------------------
@@ -359,7 +463,7 @@ export interface DeleteSubmissionArgs {
 }
 
 export interface DeletedMedia {
-  screenshotUrl: string;
+  screenshotUrls: string[];
   ocBreakVideoUrl: string | null;
 }
 
@@ -376,7 +480,7 @@ export async function deleteSubmission(
     select: {
       submitterId: true,
       status: true,
-      screenshotUrl: true,
+      screenshots: { select: { url: true } },
       ocBreakVideoUrl: true,
     },
   });
@@ -393,7 +497,7 @@ export async function deleteSubmission(
 
   await prisma.regearSubmission.delete({ where: { id } });
   return {
-    screenshotUrl: existing.screenshotUrl,
+    screenshotUrls: existing.screenshots.map((s) => s.url),
     ocBreakVideoUrl: existing.ocBreakVideoUrl,
   };
 }

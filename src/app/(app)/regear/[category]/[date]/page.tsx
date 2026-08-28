@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ClipboardList, Plus } from "lucide-react";
-import { requireSession } from "@/lib/auth";
+import { requireActiveSession } from "@/lib/auth";
 import {
   addDays,
   formatDateLong,
@@ -51,7 +51,7 @@ export default async function ThreadPage({
 }: {
   params: Promise<Params>;
 }) {
-  const session = await requireSession();
+  const session = await requireActiveSession();
 
   const { category: categorySlug, date: dateParam } = await params;
   if (!isKnownCategorySlug(categorySlug)) notFound();
@@ -72,9 +72,14 @@ export default async function ThreadPage({
   const thread = result?.thread ?? null;
 
   const isOfficer = hasAtLeastRole(session.user.role, "OFFICER");
+  // Members only see their own submissions in a thread — keeps the page
+  // focused on tracking *my* regears. Officers/admins still see everything.
   const [submissions, tally] = thread
     ? await Promise.all([
-        listSubmissionsForThread(thread.id),
+        listSubmissionsForThread(
+          thread.id,
+          isOfficer ? {} : { submitterId: session.user.id },
+        ),
         isOfficer ? threadTotals(thread.id) : Promise.resolve([]),
       ])
     : [[], []];
@@ -143,11 +148,19 @@ export default async function ThreadPage({
       {submissions.length === 0 ? (
         <EmptyState
           icon={ClipboardList}
-          title="No regear submissions yet"
+          title={
+            isOfficer
+              ? "No regear submissions yet"
+              : "You haven't submitted a regear yet"
+          }
           description={
-            viewingToday
-              ? "Be the first — click Submit Regear to log a death for this category."
-              : "This day had no submissions recorded."
+            isOfficer
+              ? viewingToday
+                ? "Be the first — click Submit Regear to log a death for this category."
+                : "This day had no submissions recorded."
+              : viewingToday
+                ? "Click Submit Regear to log a death for this category. Officers see everyone's submissions; you only see your own."
+                : "You didn't log any regears in this category on this day."
           }
         />
       ) : (

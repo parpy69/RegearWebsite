@@ -55,16 +55,14 @@ async function ensureServer() {
 
 async function registerUser(prefix: string): Promise<{
   jar: Jar;
-  email: string;
   albionName: string;
   userId: string;
 }> {
   const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const info = {
-    name: `${prefix} User`,
     albionName: `${prefix}_${suffix}`,
-    email: `${prefix.toLowerCase()}_${suffix}@aggsmoke.local`,
     password: "regear22regear22",
+    confirmPassword: "regear22regear22",
   };
   const res = await fetch(BASE_URL + "/api/auth/register", {
     method: "POST",
@@ -75,14 +73,18 @@ async function registerUser(prefix: string): Promise<{
   const jar: Jar = { cookie: setCookie ? setCookie.split(";")[0] : null };
   const body = (await res.json()) as { user?: { id: string } };
   if (!body.user?.id) throw new Error(`register failed: ${JSON.stringify(body)}`);
-  return { jar, email: info.email, albionName: info.albionName, userId: body.user.id };
+  await prisma.user.update({
+    where: { id: body.user.id },
+    data: { status: "ACTIVE" },
+  });
+  return { jar, albionName: info.albionName, userId: body.user.id };
 }
 
-async function login(email: string, password: string): Promise<Jar> {
+async function login(albionName: string, password: string): Promise<Jar> {
   const res = await fetch(BASE_URL + "/api/auth/login", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ albionName, password }),
   });
   const setCookie = res.headers.get("set-cookie");
   return { cookie: setCookie ? setCookie.split(";")[0] : null };
@@ -276,10 +278,10 @@ async function main() {
     data: { role: UserRole.OFFICER },
   });
 
-  const jarA = await login(playerA.email, "regear22regear22");
-  const jarB = await login(playerB.email, "regear22regear22");
-  const jarC = await login(playerC.email, "regear22regear22");
-  const jarOfficer = await login(officer.email, "regear22regear22");
+  const jarA = await login(playerA.albionName, "regear22regear22");
+  const jarB = await login(playerB.albionName, "regear22regear22");
+  const jarC = await login(playerC.albionName, "regear22regear22");
+  const jarOfficer = await login(officer.albionName, "regear22regear22");
   ok(
     "all cookies established",
     !!(jarA.cookie && jarB.cookie && jarC.cookie && jarOfficer.cookie),
@@ -609,11 +611,18 @@ async function main() {
   }
 
   // -------------------- Cleanup --------------------
+  const smokePrefixes = ["playera_", "playerb_", "playerc_", "officer_"];
   await prisma.regearSubmission.deleteMany({
-    where: { submitter: { email: { contains: "@aggsmoke.local" } } },
+    where: {
+      submitter: {
+        OR: smokePrefixes.map((p) => ({ normalizedIgn: { startsWith: p } })),
+      },
+    },
   });
   await prisma.user.deleteMany({
-    where: { email: { contains: "@aggsmoke.local" } },
+    where: {
+      OR: smokePrefixes.map((p) => ({ normalizedIgn: { startsWith: p } })),
+    },
   });
   await prisma.$disconnect();
 
