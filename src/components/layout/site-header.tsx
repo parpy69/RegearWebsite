@@ -1,6 +1,7 @@
 import Link from "next/link";
-import type { UserRole } from "@prisma/client";
+import { UserRole } from "@prisma/client";
 import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { primaryNav, officerNav, type NavItem } from "@/lib/nav";
 import { Brand } from "./brand";
 import { NavLink } from "./nav-link";
@@ -17,6 +18,9 @@ function filterForRole(items: NavItem[], role: UserRole | null): NavItem[] {
   });
 }
 
+const REQUESTS_HREF = "/admin/requests";
+const REQUESTS_COUNT_URL = "/api/admin/membership-requests/count";
+
 export async function SiteHeader() {
   const session = await getSession();
   const role = session?.user.role ?? null;
@@ -28,6 +32,14 @@ export async function SiteHeader() {
   const primary = isActive ? filterForRole(primaryNav, role) : [];
   const officer = isActive ? filterForRole(officerNav, role) : [];
   const allHrefs = [...primary, ...officer].map((n) => n.href);
+
+  const showRequestsBadge =
+    isActive && (role === UserRole.ADMIN || role === UserRole.OWNER);
+  const pendingRequests = showRequestsBadge
+    ? await prisma.guildMembershipRequest.count({
+        where: { status: "PENDING" },
+      })
+    : 0;
 
   return (
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur">
@@ -43,7 +55,19 @@ export async function SiteHeader() {
             <div className="mx-2 h-6 w-px bg-border" aria-hidden />
           ) : null}
           {officer.map((item) => (
-            <NavLink key={item.href} {...item} siblings={allHrefs} />
+            <NavLink
+              key={item.href}
+              {...item}
+              siblings={allHrefs}
+              initialBadge={
+                item.href === REQUESTS_HREF ? pendingRequests : undefined
+              }
+              liveBadgeUrl={
+                item.href === REQUESTS_HREF && showRequestsBadge
+                  ? REQUESTS_COUNT_URL
+                  : undefined
+              }
+            />
           ))}
         </nav>
 
@@ -75,7 +99,12 @@ export async function SiteHeader() {
             </Link>
           )}
 
-          <MobileNav primary={primary} officer={officer} />
+          <MobileNav
+            primary={primary}
+            officer={officer}
+            pendingRequests={pendingRequests}
+            showRequestsBadge={showRequestsBadge}
+          />
         </div>
       </div>
     </header>

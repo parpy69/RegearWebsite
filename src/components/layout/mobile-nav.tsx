@@ -6,12 +6,19 @@ import type { NavItem } from "@/lib/nav";
 import { NavLink } from "./nav-link";
 import { cn } from "@/lib/utils";
 
+const REQUESTS_HREF = "/admin/requests";
+const REQUESTS_COUNT_URL = "/api/admin/membership-requests/count";
+
 export function MobileNav({
   primary,
   officer,
+  pendingRequests = 0,
+  showRequestsBadge = false,
 }: {
   primary: NavItem[];
   officer: NavItem[];
+  pendingRequests?: number;
+  showRequestsBadge?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const allHrefs = [...primary, ...officer].map((n) => n.href);
@@ -30,9 +37,14 @@ export function MobileNav({
         aria-label="Toggle menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface text-foreground hover:bg-surface-raised"
+        className="relative inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface text-foreground hover:bg-surface-raised"
       >
         {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        {showRequestsBadge && pendingRequests > 0 && !open ? (
+          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.6rem] font-bold text-destructive-foreground">
+            {pendingRequests > 99 ? "99+" : pendingRequests}
+          </span>
+        ) : null}
       </button>
 
       <div
@@ -61,6 +73,14 @@ export function MobileNav({
                   {...item}
                   siblings={allHrefs}
                   onClick={() => setOpen(false)}
+                  initialBadge={
+                    item.href === REQUESTS_HREF ? pendingRequests : undefined
+                  }
+                  liveBadgeUrl={
+                    item.href === REQUESTS_HREF && showRequestsBadge
+                      ? REQUESTS_COUNT_URL
+                      : undefined
+                  }
                 />
               ))}
             </>
