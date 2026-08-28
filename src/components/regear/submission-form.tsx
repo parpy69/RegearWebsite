@@ -101,6 +101,18 @@ export function SubmissionForm({
       if (video) form.append("video", video);
       if (isEdit && videoCleared && !video) form.append("clearVideo", "true");
 
+      // Vercel serverless request body cap is ~4.5 MB on Hobby. Fail fast
+      // with a readable message instead of hanging until the platform kills us.
+      let approxBytes = 0;
+      for (const f of screenshots.newFiles) approxBytes += f.size;
+      if (video) approxBytes += video.size;
+      if (approxBytes > 4 * 1024 * 1024) {
+        setError(
+          `Upload too large (${(approxBytes / 1024 / 1024).toFixed(1)} MB). Keep screenshots under ~4 MB total on the live site (compress / fewer shots).`,
+        );
+        return;
+      }
+
       const res = await fetch(
         isEdit
           ? `/api/regear/submissions/${initial?.id}`
@@ -115,13 +127,15 @@ export function SubmissionForm({
       if (!res.ok) {
         let msg = "Something went wrong.";
         try {
-          const data = (await res.json()) as { error?: string };
-          if (data.error) msg = data.error;
+          const data = (await res.json()) as {
+            error?: string | { message?: string };
+          };
+          if (typeof data.error === "string") msg = data.error;
+          else if (data.error?.message) msg = data.error.message;
         } catch {
           /* ignore */
         }
         setError(msg);
-        setSubmitting(false);
         return;
       }
 
@@ -129,6 +143,7 @@ export function SubmissionForm({
       router.refresh();
     } catch {
       setError("Network error. Please try again.");
+    } finally {
       setSubmitting(false);
     }
   }
