@@ -50,6 +50,9 @@ export function canChangeUserRole(args: {
 }): { ok: true } | { ok: false; message: string } {
   const { actor, target, nextRole } = args;
 
+  if (!isAdminStaff(actor.role)) {
+    return { ok: false, message: "Only admins can change guild roles" };
+  }
   if (target.id === actor.id) {
     return { ok: false, message: "You cannot change your own role" };
   }
@@ -81,7 +84,7 @@ export function canKickUser(args: {
     return { ok: false, message: "The owner account cannot be kicked" };
   }
   if (!isAdminStaff(actor.role)) {
-    return { ok: false, message: "Forbidden" };
+    return { ok: false, message: "Only admins can kick users" };
   }
   return { ok: true };
 }
@@ -94,14 +97,14 @@ export function canChangeUserStatus(args: {
 }): { ok: true } | { ok: false; message: string } {
   const { actor, target, nextStatus, selfId } = args;
 
+  if (!isAdminStaff(actor.role)) {
+    return { ok: false, message: "Only admins can change status" };
+  }
   if (target.id === selfId && nextStatus !== "ACTIVE") {
     return { ok: false, message: "You cannot change your own status away from ACTIVE" };
   }
   if (isOwnerRole(target.role) && target.id !== selfId) {
     return { ok: false, message: "The owner account status cannot be changed" };
-  }
-  if (!isAdminStaff(actor.role)) {
-    return { ok: false, message: "Forbidden" };
   }
   return { ok: true };
 }

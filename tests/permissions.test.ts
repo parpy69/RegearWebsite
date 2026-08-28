@@ -211,6 +211,27 @@ describe("user-admin role gates", () => {
     expect(canKickUser({ actor: owner, target: adminB }).ok).toBe(true);
   });
 
+  it("officer cannot change guild roles (including demoting admins)", () => {
+    const officerActor = { id: "off-actor", role: "OFFICER" as Role };
+    expect(assignableRolesFor("OFFICER", member, officerActor.id)).toEqual([]);
+    expect(assignableRolesFor("OFFICER", adminB, officerActor.id)).toEqual([]);
+    expect(
+      canChangeUserRole({
+        actor: officerActor,
+        target: adminB,
+        nextRole: "OFFICER",
+      }).ok,
+    ).toBe(false);
+    expect(
+      canChangeUserRole({
+        actor: officerActor,
+        target: member,
+        nextRole: "OFFICER",
+      }).ok,
+    ).toBe(false);
+    expect(canKickUser({ actor: officerActor, target: adminB }).ok).toBe(false);
+  });
+
   it("nobody can kick or demote the owner", () => {
     expect(canKickUser({ actor: adminA, target: owner }).ok).toBe(false);
     expect(canKickUser({ actor: owner, target: owner }).ok).toBe(false);
