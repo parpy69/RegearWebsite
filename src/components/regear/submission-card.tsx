@@ -1,0 +1,148 @@
+"use client";
+
+import Link from "next/link";
+import { Pencil, ImageIcon, Video as VideoIcon, User } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
+import { OfficerReviewBar } from "@/components/regear/officer-review-bar";
+import type { SubmissionWithRelations } from "@/lib/submissions";
+import { cn } from "@/lib/utils";
+
+const STATUS_TONE: Record<
+  string,
+  "primary" | "success" | "warning" | "muted" | "destructive"
+> = {
+  PENDING: "warning",
+  APPROVED: "success",
+  REGEARED: "success",
+  REJECTED: "destructive",
+};
+
+interface SubmissionCardProps {
+  submission: SubmissionWithRelations;
+  editHref?: string | null;
+  currentUserId: string;
+  /** If true, render the inline approve/reject/regear controls. */
+  showReviewControls?: boolean;
+}
+
+export function SubmissionCard({
+  submission,
+  editHref,
+  currentUserId,
+  showReviewControls,
+}: SubmissionCardProps) {
+  const lightbox = useMediaLightbox();
+  const isMine = submission.submitterId === currentUserId;
+  const canEdit = Boolean(editHref);
+  const tone = STATUS_TONE[submission.status] ?? "muted";
+  const totalUnits = submission.items.reduce((n, i) => n + i.quantity, 0);
+  const submittedAt = new Date(submission.createdAt).toLocaleString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    month: "short",
+    day: "numeric",
+  });
+
+  return (
+    <>
+      <Card className="overflow-hidden">
+        <CardContent className="py-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                  <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                  {submission.submitter.albionName}
+                </div>
+                <Badge tone={tone}>{submission.status.toLowerCase()}</Badge>
+                {isMine ? <Badge tone="muted">you</Badge> : null}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                submitted {submittedAt}
+                {submission.location ? ` · ${submission.location}` : ""}
+                {submission.deathTime ? ` · ${submission.deathTime}` : ""}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {submission.screenshotUrl ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    lightbox.open({
+                      url: submission.screenshotUrl,
+                      kind: "image",
+                      alt: `${submission.submitter.albionName} death screenshot`,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-surface/60 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-surface-raised/70 hover:text-foreground"
+                  aria-label="View screenshot"
+                >
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  Screenshot
+                </button>
+              ) : null}
+              {submission.ocBreakVideoUrl ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    lightbox.open({ url: submission.ocBreakVideoUrl!, kind: "video" })
+                  }
+                  className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
+                  aria-label="Play OC break video"
+                >
+                  <VideoIcon className="h-3.5 w-3.5" />
+                  OC break
+                </button>
+              ) : null}
+              {canEdit && editHref ? (
+                <Link
+                  href={editHref}
+                  className="inline-flex items-center gap-1 rounded-md border border-primary/50 bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit
+                </Link>
+              ) : null}
+            </div>
+          </div>
+
+          <ul className="mt-3 flex flex-wrap gap-1.5">
+            {submission.items.map((si) => (
+              <li
+                key={si.id}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-md border border-border/70 bg-surface/60 px-2 py-1 text-xs",
+                )}
+              >
+                <span className="font-medium text-foreground">{si.item.name}</span>
+                <span className="text-muted-foreground">×{si.quantity}</span>
+              </li>
+            ))}
+          </ul>
+
+          {submission.notes ? (
+            <p className="mt-3 whitespace-pre-wrap rounded-md border border-border/50 bg-surface/40 px-3 py-2 text-xs text-muted-foreground">
+              {submission.notes}
+            </p>
+          ) : null}
+
+          <div className="mt-3 text-[0.65rem] uppercase tracking-widest text-muted-foreground/60">
+            {submission.items.length} item{submission.items.length === 1 ? "" : "s"} ·{" "}
+            {totalUnits} unit{totalUnits === 1 ? "" : "s"}
+          </div>
+
+          {showReviewControls ? (
+            <OfficerReviewBar
+              submissionId={submission.id}
+              status={submission.status}
+              reviewNote={submission.reviewNote}
+            />
+          ) : null}
+        </CardContent>
+      </Card>
+      <MediaLightbox media={lightbox.media} onClose={lightbox.close} />
+    </>
+  );
+}

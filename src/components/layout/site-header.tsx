@@ -1,0 +1,72 @@
+import Link from "next/link";
+import type { UserRole } from "@prisma/client";
+import { getSession } from "@/lib/auth";
+import { primaryNav, officerNav, type NavItem } from "@/lib/nav";
+import { Brand } from "./brand";
+import { NavLink } from "./nav-link";
+import { MobileNav } from "./mobile-nav";
+import { SignOutButton } from "@/components/auth/sign-out-button";
+
+function filterForRole(items: NavItem[], role: UserRole | null): NavItem[] {
+  return items.filter((item) => {
+    if (!item.roles) return true;
+    if (!role) return false;
+    return item.roles.includes(role);
+  });
+}
+
+export async function SiteHeader() {
+  const session = await getSession();
+  const role = session?.user.role ?? null;
+
+  const primary = filterForRole(primaryNav, role);
+  const officer = filterForRole(officerNav, role);
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
+        <Brand />
+
+        <nav className="ml-6 hidden items-center gap-1 md:flex">
+          {primary.map((item) => (
+            <NavLink key={item.href} {...item} />
+          ))}
+          {officer.length > 0 ? (
+            <div className="mx-2 h-6 w-px bg-border" aria-hidden />
+          ) : null}
+          {officer.map((item) => (
+            <NavLink key={item.href} {...item} />
+          ))}
+        </nav>
+
+        <div className="ml-auto flex items-center gap-2">
+          {session ? (
+            <div className="hidden items-center gap-3 md:flex">
+              <Link
+                href="/regear"
+                className="rounded-md px-2 py-1 text-right leading-tight transition-colors hover:bg-surface-raised/60"
+              >
+                <div className="text-sm font-medium text-foreground">
+                  {session.user.name}
+                </div>
+                <div className="text-[0.65rem] uppercase tracking-widest text-primary/80">
+                  {session.user.role.toLowerCase()}
+                </div>
+              </Link>
+              <SignOutButton />
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground shadow-glow transition-colors hover:bg-primary/90"
+            >
+              Sign in
+            </Link>
+          )}
+
+          <MobileNav primary={primary} officer={officer} />
+        </div>
+      </div>
+    </header>
+  );
+}

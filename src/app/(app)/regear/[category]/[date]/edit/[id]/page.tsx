@@ -1,0 +1,110 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { requireSession } from "@/lib/auth";
+import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
+import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
+import { getSubmissionById } from "@/lib/submissions";
+import { canModifySubmission } from "@/lib/permissions";
+import { PageHeader } from "@/components/ui/container";
+import { SubmissionForm } from "@/components/regear/submission-form";
+
+export const dynamic = "force-dynamic";
+
+interface Params {
+  category: string;
+  date: string;
+  id: string;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<Params>;
+}): Promise<Metadata> {
+  const { category } = await params;
+  return { title: `Edit regear · ${category.toUpperCase()}` };
+}
+
+export default async function EditSubmissionPage({
+  params,
+}: {
+  params: Promise<Params>;
+}) {
+  const session = await requireSession();
+  const { category: categorySlug, date: dateParam, id } = await params;
+
+  if (!isKnownCategorySlug(categorySlug)) notFound();
+
+  const date = parseDateOnly(dateParam);
+  if (!date) notFound();
+
+  const submission = await getSubmissionById(id);
+  if (!submission) notFound();
+
+  // Ensure the submission actually belongs to this URL's category+date pair.
+  const belongs =
+    submission.regearThread.category.slug === categorySlug &&
+    formatDateOnly(submission.regearThread.date) === dateParam;
+  if (!belongs) {
+    redirect(
+      `/regear/${submission.regearThread.category.slug}/${formatDateOnly(submission.regearThread.date)}/edit/${submission.id}`,
+    );
+  }
+
+  if (
+    !canModifySubmission(
+      { id: session.user.id, role: session.user.role },
+      { submitterId: submission.submitterId, status: submission.status },
+    )
+  ) {
+    // The user isn't allowed to edit anymore — send them back to the thread.
+    redirect(`/regear/${categorySlug}/${dateParam}`);
+  }
+
+  const category = await getCategoryBySlug(categorySlug);
+  if (!category) notFound();
+
+  const dateIso = formatDateOnly(date);
+  const threadHref = `/regear/${categorySlug}/${dateIso}`;
+
+  return (
+    <div className="space-y-8">
+      <Link
+        href={threadHref}
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to thread
+      </Link>
+
+      <PageHeader
+        eyebrow={`${category.name} · ${dateIso}`}
+        title="Edit submission"
+        description={`${formatDateLong(date)} · status ${submission.status.toLowerCase()}`}
+      />
+
+      <SubmissionForm
+        mode="edit"
+        categorySlug={categorySlug}
+        categoryName={category.name}
+        date={dateIso}
+        threadHref={threadHref}
+        initial={{
+          id: submission.id,
+          items: submission.items.map((si) => ({
+            itemId: si.itemId,
+            name: si.item.name,
+            quantity: si.quantity,
+          })),
+          notes: submission.notes ?? undefined,
+          location: submission.location ?? undefined,
+          deathTime: submission.deathTime ?? undefined,
+          existingScreenshotUrl: submission.screenshotUrl,
+          existingVideoUrl: submission.ocBreakVideoUrl,
+        }}
+      />
+    </div>
+  );
+}

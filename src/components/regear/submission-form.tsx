@@ -1,0 +1,228 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Input, Label, Textarea } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { ItemPicker, type SelectedItem } from "@/components/regear/item-picker";
+import { ScreenshotUpload } from "@/components/regear/screenshot-upload";
+import { VideoUpload } from "@/components/regear/video-upload";
+
+export interface SubmissionFormInitial {
+  id?: string;
+  items?: SelectedItem[];
+  notes?: string;
+  location?: string;
+  deathTime?: string;
+  existingScreenshotUrl?: string;
+  existingVideoUrl?: string | null;
+}
+
+interface SubmissionFormProps {
+  mode: "create" | "edit";
+  categorySlug: string;
+  categoryName: string;
+  date: string; // YYYY-MM-DD
+  threadHref: string; // where to send the user after success
+  initial?: SubmissionFormInitial;
+}
+
+export function SubmissionForm({
+  mode,
+  categorySlug,
+  categoryName,
+  date,
+  threadHref,
+  initial,
+}: SubmissionFormProps) {
+  const router = useRouter();
+  const [items, setItems] = useState<SelectedItem[]>(initial?.items ?? []);
+  const [screenshot, setScreenshot] = useState<File | null>(null);
+  const [video, setVideo] = useState<File | null>(null);
+  const [videoCleared, setVideoCleared] = useState(false);
+  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [location, setLocation] = useState(initial?.location ?? "");
+  const [deathTime, setDeathTime] = useState(initial?.deathTime ?? "");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const isEdit = mode === "edit";
+  const canSubmit = items.length > 0 && (isEdit || screenshot !== null);
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+
+    if (items.length === 0) {
+      setError("Add at least one item before submitting.");
+      return;
+    }
+    if (!isEdit && !screenshot) {
+      setError("A death screenshot is required.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const form = new FormData();
+      const metaCreate = {
+        categorySlug,
+        date,
+        items: items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })),
+        notes: notes.trim() || null,
+        location: location.trim() || null,
+        deathTime: deathTime.trim() || null,
+      };
+      const metaEdit = {
+        items: items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })),
+        notes: notes.trim() || null,
+        location: location.trim() || null,
+        deathTime: deathTime.trim() || null,
+      };
+      form.append("metadata", JSON.stringify(isEdit ? metaEdit : metaCreate));
+      if (screenshot) form.append("screenshot", screenshot);
+      if (video) form.append("video", video);
+      if (isEdit && videoCleared && !video) form.append("clearVideo", "true");
+
+      const res = await fetch(
+        isEdit
+          ? `/api/regear/submissions/${initial?.id}`
+          : `/api/regear/submissions`,
+        {
+          method: isEdit ? "PATCH" : "POST",
+          body: form,
+          credentials: "include",
+        },
+      );
+
+      if (!res.ok) {
+        let msg = "Something went wrong.";
+        try {
+          const data = (await res.json()) as { error?: string };
+          if (data.error) msg = data.error;
+        } catch {
+          /* ignore */
+        }
+        setError(msg);
+        setSubmitting(false);
+        return;
+      }
+
+      router.push(threadHref);
+      router.refresh();
+    } catch {
+      setError("Network error. Please try again.");
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-6">
+      <Card>
+        <CardContent className="space-y-1 py-4">
+          <div className="text-xs uppercase tracking-widest text-muted-foreground">
+            {isEdit ? "Editing submission" : "Submitting to"}
+          </div>
+          <div className="text-lg font-semibold text-foreground">
+            {categoryName} · {date}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="py-5">
+          <ScreenshotUpload
+            file={screenshot}
+            onFileChange={setScreenshot}
+            existingUrl={initial?.existingScreenshotUrl ?? null}
+            required={!isEdit}
+            disabled={submitting}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="py-5">
+          <VideoUpload
+            file={video}
+            onFileChange={setVideo}
+            existingUrl={initial?.existingVideoUrl ?? null}
+            cleared={videoCleared}
+            onCleared={setVideoCleared}
+            disabled={submitting}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="py-5">
+          <ItemPicker value={items} onChange={setItems} disabled={submitting} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="grid gap-4 py-5 md:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="location" hint="Optional">
+              Zone / territory
+            </Label>
+            <Input
+              id="location"
+              placeholder="e.g. Camlann"
+              maxLength={120}
+              disabled={submitting}
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="deathTime" hint="Optional">
+              Time
+            </Label>
+            <Input
+              id="deathTime"
+              placeholder="e.g. 14 UTC"
+              maxLength={40}
+              disabled={submitting}
+              value={deathTime}
+              onChange={(e) => setDeathTime(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5 md:col-span-2">
+            <Label htmlFor="notes" hint="Optional · 2000 chars max">
+              Notes
+            </Label>
+            <Textarea
+              id="notes"
+              placeholder="Any context an officer should know (build, comp, what happened)"
+              maxLength={2000}
+              disabled={submitting}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {error ? (
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {error}
+        </div>
+      ) : null}
+
+      <div className="flex items-center justify-end gap-3">
+        <Link
+          href={threadHref}
+          className="text-sm text-muted-foreground hover:text-foreground"
+        >
+          Cancel
+        </Link>
+        <Button type="submit" disabled={!canSubmit} loading={submitting}>
+          {isEdit ? "Save changes" : "Submit regear"}
+        </Button>
+      </div>
+    </form>
+  );
+}

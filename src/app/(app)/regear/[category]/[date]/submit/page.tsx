@@ -1,0 +1,79 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { requireSession } from "@/lib/auth";
+import { env } from "@/lib/env";
+import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
+import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
+import { guildToday } from "@/lib/threads";
+import { PageHeader } from "@/components/ui/container";
+import { SubmissionForm } from "@/components/regear/submission-form";
+
+export const dynamic = "force-dynamic";
+
+interface Params {
+  category: string;
+  date: string;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<Params>;
+}): Promise<Metadata> {
+  const { category } = await params;
+  return { title: `Submit regear · ${category.toUpperCase()}` };
+}
+
+export default async function SubmitPage({
+  params,
+}: {
+  params: Promise<Params>;
+}) {
+  await requireSession();
+
+  const { category: categorySlug, date: dateParam } = await params;
+  if (!isKnownCategorySlug(categorySlug)) notFound();
+
+  const date = parseDateOnly(dateParam);
+  if (!date) notFound();
+
+  const today = guildToday();
+  if (date.getTime() > today.getTime()) {
+    // No submitting for the future — bounce them back to the thread.
+    redirect(`/regear/${categorySlug}/${formatDateOnly(today)}`);
+  }
+
+  const category = await getCategoryBySlug(categorySlug);
+  if (!category) notFound();
+
+  const dateIso = formatDateOnly(date);
+  const threadHref = `/regear/${categorySlug}/${dateIso}`;
+
+  return (
+    <div className="space-y-8">
+      <Link
+        href={threadHref}
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to thread
+      </Link>
+
+      <PageHeader
+        eyebrow={`${category.name} · ${dateIso}`}
+        title="Submit a regear"
+        description={`For the ${category.name} thread on ${formatDateLong(date)} (${env.GUILD_TIMEZONE}).`}
+      />
+
+      <SubmissionForm
+        mode="create"
+        categorySlug={categorySlug}
+        categoryName={category.name}
+        date={dateIso}
+        threadHref={threadHref}
+      />
+    </div>
+  );
+}

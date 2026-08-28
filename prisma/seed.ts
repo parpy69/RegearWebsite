@@ -1,0 +1,83 @@
+/**
+ * Explicit seeder.
+ *
+ * Populates the fixed regear categories AND the starter item catalog.
+ * Idempotent — safe to re-run.
+ *
+ *   npm run db:seed
+ */
+
+import { PrismaClient } from "@prisma/client";
+import { CATEGORY_SEEDS } from "../src/lib/categories";
+import { ITEM_SEEDS } from "../src/lib/item-seeds";
+import { normalizeItemName } from "../src/lib/items";
+
+const prisma = new PrismaClient();
+
+async function seedCategories() {
+  console.log(`Seeding ${CATEGORY_SEEDS.length} regear categories...`);
+  for (const [idx, seed] of CATEGORY_SEEDS.entries()) {
+    const row = await prisma.category.upsert({
+      where: { slug: seed.slug },
+      create: {
+        slug: seed.slug,
+        name: seed.name,
+        description: seed.description,
+        sortOrder: idx,
+        isActive: true,
+      },
+      update: {
+        name: seed.name,
+        description: seed.description,
+        sortOrder: idx,
+        isActive: true,
+      },
+    });
+    console.log(`  ✓ ${row.slug.padEnd(14)} ${row.name}`);
+  }
+}
+
+async function seedItems() {
+  console.log(`\nSeeding ${ITEM_SEEDS.length} items...`);
+  for (const seed of ITEM_SEEDS) {
+    await prisma.item.upsert({
+      where: { normalizedName: normalizeItemName(seed.name) },
+      create: {
+        name: seed.name,
+        normalizedName: normalizeItemName(seed.name),
+        itemType: seed.itemType,
+        slot: seed.slot,
+        tier: seed.tier,
+        enchantment: seed.enchantment ?? 0,
+        uniqueName: seed.uniqueName,
+        iconUrl: seed.iconUrl,
+      },
+      update: {
+        name: seed.name,
+        itemType: seed.itemType,
+        slot: seed.slot,
+        tier: seed.tier ?? null,
+        enchantment: seed.enchantment ?? 0,
+        uniqueName: seed.uniqueName ?? null,
+        iconUrl: seed.iconUrl ?? null,
+      },
+    });
+  }
+  const total = await prisma.item.count();
+  console.log(`  ✓ ${total} items in catalog.`);
+}
+
+async function main() {
+  await seedCategories();
+  await seedItems();
+}
+
+main()
+  .catch(async (err) => {
+    console.error(err);
+    await prisma.$disconnect();
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

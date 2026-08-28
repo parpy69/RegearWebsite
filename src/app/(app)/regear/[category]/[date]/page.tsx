@@ -1,0 +1,227 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, ArrowRight, ClipboardList, Plus } from "lucide-react";
+import { requireSession } from "@/lib/auth";
+import {
+  addDays,
+  formatDateLong,
+  formatDateOnly,
+  isToday,
+  parseDateOnly,
+} from "@/lib/date";
+import { env } from "@/lib/env";
+import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
+import {
+  findThread,
+  getOrCreateThread,
+  guildToday,
+} from "@/lib/threads";
+import { listSubmissionsForThread } from "@/lib/submissions";
+import { threadTotals } from "@/lib/aggregation";
+import { canModifySubmission, hasAtLeastRole } from "@/lib/permissions";
+import { PageHeader } from "@/components/ui/container";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SubmissionCard } from "@/components/regear/submission-card";
+import { TallyTable } from "@/components/regear/tally-table";
+import { cn } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+
+interface Params {
+  category: string;
+  date: string;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<Params>;
+}): Promise<Metadata> {
+  const { category, date } = await params;
+  const parsed = parseDateOnly(date);
+  const label = parsed ? formatDateLong(parsed) : date;
+  return { title: `${category.toUpperCase()} · ${label}` };
+}
+
+export default async function ThreadPage({
+  params,
+}: {
+  params: Promise<Params>;
+}) {
+  const session = await requireSession();
+
+  const { category: categorySlug, date: dateParam } = await params;
+  if (!isKnownCategorySlug(categorySlug)) notFound();
+
+  const date = parseDateOnly(dateParam);
+  if (!date) notFound();
+
+  const today = guildToday();
+  const viewingToday = isToday(date, env.GUILD_TIMEZONE);
+  const inFuture = date.getTime() > today.getTime();
+
+  const result = viewingToday
+    ? await getOrCreateThread(categorySlug, date)
+    : await findThread(categorySlug, date);
+
+  const category = result?.category ?? (await getCategoryBySlug(categorySlug));
+  if (!category) notFound();
+  const thread = result?.thread ?? null;
+
+  const isOfficer = hasAtLeastRole(session.user.role, "OFFICER");
+  const [submissions, tally] = thread
+    ? await Promise.all([
+        listSubmissionsForThread(thread.id),
+        isOfficer ? threadTotals(thread.id) : Promise.resolve([]),
+      ])
+    : [[], []];
+
+  const prevDate = addDays(date, -1);
+  const nextDate = addDays(date, 1);
+  const nextDisabled = nextDate.getTime() > today.getTime();
+
+  const dateIso = formatDateOnly(date);
+  const dateLong = formatDateLong(date);
+
+  const canSubmitHere = !inFuture; // must not be a future date
+  const submitHref = `/regear/${categorySlug}/${dateIso}/submit`;
+  const threadHref = `/regear/${categorySlug}/${dateIso}`;
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <Link
+          href="/regear"
+          className="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          All categories
+        </Link>
+        <div className="flex items-center gap-2">
+          <DateNavLink
+            href={`/regear/${categorySlug}/${formatDateOnly(prevDate)}`}
+            direction="prev"
+          />
+          <DateNavLink
+            href={
+              nextDisabled
+                ? undefined
+                : `/regear/${categorySlug}/${formatDateOnly(nextDate)}`
+            }
+            direction="next"
+          />
+        </div>
+      </div>
+
+      <PageHeader
+        eyebrow={`Regear · ${category.slug}`}
+        title={category.name.toUpperCase()}
+        description={dateLong}
+        actions={
+          <div className="flex items-center gap-3">
+            <Badge tone={viewingToday ? "primary" : "muted"}>
+              {viewingToday ? "Today" : "Archive"}
+            </Badge>
+            <Badge tone="muted" className="font-mono">
+              {dateIso}
+            </Badge>
+            {canSubmitHere ? (
+              <Link href={submitHref}>
+                <Button size="md">
+                  <Plus className="h-4 w-4" />
+                  Submit Regear
+                </Button>
+              </Link>
+            ) : null}
+          </div>
+        }
+      />
+
+      {submissions.length === 0 ? (
+        <EmptyState
+          icon={ClipboardList}
+          title="No regear submissions yet"
+          description={
+            viewingToday
+              ? "Be the first — click Submit Regear to log a death for this category."
+              : "This day had no submissions recorded."
+          }
+        />
+      ) : (
+        <div className="space-y-3">
+          {submissions.map((s) => {
+            const editable = canModifySubmission(
+              { id: session.user.id, role: session.user.role },
+              { submitterId: s.submitterId, status: s.status },
+            );
+            const editHref = editable
+              ? `/regear/${categorySlug}/${dateIso}/edit/${s.id}`
+              : null;
+            return (
+              <SubmissionCard
+                key={s.id}
+                submission={s}
+                editHref={editHref}
+                currentUserId={session.user.id}
+                showReviewControls={isOfficer}
+              />
+            );
+          })}
+        </div>
+      )}
+
+      {isOfficer ? (
+        <TallyTable
+          eyebrow="Officer view"
+          title="Item tally for this thread"
+          aggregates={tally}
+          emptyLabel="No countable items yet — submissions will appear here once players start logging deaths."
+        />
+      ) : null}
+
+      {thread ? (
+        <div className="text-center font-mono text-[0.65rem] uppercase tracking-widest text-muted-foreground/60">
+          thread · {thread.id}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DateNavLink({
+  href,
+  direction,
+}: {
+  href: string | undefined;
+  direction: "prev" | "next";
+}) {
+  const label = direction === "prev" ? "Previous day" : "Next day";
+  const Icon = direction === "prev" ? ArrowLeft : ArrowRight;
+  const classes = cn(
+    "inline-flex items-center gap-1.5 rounded-md border border-border bg-surface/60 px-3 py-1.5 text-xs uppercase tracking-widest transition-colors",
+    href
+      ? "text-muted-foreground hover:bg-surface-raised/70 hover:text-foreground"
+      : "cursor-not-allowed opacity-40",
+  );
+
+  if (!href) {
+    return (
+      <span className={classes} aria-disabled>
+        {direction === "prev" ? <Icon className="h-3.5 w-3.5" /> : null}
+        {label}
+        {direction === "next" ? <Icon className="h-3.5 w-3.5" /> : null}
+      </span>
+    );
+  }
+
+  return (
+    <Link href={href} className={classes}>
+      {direction === "prev" ? <Icon className="h-3.5 w-3.5" /> : null}
+      {label}
+      {direction === "next" ? <Icon className="h-3.5 w-3.5" /> : null}
+    </Link>
+  );
+}

@@ -1,0 +1,120 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { CheckCircle2, XCircle, PackageCheck, Undo2, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+type Status = "PENDING" | "APPROVED" | "REJECTED" | "REGEARED";
+
+interface Props {
+  submissionId: string;
+  status: Status;
+  reviewNote?: string | null;
+}
+
+/**
+ * Officer-only inline review controls. Fires the tally to update on the
+ * server, then triggers a router refresh so the page's Server Components
+ * re-run and every dashboard/thread/summary shows the new numbers.
+ */
+export function OfficerReviewBar({ submissionId, status, reviewNote }: Props) {
+  const router = useRouter();
+  const [note, setNote] = useState(reviewNote ?? "");
+  const [showNote, setShowNote] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  async function submit(next: Status) {
+    setError(null);
+    const res = await fetch(`/api/regear/submissions/${submissionId}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: next,
+        reviewNote: note.trim() ? note.trim() : null,
+      }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setError(body?.error?.message ?? `Request failed (${res.status}).`);
+      return;
+    }
+    startTransition(() => router.refresh());
+  }
+
+  const btn = (
+    label: string,
+    icon: React.ReactNode,
+    target: Status,
+    tone: "success" | "danger" | "primary" | "muted",
+  ) => {
+    const disabled = pending || status === target;
+    return (
+      <button
+        type="button"
+        onClick={() => submit(target)}
+        disabled={disabled}
+        className={cn(
+          "inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+          tone === "success" &&
+            "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20",
+          tone === "danger" &&
+            "border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20",
+          tone === "primary" &&
+            "border-primary/40 bg-primary/10 text-primary hover:bg-primary/20",
+          tone === "muted" &&
+            "border-border bg-surface/60 text-muted-foreground hover:bg-surface-raised/60",
+        )}
+      >
+        {pending && status !== target ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          icon
+        )}
+        {label}
+      </button>
+    );
+  };
+
+  return (
+    <div className="mt-3 rounded-md border border-border/60 bg-surface/30 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-[0.65rem] uppercase tracking-widest text-muted-foreground">
+          Officer review
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {btn("Approve", <CheckCircle2 className="h-3.5 w-3.5" />, "APPROVED", "success")}
+          {btn("Regeared", <PackageCheck className="h-3.5 w-3.5" />, "REGEARED", "primary")}
+          {btn("Reject", <XCircle className="h-3.5 w-3.5" />, "REJECTED", "danger")}
+          {status !== "PENDING"
+            ? btn("Reopen", <Undo2 className="h-3.5 w-3.5" />, "PENDING", "muted")
+            : null}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => setShowNote((v) => !v)}
+          >
+            {showNote ? "Hide note" : reviewNote ? "Edit note" : "+ Note"}
+          </Button>
+        </div>
+      </div>
+      {showNote ? (
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          rows={2}
+          placeholder="Optional reason / context (visible to submitter)"
+          className="mt-2 w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
+        />
+      ) : reviewNote ? (
+        <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{reviewNote}</p>
+      ) : null}
+      {error ? (
+        <p className="mt-2 text-xs text-red-400">{error}</p>
+      ) : null}
+    </div>
+  );
+}

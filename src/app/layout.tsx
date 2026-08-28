@@ -1,0 +1,59 @@
+import type { Metadata, Viewport } from "next";
+import { Cinzel, Inter, JetBrains_Mono } from "next/font/google";
+import { SiteHeader } from "@/components/layout/site-header";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { env } from "@/lib/env";
+import "./globals.css";
+
+const sans = Inter({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const display = Cinzel({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+  weight: ["500", "600", "700", "800"],
+});
+
+const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  metadataBase: new URL(env.NEXT_PUBLIC_APP_URL),
+  title: {
+    default: `${env.NEXT_PUBLIC_APP_NAME} — ZVZ Death Regear`,
+    template: `%s • ${env.NEXT_PUBLIC_APP_NAME}`,
+  },
+  description:
+    "Guild-run regear management for Albion Online ZVZ. Submit deaths, track replacements, and coordinate crafting.",
+  applicationName: env.NEXT_PUBLIC_APP_NAME,
+  robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0f0d0a",
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html
+      lang="en"
+      className={`${sans.variable} ${display.variable} ${mono.variable} dark`}
+      suppressHydrationWarning
+    >
+      <body className="flex min-h-dvh flex-col font-sans">
+        <SiteHeader />
+        <main className="flex-1">{children}</main>
+        <SiteFooter />
+      </body>
+    </html>
+  );
+}

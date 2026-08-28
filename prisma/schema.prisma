@@ -1,0 +1,175 @@
+// REGEAR — Prisma schema
+// Placeholder models for the regear workflow. Feature-specific fields
+// (screenshots, item metadata, moderation state, etc.) will be filled in
+// alongside their respective feature slices.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  MEMBER
+  OFFICER
+  ADMIN
+}
+
+enum SubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REGEARED
+}
+
+// -----------------------------------------------------------------------------
+// Identity
+// -----------------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  name          String
+  albionName    String    @unique
+  role          UserRole  @default(MEMBER)
+  avatarUrl     String?
+  discordId     String?   @unique
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  submissions   RegearSubmission[]
+  reviewed      RegearSubmission[] @relation("SubmissionReviewer")
+
+  @@index([role])
+}
+
+// -----------------------------------------------------------------------------
+// Item catalog (populated later from Albion item data dump)
+// -----------------------------------------------------------------------------
+
+model Item {
+  id             String   @id @default(cuid())
+  // Human-readable display name, e.g. "Infernal Scythe".
+  name           String
+  // Canonical form used for de-duplication and search — lowercase, trimmed,
+  // whitespace collapsed. "Infernal Scythe", "infernal scythe" and
+  // "Infernal Scythe " all resolve to the same row via this unique index.
+  normalizedName String   @unique
+  // Optional Albion Online internal id (e.g. "T8_HEAD_PLATE_SET1@3").
+  uniqueName     String?  @unique
+  tier           Int?
+  enchantment    Int?     @default(0)
+  itemType       String?  // e.g. "weapon", "armor", "cape", "consumable"
+  slot           String?  // e.g. "head", "mainhand", "cape"
+  iconUrl        String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  submissionItems SubmissionItem[]
+
+  @@index([itemType])
+  @@index([slot])
+  @@index([normalizedName])
+}
+
+// -----------------------------------------------------------------------------
+// Regear categories & daily threads
+// -----------------------------------------------------------------------------
+
+/**
+ * Fixed set of regear categories (Tank, DPS, Healer, Support, Runho BS, Rookie
+ * BS, Akorthus BS). Seeded via `prisma/seed.ts` or lazily on first use.
+ * `slug` is the URL-safe identifier used in /regear/<slug>/<date>.
+ */
+model Category {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  threads     RegearThread[]
+
+  @@index([sortOrder])
+}
+
+/**
+ * One thread per (category, day-in-guild-timezone). `date` is stored as a
+ * date-only value at midnight UTC representing the guild-local calendar day.
+ * Uniqueness is guaranteed by the composite index — attempts to create a
+ * duplicate are rejected at the DB level, then translated to `upsert` calls.
+ */
+model RegearThread {
+  id         String   @id @default(cuid())
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categoryId String
+  date       DateTime @db.Date
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  submissions RegearSubmission[]
+
+  @@unique([categoryId, date])
+  @@index([date])
+}
+
+// -----------------------------------------------------------------------------
+// Death regear submissions
+// -----------------------------------------------------------------------------
+
+model RegearSubmission {
+  id             String            @id @default(cuid())
+  submitter      User              @relation(fields: [submitterId], references: [id], onDelete: Cascade)
+  submitterId    String
+  status         SubmissionStatus  @default(PENDING)
+  // Free-form "when did the CTA happen" — members type "14 UTC", "1400",
+  // "afternoon", etc. Kept as plain text so guilds can standardise on
+  // whatever notation they like without wrestling with datepickers.
+  deathTime      String?
+  location       String?           // zone / territory
+  notes          String?
+  // Death screenshot (required) — served via /api/uploads/screenshots/<file>
+  screenshotUrl   String
+  // Optional short clip of the OC break moment. Served via
+  // /api/uploads/videos/<file>. Enforced to ≤10s in the client + a size cap
+  // on the server.
+  ocBreakVideoUrl String?
+
+  // Every submission belongs to exactly one daily thread.
+  regearThread   RegearThread      @relation(fields: [regearThreadId], references: [id])
+  regearThreadId String
+
+  reviewedBy     User?             @relation("SubmissionReviewer", fields: [reviewedById], references: [id])
+  reviewedById   String?
+  reviewedAt     DateTime?
+  reviewNote     String?
+
+  items          SubmissionItem[]
+
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([submitterId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([regearThreadId])
+}
+
+model SubmissionItem {
+  id             String            @id @default(cuid())
+  submission     RegearSubmission  @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  submissionId   String
+  item           Item              @relation(fields: [itemId], references: [id])
+  itemId         String
+  quantity       Int               @default(1)
+
+  @@unique([submissionId, itemId])
+  @@index([itemId])
+}
