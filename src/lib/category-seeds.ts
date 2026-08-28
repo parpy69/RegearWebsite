@@ -11,8 +11,10 @@ export interface CategorySeed {
   slug: string;
   name: string;
   description: string;
-  /** Accent used to tint the category card. */
+  /** Theme token accent — used when `color` is not set. */
   accent: "primary" | "accent" | "success" | "warning" | "destructive";
+  /** Optional hex override for the category card on /regear. */
+  color?: string;
 }
 
 export const CATEGORY_SEEDS: readonly CategorySeed[] = [
@@ -21,6 +23,7 @@ export const CATEGORY_SEEDS: readonly CategorySeed[] = [
     name: "Tank",
     description: "Frontline. Heavy plate, taunts, engage tools.",
     accent: "primary",
+    color: "#3b82f6",
   },
   {
     slug: "dps",
@@ -45,18 +48,21 @@ export const CATEGORY_SEEDS: readonly CategorySeed[] = [
     name: "Runho BS",
     description: "Runho battle squad kit.",
     accent: "warning",
+    color: "#73435f",
   },
   {
     slug: "rookie-bs",
     name: "Rookie BS",
     description: "Rookie battle squad kit — entry-level ZVZ gear.",
     accent: "primary",
+    color: "#73435f",
   },
   {
     slug: "akorthus-bs",
     name: "Akorthus BS",
     description: "Akorthus battle squad kit.",
     accent: "accent",
+    color: "#73435f",
   },
 ] as const;
 

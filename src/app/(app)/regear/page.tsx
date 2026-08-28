@@ -45,6 +45,36 @@ const accentClasses: Record<
   },
 };
 
+function hexAlpha(hex: string, alpha: number): string {
+  const a = Math.round(alpha * 255)
+    .toString(16)
+    .padStart(2, "0");
+  return `${hex}${a}`;
+}
+
+function resolveCategoryCardStyle(seed: (typeof CATEGORY_SEEDS)[number]) {
+  if (seed.color) {
+    const c = seed.color;
+    return {
+      cardClassName: `relative flex h-full flex-col overflow-hidden border-2 transition-all group-hover:-translate-y-0.5 group-hover:shadow-glow`,
+      cardStyle: { borderColor: hexAlpha(c, 0.45) } as React.CSSProperties,
+      tintStyle: {
+        background: `linear-gradient(to bottom right, ${hexAlpha(c, 0.22)}, transparent 70%)`,
+      } as React.CSSProperties,
+      textStyle: { color: c } as React.CSSProperties,
+    };
+  }
+  const style = accentClasses[seed.accent];
+  return {
+    cardClassName: `relative flex h-full flex-col overflow-hidden border-2 transition-all group-hover:-translate-y-0.5 group-hover:shadow-glow ${style.ring}`,
+    cardStyle: undefined,
+    tintStyle: undefined,
+    textStyle: undefined,
+    textClassName: style.text,
+    tintClassName: `pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br ${style.tint} to-transparent opacity-70`,
+  };
+}
+
 export default async function RegearHomePage() {
   await requireActiveSession();
   const categories = await listCategories();
@@ -72,7 +102,7 @@ export default async function RegearHomePage() {
           const seed =
             CATEGORY_SEEDS.find((s) => s.slug === category.slug) ??
             CATEGORY_SEEDS[0];
-          const style = accentClasses[seed.accent];
+          const style = resolveCategoryCardStyle(seed);
           const href = `/regear/${category.slug}/${todayIso}`;
 
           return (
@@ -82,20 +112,24 @@ export default async function RegearHomePage() {
               className="group focus-visible:outline-none"
               aria-label={`Open today's ${category.name} thread`}
             >
-              <Card
-                className={`relative flex h-full flex-col overflow-hidden border-2 transition-all group-hover:-translate-y-0.5 group-hover:shadow-glow ${style.ring}`}
-              >
-                <div
-                  aria-hidden
-                  className={`pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br ${style.tint} to-transparent opacity-70`}
-                />
+              <Card className={style.cardClassName} style={style.cardStyle}>
+                {style.tintClassName ? (
+                  <div aria-hidden className={style.tintClassName} />
+                ) : (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 -z-10 opacity-70"
+                    style={style.tintStyle}
+                  />
+                )}
                 <div className="flex flex-1 flex-col justify-between gap-6 p-6">
                   <div className="space-y-2">
                     <p className="text-[0.65rem] font-semibold uppercase tracking-[0.3em] text-muted-foreground">
                       Today · {todayIso}
                     </p>
                     <h2
-                      className={`font-display text-3xl font-bold uppercase tracking-[0.15em] ${style.text}`}
+                      className={`font-display text-3xl font-bold uppercase tracking-[0.15em] ${style.textClassName ?? ""}`}
+                      style={style.textStyle}
                     >
                       {category.name}
                     </h2>
@@ -105,7 +139,8 @@ export default async function RegearHomePage() {
                       Open thread
                     </span>
                     <ArrowRight
-                      className={`h-5 w-5 transition-transform group-hover:translate-x-1 ${style.text}`}
+                      className={`h-5 w-5 transition-transform group-hover:translate-x-1 ${style.textClassName ?? ""}`}
+                      style={style.textStyle}
                     />
                   </div>
                 </div>

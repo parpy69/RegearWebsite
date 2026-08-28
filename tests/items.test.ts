@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { normalizeItemName, isValidItemName } from "../src/lib/items";
+import {
+  normalizeItemName,
+  isValidItemName,
+  itemMatchesSearch,
+  scoreItemSearch,
+  tokenizeSearchQuery,
+} from "../src/lib/items";
 
 describe("normalizeItemName", () => {
   it("collapses trivial casing differences", () => {
@@ -49,5 +55,33 @@ describe("isValidItemName", () => {
     expect(isValidItemName(" ")).toBe(false);
     expect(isValidItemName("x")).toBe(false); // 1 char after normalisation
     expect(isValidItemName("a".repeat(121))).toBe(false);
+  });
+});
+
+describe("item search matching", () => {
+  const mercenaryJacket = normalizeItemName("Mercenary Jacket");
+
+  it("tokenizes queries", () => {
+    expect(tokenizeSearchQuery("  Merc   Jacket ")).toEqual(["merc", "jacket"]);
+  });
+
+  it("matches guild shorthand across abbreviated words", () => {
+    expect(itemMatchesSearch(mercenaryJacket, ["merc", "jacket"])).toBe(true);
+    expect(itemMatchesSearch(mercenaryJacket, ["mercenary", "jack"])).toBe(true);
+  });
+
+  it("still matches contiguous substrings", () => {
+    expect(itemMatchesSearch(mercenaryJacket, ["mercenary"])).toBe(true);
+    expect(itemMatchesSearch(mercenaryJacket, ["jacket"])).toBe(true);
+  });
+
+  it("ranks ordered word-prefix matches above scattered hits", () => {
+    expect(
+      scoreItemSearch(mercenaryJacket, ["merc", "jacket"]),
+    ).toBeLessThan(scoreItemSearch(mercenaryJacket, ["jacket", "merc"]));
+  });
+
+  it("rejects unrelated queries", () => {
+    expect(itemMatchesSearch(mercenaryJacket, ["royal", "boots"])).toBe(false);
   });
 });

@@ -88,36 +88,91 @@ export interface ItemSearchOptions {
   limit?: number;
 }
 
+/** Split a normalized search string into word tokens. */
+export function tokenizeSearchQuery(raw: string): string[] {
+  return normalizeItemName(raw).split(/\s+/).filter(Boolean);
+}
+
 /**
- * Case-insensitive substring search across item display names. Returns items
- * ordered so that "starts-with" matches come before "contains" matches, then
- * alphabetical.
+ * True when every query token matches the item — either as a substring of the
+ * full name or as a prefix of one of its words ("merc" → "mercenary").
+ */
+export function itemMatchesSearch(normalizedName: string, tokens: string[]): boolean {
+  if (tokens.length === 0) return false;
+
+  const words = normalizedName.split(/\s+/).filter(Boolean);
+  const phrase = tokens.join(" ");
+
+  if (normalizedName.includes(phrase)) return true;
+
+  return tokens.every(
+    (token) =>
+      words.some((word) => word.startsWith(token)) || normalizedName.includes(token),
+  );
+}
+
+/** Lower score = better match for sorting. */
+export function scoreItemSearch(normalizedName: string, tokens: string[]): number {
+  const phrase = tokens.join(" ");
+  const words = normalizedName.split(/\s+/).filter(Boolean);
+
+  if (normalizedName === phrase) return 0;
+  if (normalizedName.startsWith(phrase)) return 1;
+
+  // Query tokens align with name words in order (e.g. "merc jacket").
+  let wi = 0;
+  let aligned = 0;
+  for (const token of tokens) {
+    while (wi < words.length) {
+      if (words[wi].startsWith(token)) {
+        aligned++;
+        wi++;
+        break;
+      }
+      wi++;
+    }
+  }
+  if (aligned === tokens.length) return 2;
+
+  if (normalizedName.includes(phrase)) return 3;
+
+  if (tokens.every((t) => words.some((w) => w.startsWith(t)))) return 4;
+
+  const firstIdx = normalizedName.indexOf(tokens[0]);
+  return firstIdx === 0 ? 5 : firstIdx > 0 ? 6 : 7;
+}
+
+/**
+ * Search item display names. Supports guild shorthand like "Merc Jacket" for
+ * "Mercenary Jacket" by matching each query word as a prefix of a name word.
  */
 export async function searchItems(
   rawQuery: string,
   { limit = 12 }: ItemSearchOptions = {},
 ): Promise<Item[]> {
-  const query = normalizeItemName(rawQuery);
-  if (query.length < 1) return [];
+  const tokens = tokenizeSearchQuery(rawQuery);
+  if (tokens.length < 1) return [];
 
-  // Fetch a wider window and rank in memory. Item counts are small (<10k) so
-  // this stays fast without full-text indexes.
+  // Pull candidates where any token appears in the name — keeps the DB scan
+  // small while still finding abbreviated multi-word queries.
   const raw = await prisma.item.findMany({
     where: {
-      normalizedName: { contains: query, mode: "insensitive" },
+      OR: tokens.map((token) => ({
+        normalizedName: { contains: token, mode: "insensitive" },
+      })),
     },
-    take: Math.max(limit * 4, 40),
     orderBy: { name: "asc" },
   });
 
   return raw
-    .map((it) => {
-      const idx = it.normalizedName.indexOf(query);
-      return { it, rank: idx === 0 ? 0 : idx > 0 ? 1 : 2 };
-    })
-    .sort((a, b) => a.rank - b.rank || a.it.name.localeCompare(b.it.name))
-    .slice(0, limit)
-    .map((x) => x.it);
+    .filter((it) => itemMatchesSearch(it.normalizedName, tokens))
+    .sort(
+      (a, b) =>
+        scoreItemSearch(a.normalizedName, tokens) -
+          scoreItemSearch(b.normalizedName, tokens) ||
+        a.name.localeCompare(b.name),
+    )
+    .slice(0, limit);
 }
 
 /** Batch lookup by id — used when validating submission item lists. */
