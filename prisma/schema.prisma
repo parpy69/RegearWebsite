@@ -67,6 +67,7 @@ enum AuditAction {
   USER_IGN_CHANGED
   USER_ROLE_CHANGED
   USER_STATUS_CHANGED
+  USER_KICKED
   MEMBERSHIP_APPROVED
   MEMBERSHIP_REJECTED
   SUBMISSION_REVIEWED
@@ -212,7 +213,7 @@ model RegearSubmission {
   regearThread   RegearThread      @relation(fields: [regearThreadId], references: [id])
   regearThreadId String
 
-  reviewedBy     User?             @relation("SubmissionReviewer", fields: [reviewedById], references: [id])
+  reviewedBy     User?             @relation("SubmissionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   reviewedById   String?
   reviewedAt     DateTime?
   reviewNote     String?

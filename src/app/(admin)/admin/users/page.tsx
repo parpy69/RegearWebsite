@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { UserRoleSelect } from "@/components/admin/user-role-select";
 import { UserStatusSelect } from "@/components/admin/user-status-select";
 import { UserIgnEdit } from "@/components/admin/user-ign-edit";
+import { UserKickButton } from "@/components/admin/user-kick-button";
 
 export const metadata: Metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
@@ -33,17 +34,13 @@ const toneByStatus: Record<
 /**
  * Roster management for the admin team.
  *
- * Every user row is directly editable — IGN rename, role change, status change.
- * The three actions each hit their own API endpoint so they can be audited
- * independently.
+ * Every user row is directly editable — IGN rename, role change, status change,
+ * and Kick (hard delete so they can re-register).
  *
  * Guardrails (mirrored server-side, shown as disabled UI):
- *   - Admins can't demote/lock themselves (role + status).
- *   - The last ACTIVE admin can't be demoted/suspended.
+ *   - Admins can't demote/lock/kick themselves.
+ *   - The last ACTIVE admin can't be demoted/suspended/kicked.
  *   - IGN rename is allowed for everyone including yourself.
- *
- * Historical submissions stay associated with a user even when their status
- * flips to REMOVED. Deletion is a manual DB operation, not exposed here.
  */
 export default async function UsersPage() {
   const { user: actor } = await requireMinRole(UserRole.ADMIN);
@@ -112,12 +109,13 @@ export default async function UsersPage() {
       ) : null}
 
       <div className="surface-panel overflow-hidden">
-        <div className="hidden grid-cols-[minmax(0,2fr)_140px_140px_minmax(0,1.5fr)_minmax(0,1.5fr)] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
+        <div className="hidden grid-cols-[minmax(0,2fr)_140px_140px_minmax(0,1.4fr)_minmax(0,1.4fr)_88px] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
           <div>Albion IGN</div>
           <div>Role</div>
           <div>Status</div>
           <div>Joined</div>
           <div>Last login</div>
+          <div>Actions</div>
         </div>
 
         <ul className="divide-y divide-border">
@@ -130,7 +128,7 @@ export default async function UsersPage() {
             return (
               <li
                 key={u.id}
-                className="grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,2fr)_140px_140px_minmax(0,1.5fr)_minmax(0,1.5fr)] md:items-center md:gap-4"
+                className="grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,2fr)_140px_140px_minmax(0,1.4fr)_minmax(0,1.4fr)_88px] md:items-center md:gap-4"
               >
                 <div className="min-w-0">
                   <UserIgnEdit
@@ -180,6 +178,20 @@ export default async function UsersPage() {
                 </div>
                 <div className="hidden text-xs text-muted-foreground md:block">
                   {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "—"}
+                </div>
+                <div>
+                  <UserKickButton
+                    userId={u.id}
+                    albionName={u.albionName}
+                    disabled={isSelf || isLastAdmin}
+                    disabledReason={
+                      isSelf
+                        ? "You can't kick yourself"
+                        : isLastAdmin
+                          ? "Cannot kick the only active admin"
+                          : undefined
+                    }
+                  />
                 </div>
               </li>
             );

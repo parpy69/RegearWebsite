@@ -62,6 +62,8 @@ export function renderAudit(row: {
       return `${actor} changed ${target}'s role from ${meta.from ?? "?"} to ${meta.to ?? "?"}`;
     case "USER_STATUS_CHANGED":
       return `${actor} changed ${target}'s status from ${meta.from ?? "?"} to ${meta.to ?? "?"}`;
+    case "USER_KICKED":
+      return `${actor} kicked ${target} (account deleted)`;
     case "MEMBERSHIP_APPROVED":
       return `${actor} approved ${target} as ${meta.role ?? "MEMBER"}`;
     case "MEMBERSHIP_REJECTED":
