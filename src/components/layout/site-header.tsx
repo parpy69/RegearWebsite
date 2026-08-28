@@ -21,6 +21,7 @@ export async function SiteHeader() {
 
   const primary = filterForRole(primaryNav, role);
   const officer = filterForRole(officerNav, role);
+  const allHrefs = [...primary, ...officer].map((n) => n.href);
 
   return (
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur">
@@ -29,13 +30,13 @@ export async function SiteHeader() {
 
         <nav className="ml-6 hidden items-center gap-1 md:flex">
           {primary.map((item) => (
-            <NavLink key={item.href} {...item} />
+            <NavLink key={item.href} {...item} siblings={allHrefs} />
           ))}
           {officer.length > 0 ? (
             <div className="mx-2 h-6 w-px bg-border" aria-hidden />
           ) : null}
           {officer.map((item) => (
-            <NavLink key={item.href} {...item} />
+            <NavLink key={item.href} {...item} siblings={allHrefs} />
           ))}
         </nav>
 

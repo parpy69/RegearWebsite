@@ -34,23 +34,30 @@ import { prisma } from "@/lib/prisma";
 
 export type CountingStatus = Exclude<SubmissionStatus, "REJECTED">;
 
-/** Bucketed quantities for a single item id — pre-derivation. */
+/**
+ * Aggregation is keyed by (itemId, tier). "Cleric Cowl T7" and "Cleric Cowl
+ * T8" are separate rows in every officer view so the crafter knows exactly
+ * which tier to make.
+ */
 export interface ItemBuckets {
+  itemId: string;
+  tier: number;
   pending: number;
   approved: number;
   regeared: number;
 }
 
-/** Fully-derived per-item aggregate returned to callers. */
+/** Fully-derived per-(item, tier) aggregate returned to callers. */
 export interface ItemAggregate {
   itemId: string;
+  tier: number;
   requested: number;
   approved: number;
   regeared: number;
   remaining: number;
 }
 
-/** Aggregate + resolved item metadata (name, tier, ...). */
+/** Aggregate + resolved item metadata (name, base tier, ...). */
 export interface ItemAggregateWithItem extends ItemAggregate {
   item: {
     id: string;
@@ -60,6 +67,11 @@ export interface ItemAggregateWithItem extends ItemAggregate {
     itemType: string | null;
     slot: string | null;
   };
+}
+
+/** Compose the Map key used by `aggregateRows`. Exported for tests. */
+export function aggregateKey(itemId: string, tier: number): string {
+  return `${itemId}#${tier}`;
 }
 
 /** Roll-up totals across the whole result set. */
@@ -77,24 +89,31 @@ export interface AggregateSummary {
 
 export interface AggregationRow {
   itemId: string;
+  tier: number;
   quantity: number;
   status: SubmissionStatus;
 }
 
 /**
- * Fold a stream of submission-item rows into per-item buckets. Rejected
- * submissions are silently dropped. Non-integer / negative quantities are
- * treated as 0 defensively — the DB constraints already reject them, but
- * this keeps the pure function safe for arbitrary inputs (e.g. tests).
+ * Fold a stream of submission-item rows into per-(item, tier) buckets.
+ * Rejected submissions are silently dropped. Non-integer / negative
+ * quantities (or invalid tiers) are treated as 0 defensively — the DB
+ * constraints already reject them, but this keeps the pure function safe
+ * for arbitrary inputs (e.g. tests).
  */
 export function aggregateRows(rows: Iterable<AggregationRow>): Map<string, ItemBuckets> {
   const acc = new Map<string, ItemBuckets>();
   for (const row of rows) {
     if (!row || !row.itemId) continue;
     if (row.status === "REJECTED") continue;
+    const tier = Number.isFinite(row.tier) ? Math.floor(row.tier) : NaN;
+    if (!Number.isFinite(tier) || tier <= 0) continue;
     const qty = Number.isFinite(row.quantity) && row.quantity > 0 ? Math.floor(row.quantity) : 0;
     if (qty === 0) continue;
-    const cur = acc.get(row.itemId) ?? { pending: 0, approved: 0, regeared: 0 };
+    const key = aggregateKey(row.itemId, tier);
+    const cur =
+      acc.get(key) ??
+      ({ itemId: row.itemId, tier, pending: 0, approved: 0, regeared: 0 } as ItemBuckets);
     switch (row.status) {
       case "PENDING":
         cur.pending += qty;
@@ -106,35 +125,36 @@ export function aggregateRows(rows: Iterable<AggregationRow>): Map<string, ItemB
         cur.regeared += qty;
         break;
     }
-    acc.set(row.itemId, cur);
+    acc.set(key, cur);
   }
   return acc;
 }
 
 /** Derive Requested/Approved/Regeared/Remaining from raw buckets. */
-export function bucketsToAggregate(itemId: string, b: ItemBuckets): ItemAggregate {
+export function bucketsToAggregate(b: ItemBuckets): ItemAggregate {
   const requested = b.pending + b.approved + b.regeared;
   const approved = b.approved + b.regeared;
   const regeared = b.regeared;
   const remaining = Math.max(0, approved - regeared);
-  return { itemId, requested, approved, regeared, remaining };
+  return { itemId: b.itemId, tier: b.tier, requested, approved, regeared, remaining };
 }
 
 /**
- * Roll `Map<itemId, buckets>` into a fully-derived array. Sort defaults to
- * "most work still to do" first (remaining desc), then requested desc, then
- * alphabetically by item id — callers that have item metadata can re-sort.
+ * Roll the buckets map into a fully-derived array. Sort defaults to "most
+ * work still to do" first (remaining desc), then requested desc, then by
+ * item id and tier — callers that have item metadata can re-sort.
  */
 export function foldToAggregate(
   buckets: Map<string, ItemBuckets>,
 ): ItemAggregate[] {
-  return [...buckets.entries()]
-    .map(([id, b]) => bucketsToAggregate(id, b))
+  return [...buckets.values()]
+    .map((b) => bucketsToAggregate(b))
     .sort(
       (a, b) =>
         b.remaining - a.remaining ||
         b.requested - a.requested ||
-        a.itemId.localeCompare(b.itemId),
+        a.itemId.localeCompare(b.itemId) ||
+        b.tier - a.tier,
     );
 }
 
@@ -176,6 +196,7 @@ export async function aggregateWhere(
     where: { submission: where },
     select: {
       itemId: true,
+      tier: true,
       quantity: true,
       submission: { select: { status: true } },
       item: {
@@ -194,6 +215,7 @@ export async function aggregateWhere(
   const buckets = aggregateRows(
     rows.map((r) => ({
       itemId: r.itemId,
+      tier: r.tier,
       quantity: r.quantity,
       status: r.submission.status,
     })),
@@ -211,7 +233,8 @@ export async function aggregateWhere(
       (a, b) =>
         b.remaining - a.remaining ||
         b.requested - a.requested ||
-        a.item.name.localeCompare(b.item.name),
+        a.item.name.localeCompare(b.item.name) ||
+        b.tier - a.tier,
     );
 }
 

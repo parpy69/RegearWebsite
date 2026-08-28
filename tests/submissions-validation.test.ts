@@ -13,27 +13,53 @@ describe("submissionItemsSchema", () => {
 
   it("caps single quantity at 999", () => {
     const result = submissionItemsSchema.safeParse([
-      { itemId: "abc", quantity: 1000 },
+      { itemId: "abc", tier: 8, quantity: 1000 },
     ]);
     expect(result.success).toBe(false);
   });
 
-  it("collapses duplicate itemIds by summing quantities", () => {
+  it("requires a tier and rejects out-of-range values", () => {
+    expect(
+      submissionItemsSchema.safeParse([{ itemId: "abc", quantity: 1 }]).success,
+    ).toBe(false);
+    expect(
+      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 2, quantity: 1 }]).success,
+    ).toBe(false);
+    expect(
+      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 9, quantity: 1 }]).success,
+    ).toBe(false);
+    expect(
+      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 7.5, quantity: 1 }]).success,
+    ).toBe(false);
+  });
+
+  it("collapses duplicate (itemId, tier) entries by summing quantities", () => {
     const parsed = submissionItemsSchema.parse([
-      { itemId: "abc", quantity: 2 },
-      { itemId: "abc", quantity: 3 },
-      { itemId: "xyz", quantity: 1 },
+      { itemId: "abc", tier: 8, quantity: 2 },
+      { itemId: "abc", tier: 8, quantity: 3 },
+      { itemId: "xyz", tier: 8, quantity: 1 },
     ]);
     expect(parsed).toEqual([
-      { itemId: "abc", quantity: 5 },
-      { itemId: "xyz", quantity: 1 },
+      { itemId: "abc", tier: 8, quantity: 5 },
+      { itemId: "xyz", tier: 8, quantity: 1 },
+    ]);
+  });
+
+  it("keeps the same itemId at different tiers as separate entries", () => {
+    const parsed = submissionItemsSchema.parse([
+      { itemId: "abc", tier: 8, quantity: 2 },
+      { itemId: "abc", tier: 7, quantity: 1 },
+    ]);
+    expect(parsed).toEqual([
+      { itemId: "abc", tier: 8, quantity: 2 },
+      { itemId: "abc", tier: 7, quantity: 1 },
     ]);
   });
 
   it("clamps sums back into range", () => {
     const parsed = submissionItemsSchema.parse([
-      { itemId: "abc", quantity: 900 },
-      { itemId: "abc", quantity: 900 },
+      { itemId: "abc", tier: 8, quantity: 900 },
+      { itemId: "abc", tier: 8, quantity: 900 },
     ]);
     expect(parsed[0].quantity).toBe(999);
   });
@@ -41,6 +67,7 @@ describe("submissionItemsSchema", () => {
   it("rejects lists over 30 entries", () => {
     const many = Array.from({ length: 31 }, (_, i) => ({
       itemId: `id-${i}`,
+      tier: 8,
       quantity: 1,
     }));
     expect(submissionItemsSchema.safeParse(many).success).toBe(false);
@@ -48,13 +75,13 @@ describe("submissionItemsSchema", () => {
 
   it("requires positive integer quantities", () => {
     expect(
-      submissionItemsSchema.safeParse([{ itemId: "abc", quantity: 0 }]).success,
+      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 8, quantity: 0 }]).success,
     ).toBe(false);
     expect(
-      submissionItemsSchema.safeParse([{ itemId: "abc", quantity: -1 }]).success,
+      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 8, quantity: -1 }]).success,
     ).toBe(false);
     expect(
-      submissionItemsSchema.safeParse([{ itemId: "abc", quantity: 1.5 }]).success,
+      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 8, quantity: 1.5 }]).success,
     ).toBe(false);
   });
 });
@@ -63,7 +90,7 @@ describe("submissionMetadataSchema", () => {
   const baseValid = {
     categorySlug: "dps",
     date: "2026-08-28",
-    items: [{ itemId: "abc", quantity: 1 }],
+    items: [{ itemId: "abc", tier: 8, quantity: 1 }],
   };
 
   it("accepts a minimal valid payload", () => {
@@ -71,6 +98,7 @@ describe("submissionMetadataSchema", () => {
     expect(parsed.categorySlug).toBe("dps");
     expect(parsed.date).toBe("2026-08-28");
     expect(parsed.items[0].itemId).toBe("abc");
+    expect(parsed.items[0].tier).toBe(8);
     expect(parsed.notes).toBeUndefined();
   });
 

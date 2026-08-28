@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, XCircle, PackageCheck, Undo2, Loader2 } from "lucide-react";
+import { CheckCircle2, XCircle, Undo2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -86,7 +86,6 @@ export function OfficerReviewBar({ submissionId, status, reviewNote }: Props) {
         </div>
         <div className="flex flex-wrap gap-1.5">
           {btn("Approve", <CheckCircle2 className="h-3.5 w-3.5" />, "APPROVED", "success")}
-          {btn("Regeared", <PackageCheck className="h-3.5 w-3.5" />, "REGEARED", "primary")}
           {btn("Reject", <XCircle className="h-3.5 w-3.5" />, "REJECTED", "danger")}
           {status !== "PENDING"
             ? btn("Reopen", <Undo2 className="h-3.5 w-3.5" />, "PENDING", "muted")

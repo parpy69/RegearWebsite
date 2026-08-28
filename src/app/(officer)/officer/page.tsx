@@ -1,176 +1,182 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { UserRole } from "@prisma/client";
-import { ArrowRight, ClipboardList, Clock, PackageCheck } from "lucide-react";
+import { ArrowLeft, ExternalLink, Skull } from "lucide-react";
 import { requireMinRole } from "@/lib/auth";
 import { PageHeader } from "@/components/ui/container";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { TallyTable } from "@/components/regear/tally-table";
-import { listCategories } from "@/lib/categories";
-import { addDays, formatDateLong, formatDateShort, todayInTimezone } from "@/lib/date";
-import { env } from "@/lib/env";
+import { OfficerQueueControls } from "@/components/regear/officer-queue-controls";
+import { ItemRequirements } from "@/components/regear/item-requirements";
+import { CATEGORY_SEEDS, isKnownCategorySlug } from "@/lib/category-seeds";
+import { getCategoryBySlug } from "@/lib/categories";
+import { findThread } from "@/lib/threads";
+import { threadTotals, submissionStatusCounts } from "@/lib/aggregation";
 import {
-  categoryTotals,
-  globalTotals,
-  submissionStatusCounts,
-  summarize,
-} from "@/lib/aggregation";
+  formatDateLong,
+  formatDateOnly,
+  parseDateOnly,
+  todayInTimezone,
+} from "@/lib/date";
+import { env } from "@/lib/env";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Officer dashboard" };
+export const metadata: Metadata = { title: "Officer queue" };
 export const dynamic = "force-dynamic";
 
-export default async function OfficerHome() {
+/**
+ * Officer queue — the workhorse view.
+ *
+ * Officers pick a `category` and `date` via query params; the page renders:
+ *   - a stats strip (Deaths / Approved / Regeared)
+ *   - the item requirements table
+ *   - every submission for that thread with inline officer actions
+ *
+ * URL is the source of truth so refresh / share-a-link both restore state.
+ */
+export default async function OfficerQueuePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { user } = await requireMinRole(UserRole.OFFICER);
 
+  const params = await searchParams;
   const today = todayInTimezone(env.GUILD_TIMEZONE);
-  const weekAgo = addDays(today, -6); // 7-day window inclusive
+  const todayIso = formatDateOnly(today);
 
-  const [categories, todayTotals, weekTotals, todayCounts, pendingCounts] =
-    await Promise.all([
-      listCategories(),
-      globalTotals({ from: today, to: today }),
-      globalTotals({ from: weekAgo, to: today }),
-      submissionStatusCounts({ regearThread: { date: today } }),
-      submissionStatusCounts({ status: "PENDING" }),
-    ]);
+  // Resolve category (fallback: DPS — the busiest bucket).
+  const requestedCategory =
+    typeof params.category === "string" ? params.category : undefined;
+  const categorySlug =
+    requestedCategory && isKnownCategorySlug(requestedCategory)
+      ? requestedCategory
+      : "dps";
 
-  const todayIso = today.toISOString().slice(0, 10);
+  // Resolve date (fallback: today).
+  const requestedDate = typeof params.date === "string" ? params.date : undefined;
+  const parsedDate = requestedDate ? parseDateOnly(requestedDate) : null;
+  const date = parsedDate ?? today;
+  const dateIso = formatDateOnly(date);
+  const isFuture = date.getTime() > today.getTime();
 
-  // Per-category slice for today.
-  const perCategory = await Promise.all(
-    categories.map(async (c) => ({
-      category: c,
-      totals: await categoryTotals(c.slug, { from: today, to: today }),
-      pending: await submissionStatusCounts({
-        regearThread: { date: today, categoryId: c.id },
-        status: "PENDING",
-      }),
-    })),
-  );
+  const category = await getCategoryBySlug(categorySlug);
+  if (!category) {
+    // Shouldn't happen — isKnownCategorySlug already gated this — but if the
+    // DB seed disagrees with CATEGORY_SEEDS we fail gracefully.
+    return (
+      <EmptyState
+        title="Category not found"
+        description="This category isn't set up yet. Contact an admin."
+      />
+    );
+  }
 
-  const todaySummary = summarize(todayTotals);
-  const weekSummary = summarize(weekTotals);
+  // Find the thread (do NOT create — officers viewing historical threads
+  // shouldn't materialize empty rows in the past).
+  const threadResult = await findThread(categorySlug, date);
+  const thread = threadResult?.thread ?? null;
+
+  const [tally, counts] = thread
+    ? await Promise.all([
+        threadTotals(thread.id),
+        submissionStatusCounts({ regearThreadId: thread.id }),
+      ])
+    : [
+        [],
+        {
+          pending: 0,
+          approved: 0,
+          regeared: 0,
+          rejected: 0,
+          total: 0,
+        } as Awaited<ReturnType<typeof submissionStatusCounts>>,
+      ];
+
+  const deathCount = counts.pending + counts.approved + counts.regeared; // exclude rejects
+  const approvedCount = counts.approved + counts.regeared;
+  const regearedCount = counts.regeared;
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        eyebrow={`Officer • ${user.name}`}
-        title="Regear dashboard"
-        description={`Live tallies for ${formatDateLong(today)}. Numbers update the moment officers approve, reject, or regear submissions.`}
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <Link
+          href="/officer/overview"
+          className="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Guild overview
+        </Link>
+        <Link
+          href={`/regear/${categorySlug}/${dateIso}`}
+          className="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Public thread
+          <ExternalLink className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      <OfficerQueueControls
+        categories={CATEGORY_SEEDS}
+        categorySlug={categorySlug}
+        dateIso={dateIso}
+        todayIso={todayIso}
       />
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatBox
-          label="Pending review"
-          value={pendingCounts.pending}
-          hint="across all threads"
-          tone="warning"
-          icon={<ClipboardList className="h-4 w-4" />}
-        />
-        <StatBox
-          label="Approved today"
-          value={todayCounts.approved + todayCounts.regeared}
-          hint={`${todayCounts.regeared} regeared`}
-          tone="success"
-          icon={<PackageCheck className="h-4 w-4" />}
-        />
-        <StatBox
-          label="Items outstanding · today"
-          value={todaySummary.totalRemaining}
-          hint={`${todaySummary.uniqueItems} unique items`}
-          tone="primary"
-          icon={<Clock className="h-4 w-4" />}
-        />
-        <StatBox
-          label="Items outstanding · 7 days"
-          value={weekSummary.totalRemaining}
-          hint={`req ${weekSummary.totalRequested} · reg ${weekSummary.totalRegeared}`}
-          tone="muted"
-          icon={<Clock className="h-4 w-4" />}
-        />
-      </section>
+      <PageHeader
+        eyebrow={`Officer • ${user.name}`}
+        title={`${category.name.toUpperCase()} REGEAR`}
+        description={formatDateLong(date)}
+        actions={
+          <div className="flex items-center gap-2">
+            <Badge tone={dateIso === todayIso ? "primary" : "muted"}>
+              {dateIso === todayIso ? "Today" : "Archive"}
+            </Badge>
+            <Badge tone="muted" className="font-mono">
+              {dateIso}
+            </Badge>
+          </div>
+        }
+      />
 
-      <section className="space-y-3">
-        <SectionHeading
-          title="Per-category · today"
-          subtitle={formatDateShort(today)}
+      {isFuture ? (
+        <EmptyState
+          title="This date is in the future"
+          description="Pick today or an earlier day to review submissions."
         />
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {perCategory.map(({ category, totals, pending }) => {
-            const s = summarize(totals);
-            return (
-              <Link
-                key={category.id}
-                href={`/regear/${category.slug}/${todayIso}`}
-                className="group"
-              >
-                <Card className="h-full transition-colors hover:border-primary/60">
-                  <CardContent className="space-y-3 py-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="text-[0.65rem] uppercase tracking-widest text-muted-foreground">
-                          {category.slug}
-                        </div>
-                        <div className="text-base font-semibold text-foreground">
-                          {category.name}
-                        </div>
-                      </div>
-                      <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 text-xs">
-                      <Mini label="Req" value={s.totalRequested} />
-                      <Mini label="Rem" value={s.totalRemaining} emphasis />
-                      <Mini label="Reg" value={s.totalRegeared} />
-                    </div>
-                    {pending.pending > 0 ? (
-                      <Badge tone="warning">
-                        {pending.pending} pending review
-                      </Badge>
-                    ) : (
-                      <Badge tone="muted">All caught up</Badge>
-                    )}
-                  </CardContent>
-                </Card>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
+      ) : (
+        <>
+          <section className="grid grid-cols-3 gap-2 md:gap-3">
+            <BigStat
+              label="Deaths"
+              value={deathCount}
+              hint={counts.rejected > 0 ? `+${counts.rejected} rejected` : "logged"}
+              icon={<Skull className="h-4 w-4" />}
+              tone="muted"
+            />
+            <BigStat
+              label="Approved"
+              value={approvedCount}
+              hint="counted in tally"
+              tone="success"
+            />
+            <BigStat
+              label="Regeared"
+              value={regearedCount}
+              hint="already delivered"
+              tone="primary"
+            />
+          </section>
 
-      <section className="space-y-3">
-        <SectionHeading
-          title="Guild-wide totals · last 7 days"
-          subtitle="Everything not-yet-regeared across every category"
-        />
-        <TallyTable
-          title="Rolling weekly tally"
-          eyebrow={`${formatDateShort(weekAgo)} → ${formatDateShort(today)}`}
-          aggregates={weekTotals}
-          emptyLabel="No approved submissions in the last week."
-        />
-      </section>
+          <section>
+            <ItemRequirements aggregates={tally} />
+          </section>
+        </>
+      )}
     </div>
   );
 }
 
-function SectionHeading({ title, subtitle }: { title: string; subtitle?: string }) {
-  return (
-    <div className="flex items-end justify-between border-b border-border/60 pb-2">
-      <h2 className="font-display text-lg font-semibold tracking-wide text-foreground">
-        {title}
-      </h2>
-      {subtitle ? (
-        <span className="text-xs uppercase tracking-widest text-muted-foreground">
-          {subtitle}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-function StatBox({
+function BigStat({
   label,
   value,
   hint,
@@ -180,14 +186,18 @@ function StatBox({
   label: string;
   value: number;
   hint?: string;
-  tone: "primary" | "success" | "warning" | "muted";
+  tone: "primary" | "success" | "muted";
   icon?: React.ReactNode;
 }) {
   const toneClasses = {
-    primary: "border-primary/40 bg-primary/5",
+    primary: "border-sky-500/40 bg-sky-500/5",
     success: "border-emerald-500/30 bg-emerald-500/5",
-    warning: "border-amber-500/30 bg-amber-500/5",
     muted: "border-border bg-surface/40",
+  }[tone];
+  const valueTone = {
+    primary: "text-sky-300",
+    success: "text-emerald-300",
+    muted: "text-foreground",
   }[tone];
   return (
     <div className={cn("rounded-md border p-3", toneClasses)}>
@@ -195,7 +205,7 @@ function StatBox({
         {icon}
         {label}
       </div>
-      <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">
+      <div className={cn("mt-1 font-mono text-3xl font-bold tabular-nums", valueTone)}>
         {value}
       </div>
       {hint ? (
@@ -207,33 +217,20 @@ function StatBox({
   );
 }
 
-function Mini({
-  label,
-  value,
-  emphasis,
+function EmptyState({
+  title,
+  description,
 }: {
-  label: string;
-  value: number;
-  emphasis?: boolean;
+  title: string;
+  description: string;
 }) {
   return (
-    <div
-      className={cn(
-        "rounded-md border border-border/60 bg-surface/40 px-2 py-1 text-center",
-        emphasis && "border-primary/40 bg-primary/10",
-      )}
-    >
-      <div className="text-[0.6rem] uppercase tracking-widest text-muted-foreground">
-        {label}
+    <div className="rounded-md border border-dashed border-border/60 bg-surface/40 p-10 text-center">
+      <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-surface">
+        <Skull className="h-5 w-5 text-muted-foreground" />
       </div>
-      <div
-        className={cn(
-          "font-mono text-sm tabular-nums text-foreground",
-          emphasis && "text-primary",
-        )}
-      >
-        {value}
-      </div>
+      <div className="text-sm font-semibold text-foreground">{title}</div>
+      <div className="mt-1 text-xs text-muted-foreground">{description}</div>
     </div>
   );
 }

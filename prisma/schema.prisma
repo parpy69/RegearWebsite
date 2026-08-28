@@ -168,8 +168,12 @@ model SubmissionItem {
   submissionId   String
   item           Item              @relation(fields: [itemId], references: [id])
   itemId         String
+  // Player-chosen Albion tier (3-8). Officers can craft the exact tier the
+  // player actually lost — e.g. T7 Cleric Cowl x1, T8 Cleric Cowl x2.
+  tier           Int               @default(8)
   quantity       Int               @default(1)
 
-  @@unique([submissionId, itemId])
+  @@unique([submissionId, itemId, tier])
   @@index([itemId])
+  @@index([itemId, tier])
 }

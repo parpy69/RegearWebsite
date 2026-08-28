@@ -13,8 +13,9 @@
  */
 
 import { PrismaClient, UserRole } from "@prisma/client";
-import { formatDateOnly, todayInTimezone } from "../src/lib/date";
+import { formatDateOnly, parseDateOnly, todayInTimezone } from "../src/lib/date";
 import { ensureItemsSeeded, normalizeItemName } from "../src/lib/items";
+import { findThread } from "../src/lib/threads";
 import {
   threadTotals,
   categoryTotals,
@@ -104,10 +105,15 @@ async function createSubmission(
   jar: Jar,
   categorySlug: string,
   date: string,
-  items: { itemId: string; quantity: number }[],
+  items: { itemId: string; tier?: number; quantity: number }[],
 ): Promise<string> {
   const form = new FormData();
-  form.append("metadata", JSON.stringify({ categorySlug, date, items }));
+  const payload = {
+    categorySlug,
+    date,
+    items: items.map((i) => ({ tier: 8, ...i })),
+  };
+  form.append("metadata", JSON.stringify(payload));
   form.append("screenshot", tinyPngBlob(), "death.png");
   const res = await fetch(BASE_URL + "/api/regear/submissions", {
     method: "POST",
@@ -153,26 +159,76 @@ async function deleteSubmission(jar: Jar, id: string): Promise<Response> {
   });
 }
 
+interface Tally {
+  requested: number;
+  approved: number;
+  regeared: number;
+  remaining: number;
+}
+
 /**
- * Find aggregate row for a specific item id. Returns a zeroed placeholder if
- * the item is absent — makes assertions read naturally.
+ * Sum every aggregate row for a specific item id across tiers. Returns a
+ * zeroed placeholder if the item is absent — makes assertions read
+ * naturally and stays tier-agnostic.
  */
-function pick(
-  rows: ItemAggregateWithItem[],
-  itemId: string,
-): { requested: number; approved: number; regeared: number; remaining: number } {
-  const row = rows.find((r) => r.itemId === itemId);
-  if (!row) return { requested: 0, approved: 0, regeared: 0, remaining: 0 };
+function pick(rows: ItemAggregateWithItem[], itemId: string): Tally {
+  const acc: Tally = { requested: 0, approved: 0, regeared: 0, remaining: 0 };
+  for (const row of rows) {
+    if (row.itemId !== itemId) continue;
+    acc.requested += row.requested;
+    acc.approved += row.approved;
+    acc.regeared += row.regeared;
+    acc.remaining += row.remaining;
+  }
+  return acc;
+}
+
+/**
+ * Snapshot the current state of a (categorySlug, dateIso) thread so the
+ * smoke test can assert deltas against it. This keeps the smoke robust to
+ * any pre-existing real user data in the same thread.
+ */
+async function baselineFor(
+  categorySlug: string,
+  dateIso: string,
+): Promise<Map<string, Tally>> {
+  const date = parseDateOnly(dateIso);
+  if (!date) throw new Error(`bad date ${dateIso}`);
+  const found = await findThread(categorySlug, date);
+  const m = new Map<string, Tally>();
+  if (!found) return m;
+  const rows = await threadTotals(found.thread.id);
+  for (const r of rows) {
+    const cur = m.get(r.itemId) ?? {
+      requested: 0,
+      approved: 0,
+      regeared: 0,
+      remaining: 0,
+    };
+    cur.requested += r.requested;
+    cur.approved += r.approved;
+    cur.regeared += r.regeared;
+    cur.remaining += r.remaining;
+    m.set(r.itemId, cur);
+  }
+  return m;
+}
+
+function baseline(m: Map<string, Tally>, itemId: string): Tally {
+  return m.get(itemId) ?? { requested: 0, approved: 0, regeared: 0, remaining: 0 };
+}
+
+function delta(cur: Tally, base: Tally): Tally {
   return {
-    requested: row.requested,
-    approved: row.approved,
-    regeared: row.regeared,
-    remaining: row.remaining,
+    requested: cur.requested - base.requested,
+    approved: cur.approved - base.approved,
+    regeared: cur.regeared - base.regeared,
+    remaining: Math.max(0, cur.remaining - base.remaining),
   };
 }
 
 function tallyEq(
-  actual: ReturnType<typeof pick>,
+  actual: Tally,
   expected: { req: number; app: number; reg: number; rem: number },
 ): boolean {
   return (
@@ -239,6 +295,10 @@ async function main() {
   //
   console.log("scenario: 3 players, mixed items");
 
+  // Baseline before any smoke submissions land in DPS today — the user may
+  // have real data there.
+  const dpsBase = await baselineFor("dps", today);
+
   const idA = await createSubmission(jarA, "dps", today, [
     { itemId: scythe.id, quantity: 1 },
     { itemId: jacket.id, quantity: 1 },
@@ -258,18 +318,19 @@ async function main() {
   // All PENDING — Requested should be 3/2/1, Approved 0, Remaining 0.
   {
     const tally = await threadTotals(threadId);
+    const d = (id: string) => delta(pick(tally, id), baseline(dpsBase, id));
     ok(
       "3× PENDING → Requested=3/2/1, Approved=0, Remaining=0 (scythe)",
-      tallyEq(pick(tally, scythe.id), { req: 3, app: 0, reg: 0, rem: 0 }),
-      pick(tally, scythe.id),
+      tallyEq(d(scythe.id), { req: 3, app: 0, reg: 0, rem: 0 }),
+      d(scythe.id),
     );
     ok(
       "3× PENDING → jacket Requested=2",
-      tallyEq(pick(tally, jacket.id), { req: 2, app: 0, reg: 0, rem: 0 }),
+      tallyEq(d(jacket.id), { req: 2, app: 0, reg: 0, rem: 0 }),
     );
     ok(
       "3× PENDING → boots Requested=1",
-      tallyEq(pick(tally, boots.id), { req: 1, app: 0, reg: 0, rem: 0 }),
+      tallyEq(d(boots.id), { req: 1, app: 0, reg: 0, rem: 0 }),
     );
   }
 
@@ -289,19 +350,19 @@ async function main() {
 
   {
     const tally = await threadTotals(threadId);
-    // Spec: scythe 3, jacket 2, boots 1
+    const d = (id: string) => delta(pick(tally, id), baseline(dpsBase, id));
     ok(
       "APPROVED × 3 → scythe req=3 app=3 reg=0 rem=3",
-      tallyEq(pick(tally, scythe.id), { req: 3, app: 3, reg: 0, rem: 3 }),
-      pick(tally, scythe.id),
+      tallyEq(d(scythe.id), { req: 3, app: 3, reg: 0, rem: 3 }),
+      d(scythe.id),
     );
     ok(
       "APPROVED × 3 → jacket req=2 app=2 reg=0 rem=2",
-      tallyEq(pick(tally, jacket.id), { req: 2, app: 2, reg: 0, rem: 2 }),
+      tallyEq(d(jacket.id), { req: 2, app: 2, reg: 0, rem: 2 }),
     );
     ok(
       "APPROVED × 3 → boots req=1 app=1 reg=0 rem=1",
-      tallyEq(pick(tally, boots.id), { req: 1, app: 1, reg: 0, rem: 1 }),
+      tallyEq(d(boots.id), { req: 1, app: 1, reg: 0, rem: 1 }),
     );
   }
 
@@ -312,15 +373,15 @@ async function main() {
   );
   {
     const tally = await threadTotals(threadId);
-    // A's scythe (1) and jacket (1) are now REGEARED.
+    const d = (id: string) => delta(pick(tally, id), baseline(dpsBase, id));
     ok(
       "REGEARED counted in Approved but not Remaining (scythe)",
-      tallyEq(pick(tally, scythe.id), { req: 3, app: 3, reg: 1, rem: 2 }),
-      pick(tally, scythe.id),
+      tallyEq(d(scythe.id), { req: 3, app: 3, reg: 1, rem: 2 }),
+      d(scythe.id),
     );
     ok(
       "REGEARED counted in Approved but not Remaining (jacket)",
-      tallyEq(pick(tally, jacket.id), { req: 2, app: 2, reg: 1, rem: 1 }),
+      tallyEq(d(jacket.id), { req: 2, app: 2, reg: 1, rem: 1 }),
     );
   }
 
@@ -331,19 +392,19 @@ async function main() {
   );
   {
     const tally = await threadTotals(threadId);
-    // Only A (regeared) and C (approved) remain counted.
+    const d = (id: string) => delta(pick(tally, id), baseline(dpsBase, id));
     ok(
       "REJECTED B removed from tally (scythe)",
-      tallyEq(pick(tally, scythe.id), { req: 2, app: 2, reg: 1, rem: 1 }),
-      pick(tally, scythe.id),
+      tallyEq(d(scythe.id), { req: 2, app: 2, reg: 1, rem: 1 }),
+      d(scythe.id),
     );
     ok(
       "REJECTED B removed from tally (jacket)",
-      tallyEq(pick(tally, jacket.id), { req: 1, app: 1, reg: 1, rem: 0 }),
+      tallyEq(d(jacket.id), { req: 1, app: 1, reg: 1, rem: 0 }),
     );
     ok(
       "boots unchanged after B rejection",
-      tallyEq(pick(tally, boots.id), { req: 1, app: 1, reg: 0, rem: 1 }),
+      tallyEq(d(boots.id), { req: 1, app: 1, reg: 0, rem: 1 }),
     );
   }
 
@@ -359,6 +420,8 @@ async function main() {
   const yesterday = formatDateOnly(
     new Date(Date.parse(today) - 24 * 60 * 60 * 1000),
   );
+  // Baseline for the healer yesterday thread — real user data may live there.
+  const healerYestBase = await baselineFor("healer", yesterday);
   // Make submissions in the healer category yesterday. Every submission goes
   // through PENDING and then straight to its target status via the officer
   // endpoint.
@@ -384,10 +447,11 @@ async function main() {
   });
   {
     const tally = await threadTotals(specThread.regearThreadId);
+    const d = delta(pick(tally, scythe.id), baseline(healerYestBase, scythe.id));
     ok(
       "spec example: req 15, app 14, reg 10, rem 4",
-      tallyEq(pick(tally, scythe.id), { req: 15, app: 14, reg: 10, rem: 4 }),
-      pick(tally, scythe.id),
+      tallyEq(d, { req: 15, app: 14, reg: 10, rem: 4 }),
+      d,
     );
   }
 
@@ -397,8 +461,8 @@ async function main() {
   await reviewSubmission(jarOfficer, idC, "PENDING");
   const patch = await patchSubmission(jarC, idC, {
     items: [
-      { itemId: scythe.id, quantity: 3 }, // was 1
-      { itemId: boots.id, quantity: 2 }, // was 1
+      { itemId: scythe.id, tier: 8, quantity: 3 },
+      { itemId: boots.id, tier: 8, quantity: 2 },
     ],
   });
   ok("member edits own PENDING (200)", patch.status === 200, patch.status);
@@ -406,19 +470,19 @@ async function main() {
 
   {
     const tally = await threadTotals(threadId);
-    // Now: A (regeared) scythe 1 + jacket 1 ; C (approved) scythe 3 + boots 2 ; B rejected
+    const d = (id: string) => delta(pick(tally, id), baseline(dpsBase, id));
     ok(
       "edit reflected: scythe req=4 app=4 reg=1 rem=3",
-      tallyEq(pick(tally, scythe.id), { req: 4, app: 4, reg: 1, rem: 3 }),
-      pick(tally, scythe.id),
+      tallyEq(d(scythe.id), { req: 4, app: 4, reg: 1, rem: 3 }),
+      d(scythe.id),
     );
     ok(
       "edit reflected: boots req=2 app=2 reg=0 rem=2",
-      tallyEq(pick(tally, boots.id), { req: 2, app: 2, reg: 0, rem: 2 }),
+      tallyEq(d(boots.id), { req: 2, app: 2, reg: 0, rem: 2 }),
     );
     ok(
       "edit reflected: jacket unchanged req=1 app=1 reg=1 rem=0",
-      tallyEq(pick(tally, jacket.id), { req: 1, app: 1, reg: 1, rem: 0 }),
+      tallyEq(d(jacket.id), { req: 1, app: 1, reg: 1, rem: 0 }),
     );
   }
 
@@ -441,14 +505,15 @@ async function main() {
     const del = await deleteSubmission(jarOfficer, idA);
     ok("officer deletes any submission (200)", del.status === 200, del.status);
     const tally = await threadTotals(threadId);
+    const d = (id: string) => delta(pick(tally, id), baseline(dpsBase, id));
     ok(
       "after A deleted: scythe req=3 app=3 reg=0 rem=3",
-      tallyEq(pick(tally, scythe.id), { req: 3, app: 3, reg: 0, rem: 3 }),
-      pick(tally, scythe.id),
+      tallyEq(d(scythe.id), { req: 3, app: 3, reg: 0, rem: 3 }),
+      d(scythe.id),
     );
     ok(
       "after A deleted: jacket gone from tally",
-      tallyEq(pick(tally, jacket.id), { req: 0, app: 0, reg: 0, rem: 0 }),
+      tallyEq(d(jacket.id), { req: 0, app: 0, reg: 0, rem: 0 }),
     );
   }
   //
@@ -469,11 +534,12 @@ async function main() {
     const del = await deleteSubmission(jar, owner);
     ok("member deletes own PENDING (200)", del.status === 200, del.status);
     const tally = await threadTotals(sub.regearThreadId);
+    const d = delta(pick(tally, scythe.id), baseline(healerYestBase, scythe.id));
     // Was scythe 15/14/10/4 → now 14/14/10/4 (the last PENDING is gone).
     ok(
       "after PENDING deleted: req drops by 1, app/reg unchanged",
-      tallyEq(pick(tally, scythe.id), { req: 14, app: 14, reg: 10, rem: 4 }),
-      pick(tally, scythe.id),
+      tallyEq(d, { req: 14, app: 14, reg: 10, rem: 4 }),
+      d,
     );
   }
 

@@ -96,6 +96,7 @@ export default async function EditSubmissionPage({
           items: submission.items.map((si) => ({
             itemId: si.itemId,
             name: si.item.name,
+            tier: si.tier,
             quantity: si.quantity,
           })),
           notes: submission.notes ?? undefined,

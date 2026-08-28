@@ -18,6 +18,7 @@ export interface PickerItem {
 export interface SelectedItem {
   itemId: string;
   name: string;
+  tier: number;
   quantity: number;
 }
 
@@ -25,6 +26,14 @@ interface ItemPickerProps {
   value: SelectedItem[];
   onChange: (next: SelectedItem[]) => void;
   disabled?: boolean;
+}
+
+// Albion gear runs T3–T8. Order high→low so the default (T8) sits at the top.
+const TIER_OPTIONS = [8, 7, 6, 5, 4, 3] as const;
+const DEFAULT_TIER = 8;
+
+function keyFor(itemId: string, tier: number) {
+  return `${itemId}#${tier}`;
 }
 
 /**
@@ -46,6 +55,7 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
   const [showDropdown, setShowDropdown] = useState(false);
   const [pending, setPending] = useState<PickerItem | null>(null);
   const [quantity, setQuantity] = useState(1);
+  const [tier, setTier] = useState<number>(DEFAULT_TIER);
   const [highlight, setHighlight] = useState(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -106,42 +116,88 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
     setQuery(item.name);
     setShowDropdown(false);
     setQuantity(1);
+    // Default tier: use the catalog's tier when it's a valid Albion tier,
+    // otherwise T8 (endgame ZVZ default).
+    const catalog = typeof item.tier === "number" && item.tier >= 3 && item.tier <= 8
+      ? item.tier
+      : DEFAULT_TIER;
+    setTier(catalog);
   }, []);
 
   const clearPending = useCallback(() => {
     setPending(null);
     setQuery("");
     setQuantity(1);
+    setTier(DEFAULT_TIER);
     inputRef.current?.focus();
   }, []);
 
   const addItem = useCallback(() => {
     if (!pending || quantity < 1) return;
     const q = Math.max(1, Math.min(999, Math.floor(quantity)));
-    const existingIdx = value.findIndex((v) => v.itemId === pending.id);
+    const t = Math.max(3, Math.min(8, Math.floor(tier)));
+    const existingIdx = value.findIndex(
+      (v) => v.itemId === pending.id && v.tier === t,
+    );
     let next: SelectedItem[];
     if (existingIdx >= 0) {
       next = value.map((v, i) =>
         i === existingIdx ? { ...v, quantity: Math.min(999, v.quantity + q) } : v,
       );
     } else {
-      next = [...value, { itemId: pending.id, name: pending.name, quantity: q }];
+      next = [
+        ...value,
+        { itemId: pending.id, name: pending.name, tier: t, quantity: q },
+      ];
     }
     onChange(next);
     clearPending();
-  }, [pending, quantity, value, onChange, clearPending]);
+  }, [pending, quantity, tier, value, onChange, clearPending]);
 
   const removeItem = useCallback(
-    (itemId: string) => {
-      onChange(value.filter((v) => v.itemId !== itemId));
+    (itemId: string, itemTier: number) => {
+      onChange(value.filter((v) => !(v.itemId === itemId && v.tier === itemTier)));
     },
     [value, onChange],
   );
 
   const setItemQuantity = useCallback(
-    (itemId: string, qty: number) => {
+    (itemId: string, itemTier: number, qty: number) => {
       const q = Math.max(1, Math.min(999, Math.floor(qty || 1)));
-      onChange(value.map((v) => (v.itemId === itemId ? { ...v, quantity: q } : v)));
+      onChange(
+        value.map((v) =>
+          v.itemId === itemId && v.tier === itemTier ? { ...v, quantity: q } : v,
+        ),
+      );
+    },
+    [value, onChange],
+  );
+
+  const setItemTier = useCallback(
+    (itemId: string, oldTier: number, newTier: number) => {
+      const t = Math.max(3, Math.min(8, Math.floor(newTier)));
+      // Moving to a tier we already track for this item → merge quantities.
+      const collisionIdx = value.findIndex(
+        (v) => v.itemId === itemId && v.tier === t && !(v.itemId === itemId && v.tier === oldTier),
+      );
+      if (t === oldTier) return;
+      if (collisionIdx >= 0) {
+        const from = value.find((v) => v.itemId === itemId && v.tier === oldTier);
+        const merged = value
+          .filter((v) => !(v.itemId === itemId && v.tier === oldTier))
+          .map((v) =>
+            v.itemId === itemId && v.tier === t
+              ? { ...v, quantity: Math.min(999, v.quantity + (from?.quantity ?? 0)) }
+              : v,
+          );
+        onChange(merged);
+        return;
+      }
+      onChange(
+        value.map((v) =>
+          v.itemId === itemId && v.tier === oldTier ? { ...v, tier: t } : v,
+        ),
+      );
     },
     [value, onChange],
   );
@@ -193,7 +249,7 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
               ref={inputRef}
               autoComplete="off"
               disabled={disabled}
-              placeholder="e.g. scy, royal jacket, cape..."
+              placeholder="e.g. Demonfang, Royal Jacket..."
               className="pl-9 pr-10"
               value={query}
               onChange={(e) => {
@@ -248,7 +304,13 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
               </div>
             ) : null}
           </div>
-          <div className="w-24">
+          <TierSelect
+            value={tier}
+            onChange={setTier}
+            disabled={disabled || !pending}
+            className="w-20"
+          />
+          <div className="w-20">
             <Input
               type="number"
               min={1}
@@ -282,27 +344,38 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
         ) : (
           <ul className="divide-y divide-border/40">
             {value.map((v) => (
-              <li key={v.itemId} className="flex items-center gap-3 px-4 py-2.5">
+              <li
+                key={keyFor(v.itemId, v.tier)}
+                className="flex items-center gap-3 px-4 py-2.5"
+              >
                 <div className="flex-1 min-w-0">
                   <div className="truncate text-sm font-medium text-foreground">{v.name}</div>
                 </div>
                 <div className="flex items-center gap-2">
+                  <TierSelect
+                    value={v.tier}
+                    onChange={(t) => setItemTier(v.itemId, v.tier, t)}
+                    disabled={disabled}
+                    className="h-8 w-16"
+                  />
                   <Input
                     type="number"
                     min={1}
                     max={999}
                     disabled={disabled}
                     value={v.quantity}
-                    onChange={(e) => setItemQuantity(v.itemId, Number(e.target.value))}
-                    className="h-8 w-20 text-center"
+                    onChange={(e) =>
+                      setItemQuantity(v.itemId, v.tier, Number(e.target.value))
+                    }
+                    className="h-8 w-16 text-center"
                   />
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
                     disabled={disabled}
-                    onClick={() => removeItem(v.itemId)}
-                    aria-label={`Remove ${v.name}`}
+                    onClick={() => removeItem(v.itemId, v.tier)}
+                    aria-label={`Remove ${v.name} T${v.tier}`}
                   >
                     <X className="h-4 w-4" />
                   </Button>
@@ -321,5 +394,36 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
         ) : null}
       </div>
     </div>
+  );
+}
+
+interface TierSelectProps {
+  value: number;
+  onChange: (next: number) => void;
+  disabled?: boolean;
+  className?: string;
+}
+
+function TierSelect({ value, onChange, disabled, className }: TierSelectProps) {
+  return (
+    <select
+      aria-label="Tier"
+      disabled={disabled}
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+      className={cn(
+        "rounded-md border border-border bg-surface-raised px-2 text-sm font-mono text-foreground shadow-inner",
+        "focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30",
+        "disabled:cursor-not-allowed disabled:opacity-50",
+        "h-9",
+        className,
+      )}
+    >
+      {TIER_OPTIONS.map((t) => (
+        <option key={t} value={t}>
+          T{t}
+        </option>
+      ))}
+    </select>
   );
 }

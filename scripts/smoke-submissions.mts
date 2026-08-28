@@ -108,7 +108,7 @@ async function createSubmission(
   args: {
     categorySlug: string;
     date: string;
-    items: { itemId: string; quantity: number }[];
+    items: { itemId: string; tier?: number; quantity: number }[];
     notes?: string;
     withScreenshot?: boolean;
     video?: Blob | null;
@@ -121,7 +121,7 @@ async function createSubmission(
     JSON.stringify({
       categorySlug: args.categorySlug,
       date: args.date,
-      items: args.items,
+      items: args.items.map((i) => ({ tier: 8, ...i })),
       notes: args.notes ?? null,
     }),
   );
@@ -349,8 +349,8 @@ async function main() {
   {
     const res = await patchSubmission(memberJar, subId, {
       items: [
-        { itemId: infernalScythe.id, quantity: 2 },
-        { itemId: royalJacket.id, quantity: 1 },
+        { itemId: infernalScythe.id, tier: 8, quantity: 2 },
+        { itemId: royalJacket.id, tier: 8, quantity: 1 },
       ],
       notes: "Actually died twice — updated.",
     });

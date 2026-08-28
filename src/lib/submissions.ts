@@ -27,9 +27,19 @@ export const MAX_QUANTITY_PER_ITEM = 999;
 export const MAX_NOTES_LENGTH = 2000;
 export const MAX_LOCATION_LENGTH = 120;
 export const MAX_TIME_LENGTH = 40;
+// Albion gear runs T3–T8. We allow T3 so rookies who die in low tier can still
+// log it; the picker defaults to T8 so ZVZ submissions stay one click.
+export const MIN_ITEM_TIER = 3;
+export const MAX_ITEM_TIER = 8;
+export const DEFAULT_ITEM_TIER = 8;
 
 export const submissionItemSchema = z.object({
   itemId: z.string().min(1, "itemId is required"),
+  tier: z.coerce
+    .number()
+    .int()
+    .min(MIN_ITEM_TIER, `tier must be at least T${MIN_ITEM_TIER}`)
+    .max(MAX_ITEM_TIER, `tier must be at most T${MAX_ITEM_TIER}`),
   quantity: z.coerce
     .number()
     .int()
@@ -45,17 +55,17 @@ export const submissionItemsSchema = z
     `Too many items (max ${MAX_ITEMS_PER_SUBMISSION})`,
   )
   .transform((items) => {
-    // Collapse duplicate itemId entries by summing quantities. This lets the
-    // client be naive about deduping — the server always stores one row per
-    // (submission, item) thanks to the DB unique constraint.
-    const byId = new Map<string, number>();
+    // Collapse duplicate (item, tier) entries by summing quantities. The DB
+    // unique constraint is on (submissionId, itemId, tier), so different tiers
+    // of the same base item stay as separate rows.
+    const byKey = new Map<string, { itemId: string; tier: number; quantity: number }>();
     for (const it of items) {
-      byId.set(it.itemId, (byId.get(it.itemId) ?? 0) + it.quantity);
+      const key = `${it.itemId}#${it.tier}`;
+      const cur = byKey.get(key);
+      if (cur) cur.quantity = Math.min(cur.quantity + it.quantity, MAX_QUANTITY_PER_ITEM);
+      else byKey.set(key, { itemId: it.itemId, tier: it.tier, quantity: it.quantity });
     }
-    return [...byId.entries()].map(([itemId, quantity]) => ({
-      itemId,
-      quantity: Math.min(quantity, MAX_QUANTITY_PER_ITEM),
-    }));
+    return [...byKey.values()];
   });
 
 export const submissionMetadataSchema = z.object({
@@ -108,9 +118,9 @@ function assertNotFuture(date: Date): void {
 
 /** Verify that every referenced item exists. */
 async function assertItemsExist(
-  items: { itemId: string; quantity: number }[],
+  items: { itemId: string; tier: number; quantity: number }[],
 ): Promise<void> {
-  const ids = items.map((i) => i.itemId);
+  const ids = Array.from(new Set(items.map((i) => i.itemId)));
   const found = await getItemsByIds(ids);
   const missing = ids.filter((id) => !found.has(id));
   if (missing.length > 0) {
@@ -161,6 +171,7 @@ export async function createSubmission(
           createMany: {
             data: meta.items.map((it) => ({
               itemId: it.itemId,
+              tier: it.tier,
               quantity: it.quantity,
             })),
           },
@@ -267,6 +278,7 @@ export async function updateSubmission(
         data: patch.items.map((it) => ({
           submissionId: id,
           itemId: it.itemId,
+          tier: it.tier,
           quantity: it.quantity,
         })),
       });

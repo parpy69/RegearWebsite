@@ -14,6 +14,7 @@ export function MobileNav({
   officer: NavItem[];
 }) {
   const [open, setOpen] = useState(false);
+  const allHrefs = [...primary, ...officer].map((n) => n.href);
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -42,7 +43,12 @@ export function MobileNav({
       >
         <nav className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4">
           {primary.map((item) => (
-            <NavLink key={item.href} {...item} onClick={() => setOpen(false)} />
+            <NavLink
+              key={item.href}
+              {...item}
+              siblings={allHrefs}
+              onClick={() => setOpen(false)}
+            />
           ))}
           {officer.length > 0 ? (
             <>
@@ -50,7 +56,12 @@ export function MobileNav({
                 Officer
               </div>
               {officer.map((item) => (
-                <NavLink key={item.href} {...item} onClick={() => setOpen(false)} />
+                <NavLink
+                  key={item.href}
+                  {...item}
+                  siblings={allHrefs}
+                  onClick={() => setOpen(false)}
+                />
               ))}
             </>
           ) : null}

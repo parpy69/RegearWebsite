@@ -58,7 +58,7 @@ export function ItemRequirements({ aggregates }: Props) {
               const done = row.remaining === 0 && row.approved > 0;
               return (
                 <tr
-                  key={row.itemId}
+                  key={`${row.itemId}#${row.tier}`}
                   className={cn(
                     "border-t border-border/40 transition-colors hover:bg-surface/60",
                     done && "text-muted-foreground/70",
@@ -76,12 +76,12 @@ export function ItemRequirements({ aggregates }: Props) {
                       </span>
                       <span className="text-[0.65rem] font-mono uppercase tracking-widest text-muted-foreground/70">
                         {[
-                          row.item.tier != null ? `T${row.item.tier}` : null,
+                          `T${row.tier}`,
                           row.item.enchantment ? `.${row.item.enchantment}` : null,
                           row.item.slot,
                         ]
                           .filter(Boolean)
-                          .join(" · ") || "—"}
+                          .join(" · ")}
                       </span>
                     </div>
                   </td>

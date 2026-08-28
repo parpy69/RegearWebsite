@@ -4,6 +4,7 @@ import {
   BarChart3,
   ClipboardList,
   Home,
+  LayoutDashboard,
   PackageCheck,
   Send,
   Swords,
@@ -20,6 +21,7 @@ const registry = {
   clipboard: ClipboardList,
   "package-check": PackageCheck,
   "bar-chart": BarChart3,
+  dashboard: LayoutDashboard,
   users: Users,
   swords: Swords,
 } satisfies Record<string, LucideIcon>;

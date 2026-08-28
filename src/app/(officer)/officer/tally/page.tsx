@@ -3,34 +3,26 @@ import { UserRole } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
 import { PageHeader } from "@/components/ui/container";
 import { TallyTable } from "@/components/regear/tally-table";
-import { categoryTotals, globalTotals } from "@/lib/aggregation";
+import { categoryTotals } from "@/lib/aggregation";
 import { listCategories } from "@/lib/categories";
 
-export const metadata: Metadata = { title: "Item totals" };
+export const metadata: Metadata = { title: "Tally" };
 export const dynamic = "force-dynamic";
 
-export default async function TotalsPage() {
+export default async function TallyPage() {
   await requireMinRole(UserRole.OFFICER);
 
   const categories = await listCategories();
-  const [everything, ...perCategory] = await Promise.all([
-    globalTotals(),
-    ...categories.map((c) => categoryTotals(c.slug)),
-  ]);
+  const perCategory = await Promise.all(
+    categories.map((c) => categoryTotals(c.slug)),
+  );
 
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="Officer • Totals"
-        title="All-time item requirements"
-        description="Every APPROVED and REGEARED submission across every category, ever. Use this to plan long-running crafting jobs."
-      />
-
-      <TallyTable
-        title="Guild-wide totals"
-        eyebrow="All categories · all time"
-        aggregates={everything}
-        emptyLabel="No approved submissions on record yet."
+        eyebrow="Officer • Tally"
+        title="All-time tally"
+        description="Every APPROVED and REGEARED submission across every category."
       />
 
       <section className="space-y-3">

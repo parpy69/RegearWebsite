@@ -99,11 +99,6 @@ export default async function RegearHomePage() {
                     >
                       {category.name}
                     </h2>
-                    {category.description ? (
-                      <p className="text-sm text-muted-foreground">
-                        {category.description}
-                      </p>
-                    ) : null}
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs uppercase tracking-widest text-muted-foreground">

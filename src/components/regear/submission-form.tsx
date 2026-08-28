@@ -67,16 +67,21 @@ export function SubmissionForm({
     setSubmitting(true);
     try {
       const form = new FormData();
+      const itemsPayload = items.map((i) => ({
+        itemId: i.itemId,
+        tier: i.tier,
+        quantity: i.quantity,
+      }));
       const metaCreate = {
         categorySlug,
         date,
-        items: items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })),
+        items: itemsPayload,
         notes: notes.trim() || null,
         location: location.trim() || null,
         deathTime: deathTime.trim() || null,
       };
       const metaEdit = {
-        items: items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })),
+        items: itemsPayload,
         notes: notes.trim() || null,
         location: location.trim() || null,
         deathTime: deathTime.trim() || null,
@@ -170,7 +175,7 @@ export function SubmissionForm({
             </Label>
             <Input
               id="location"
-              placeholder="e.g. Camlann"
+              placeholder="e.g. Deepwood Copse"
               maxLength={120}
               disabled={submitting}
               value={location}

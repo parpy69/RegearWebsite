@@ -1,0 +1,391 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import {
+  CheckCircle2,
+  XCircle,
+  PackageCheck,
+  Undo2,
+  Pencil,
+  Trash2,
+  User,
+  Clock,
+  MapPin,
+  Loader2,
+  Image as ImageIcon,
+  Video as VideoIcon,
+  MessageSquarePlus,
+} from "lucide-react";
+import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { cn } from "@/lib/utils";
+import type { SubmissionWithRelations } from "@/lib/submissions";
+
+type Status = "PENDING" | "APPROVED" | "REJECTED" | "REGEARED";
+
+const STATUS_META: Record<
+  Status,
+  {
+    label: string;
+    ribbon: string; // left edge accent
+    badge: string; // pill background
+    dot: string;
+  }
+> = {
+  PENDING: {
+    label: "Pending",
+    ribbon: "bg-amber-500",
+    badge: "bg-amber-500/15 text-amber-300 border-amber-500/40",
+    dot: "bg-amber-400",
+  },
+  APPROVED: {
+    label: "Approved",
+    ribbon: "bg-emerald-500",
+    badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
+    dot: "bg-emerald-400",
+  },
+  REJECTED: {
+    label: "Rejected",
+    ribbon: "bg-red-500",
+    badge: "bg-red-500/15 text-red-300 border-red-500/40",
+    dot: "bg-red-400",
+  },
+  REGEARED: {
+    label: "Regeared",
+    ribbon: "bg-sky-500",
+    badge: "bg-sky-500/15 text-sky-300 border-sky-500/40",
+    dot: "bg-sky-400",
+  },
+};
+
+interface Props {
+  submission: SubmissionWithRelations;
+  editHref: string;
+}
+
+/**
+ * The officer-facing workhorse card. Consolidates every officer action
+ * (approve / reject / regeared / reopen / edit / delete) with an inline
+ * status ribbon, screenshot thumbnail, and OC break video button.
+ *
+ * All mutations hit `/api/regear/submissions/[id]{/review}` and then
+ * `router.refresh()` — the parent page re-runs and every tally updates
+ * automatically from the DB.
+ */
+export function OfficerSubmissionCard({ submission, editHref }: Props) {
+  const router = useRouter();
+  const lightbox = useMediaLightbox();
+  const confirm = useConfirm();
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [note, setNote] = useState(submission.reviewNote ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<Status | "delete" | null>(null);
+  const [, startTransition] = useTransition();
+
+  const status = submission.status as Status;
+  const meta = STATUS_META[status];
+
+  const totalUnits = submission.items.reduce((n, i) => n + i.quantity, 0);
+  const submittedAt = new Date(submission.createdAt).toLocaleString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    month: "short",
+    day: "numeric",
+  });
+
+  async function transition(next: Status) {
+    setError(null);
+    setPendingAction(next);
+    const res = await fetch(`/api/regear/submissions/${submission.id}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: next,
+        reviewNote: note.trim() ? note.trim() : null,
+      }),
+    });
+    setPendingAction(null);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setError(body?.error?.message ?? `Request failed (${res.status}).`);
+      return;
+    }
+    startTransition(() => router.refresh());
+  }
+
+  async function doDelete() {
+    setError(null);
+    setPendingAction("delete");
+    const res = await fetch(`/api/regear/submissions/${submission.id}`, {
+      method: "DELETE",
+    });
+    setPendingAction(null);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setError(body?.error?.message ?? `Request failed (${res.status}).`);
+      throw new Error("delete failed"); // keep dialog open
+    }
+    startTransition(() => router.refresh());
+  }
+
+  const actionBtn = (
+    label: string,
+    icon: React.ReactNode,
+    target: Status,
+    tone: "success" | "danger" | "primary" | "muted",
+  ) => {
+    const busy = pendingAction === target;
+    const active = status === target;
+    return (
+      <button
+        type="button"
+        onClick={() => transition(target)}
+        disabled={busy || active}
+        className={cn(
+          "inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed",
+          active && "opacity-40",
+          tone === "success" &&
+            "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20",
+          tone === "danger" &&
+            "border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20",
+          tone === "primary" &&
+            "border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20",
+          tone === "muted" &&
+            "border-border bg-surface/60 text-muted-foreground hover:bg-surface-raised/70 hover:text-foreground",
+        )}
+      >
+        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : icon}
+        {label}
+      </button>
+    );
+  };
+
+  return (
+    <>
+      <article
+        className={cn(
+          "relative flex overflow-hidden rounded-md border border-border/70 bg-surface/40 shadow-sm",
+          "animate-fade-in transition-colors hover:border-border",
+        )}
+      >
+        <div className={cn("w-1 shrink-0", meta.ribbon)} aria-hidden />
+
+        <div className="min-w-0 flex-1 space-y-3 p-4">
+          <header className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                  <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                  <span className="truncate">{submission.submitter.albionName}</span>
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  · {submission.submitter.name}
+                </span>
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-widest",
+                    meta.badge,
+                  )}
+                >
+                  <span className={cn("h-1.5 w-1.5 rounded-full", meta.dot)} />
+                  {meta.label}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3 w-3" />
+                  {submittedAt}
+                </span>
+                {submission.deathTime ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3 w-3" />
+                    {submission.deathTime}
+                  </span>
+                ) : null}
+                {submission.location ? (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-3 w-3" />
+                    {submission.location}
+                  </span>
+                ) : null}
+                <span className="font-mono uppercase tracking-widest">
+                  {submission.items.length} item{submission.items.length === 1 ? "" : "s"} ·{" "}
+                  {totalUnits} unit{totalUnits === 1 ? "" : "s"}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              {submission.screenshotUrl ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    lightbox.open({
+                      url: submission.screenshotUrl,
+                      kind: "image",
+                      alt: `${submission.submitter.albionName} death screenshot`,
+                    })
+                  }
+                  aria-label="View death screenshot"
+                  className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-md border border-border bg-surface"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={submission.screenshotUrl}
+                    alt=""
+                    className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                    loading="lazy"
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+                    <ImageIcon className="h-4 w-4 text-white" />
+                  </span>
+                </button>
+              ) : null}
+              {submission.ocBreakVideoUrl ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    lightbox.open({ url: submission.ocBreakVideoUrl!, kind: "video" })
+                  }
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
+                >
+                  <VideoIcon className="h-3.5 w-3.5" />
+                  OC break
+                </button>
+              ) : null}
+            </div>
+          </header>
+
+          <ul className="flex flex-wrap gap-1.5">
+            {submission.items.map((si) => (
+              <li
+                key={si.id}
+                className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-surface/60 px-2 py-1 text-xs"
+              >
+                <span className="rounded-sm bg-surface-raised/80 px-1.5 py-0.5 font-mono text-[0.65rem] text-muted-foreground">
+                  T{si.tier}
+                </span>
+                <span className="font-medium text-foreground">{si.item.name}</span>
+                <span className="font-mono text-muted-foreground">×{si.quantity}</span>
+              </li>
+            ))}
+          </ul>
+
+          {submission.notes ? (
+            <p className="whitespace-pre-wrap rounded-md border border-border/50 bg-surface/40 px-3 py-2 text-xs text-muted-foreground">
+              <span className="mr-1 font-semibold uppercase tracking-widest text-muted-foreground/80">
+                Note
+              </span>
+              {submission.notes}
+            </p>
+          ) : null}
+
+          {submission.reviewNote && !noteOpen ? (
+            <p className="whitespace-pre-wrap rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-primary/90">
+              <span className="mr-1 font-semibold uppercase tracking-widest">
+                Officer note
+              </span>
+              {submission.reviewNote}
+            </p>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-border/40 pt-3">
+            {actionBtn(
+              "Approve",
+              <CheckCircle2 className="h-3.5 w-3.5" />,
+              "APPROVED",
+              "success",
+            )}
+            {actionBtn(
+              "Regeared",
+              <PackageCheck className="h-3.5 w-3.5" />,
+              "REGEARED",
+              "primary",
+            )}
+            {actionBtn(
+              "Reject",
+              <XCircle className="h-3.5 w-3.5" />,
+              "REJECTED",
+              "danger",
+            )}
+            {status !== "PENDING"
+              ? actionBtn(
+                  "Reopen",
+                  <Undo2 className="h-3.5 w-3.5" />,
+                  "PENDING",
+                  "muted",
+                )
+              : null}
+
+            <div className="ml-auto flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setNoteOpen((v) => !v)}
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-surface/60 px-2.5 text-xs text-muted-foreground transition-colors hover:bg-surface-raised/70 hover:text-foreground"
+              >
+                <MessageSquarePlus className="h-3.5 w-3.5" />
+                {noteOpen ? "Hide" : submission.reviewNote ? "Note" : "+ Note"}
+              </button>
+              <Link
+                href={editHref}
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-surface/60 px-2.5 text-xs text-muted-foreground transition-colors hover:bg-surface-raised/70 hover:text-foreground"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Edit
+              </Link>
+              <button
+                type="button"
+                onClick={() =>
+                  confirm.ask({
+                    title: `Delete ${submission.submitter.albionName}'s submission?`,
+                    message: (
+                      <>
+                        This will permanently remove {submission.items.length} item
+                        {submission.items.length === 1 ? "" : "s"} and the attached
+                        screenshot
+                        {submission.ocBreakVideoUrl ? " + video" : ""}. The tally will
+                        recompute immediately. This cannot be undone.
+                      </>
+                    ),
+                    confirmLabel: "Delete",
+                    tone: "danger",
+                    onConfirm: doDelete,
+                  })
+                }
+                disabled={pendingAction === "delete"}
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-red-500/40 bg-red-500/5 px-2.5 text-xs text-red-300 transition-colors hover:bg-red-500/15 disabled:opacity-40"
+              >
+                {pendingAction === "delete" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                Delete
+              </button>
+            </div>
+          </div>
+
+          {noteOpen ? (
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={2}
+              placeholder="Optional officer note (visible to submitter). Send with next action."
+              className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
+            />
+          ) : null}
+
+          {error ? (
+            <p className="text-xs text-red-400" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      </article>
+      <MediaLightbox media={lightbox.media} onClose={lightbox.close} />
+      {confirm.dialog}
+    </>
+  );
+}

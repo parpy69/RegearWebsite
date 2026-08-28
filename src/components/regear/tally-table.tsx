@@ -16,9 +16,9 @@ interface Props {
 }
 
 /**
- * Officer-facing Requested / Approved / Regeared / Remaining breakdown.
- * Shared by the thread page, the officer dashboard and any category summary
- * — all four callers just pass a pre-computed list from `@/lib/aggregation`.
+ * Officer-facing item tally: shows Requested (everything not-rejected) and
+ * Approved (officer-confirmed) counts per item. Shared by the thread page,
+ * the officer overview and the /officer/tally page.
  */
 export function TallyTable({
   title,
@@ -49,19 +49,17 @@ export function TallyTable({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-sm">
+            <table className="w-full min-w-[360px] text-sm">
               <thead>
                 <tr className="text-left text-[0.65rem] uppercase tracking-widest text-muted-foreground">
                   <th className="pb-2 pr-3 font-medium">Item</th>
                   <ColHead label="Requested" />
-                  <ColHead label="Approved" />
-                  <ColHead label="Regeared" />
-                  <ColHead label="Remaining" emphasis />
+                  <ColHead label="Approved" emphasis />
                 </tr>
               </thead>
               <tbody>
                 {aggregates.map((row) => (
-                  <TallyRow key={row.itemId} row={row} />
+                  <TallyRow key={`${row.itemId}#${row.tier}`} row={row} />
                 ))}
               </tbody>
             </table>
@@ -86,7 +84,6 @@ function ColHead({ label, emphasis }: { label: string; emphasis?: boolean }) {
 }
 
 function TallyRow({ row }: { row: ItemAggregateWithItem }) {
-  const done = row.remaining === 0 && row.approved > 0;
   return (
     <tr className="border-t border-border/40">
       <td className="py-2 pr-3">
@@ -94,7 +91,7 @@ function TallyRow({ row }: { row: ItemAggregateWithItem }) {
           <span className="truncate text-foreground">{row.item.name}</span>
           <span className="text-[0.65rem] font-mono uppercase tracking-widest text-muted-foreground/70">
             {[
-              row.item.tier != null ? `T${row.item.tier}` : null,
+              `T${row.tier}`,
               row.item.enchantment ? `.${row.item.enchantment}` : null,
               row.item.slot,
             ]
@@ -104,15 +101,9 @@ function TallyRow({ row }: { row: ItemAggregateWithItem }) {
         </div>
       </td>
       <NumCell value={row.requested} />
-      <NumCell value={row.approved} />
-      <NumCell value={row.regeared} />
       <NumCell
-        value={row.remaining}
-        className={cn(
-          "font-semibold",
-          row.remaining > 0 && "text-primary",
-          done && "text-emerald-400",
-        )}
+        value={row.approved}
+        className={cn("font-semibold", row.approved > 0 && "text-primary")}
       />
     </tr>
   );
@@ -142,12 +133,6 @@ function SummaryStrip({ summary }: { summary: AggregateSummary }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-[0.7rem]">
       <Badge tone="muted">{summary.uniqueItems} items</Badge>
-      <Badge tone="muted">
-        <span className="font-mono">req {summary.totalRequested}</span>
-      </Badge>
-      <Badge tone="primary">
-        <span className="font-mono">rem {summary.totalRemaining}</span>
-      </Badge>
     </div>
   );
 }

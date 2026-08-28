@@ -14,9 +14,11 @@
  *  7. REJECTED submissions never count
  *  8. Edited submissions (buckets recomputed from new quantities)
  *  9. Deleted submissions (removed rows drop out of the fold cleanly)
+ * 10. Tier grouping — same item at different tiers stays as separate rows
  */
 
 import { describe, expect, it } from "vitest";
+import type { SubmissionStatus } from "@prisma/client";
 import {
   aggregateRows,
   bucketsToAggregate,
@@ -29,8 +31,18 @@ const SCYTHE = "item_scythe";
 const JACKET = "item_jacket";
 const BOOTS = "item_boots";
 
-function agg(rows: AggregationRow[]) {
-  return foldToAggregate(aggregateRows(rows));
+// Default tier for the pre-tier scenarios — real production submissions are
+// almost all T8, so this keeps the historical expectations meaningful.
+const T = 8;
+
+type Partial = { itemId: string; quantity: number; status: SubmissionStatus; tier?: number };
+
+function row(r: Partial): AggregationRow {
+  return { tier: T, ...r };
+}
+
+function agg(rows: Partial[]) {
+  return foldToAggregate(aggregateRows(rows.map(row)));
 }
 
 function findByItem(rows: ReturnType<typeof foldToAggregate>, itemId: string) {
@@ -45,6 +57,7 @@ describe("aggregateRows — scenario 1: one player, one item", () => {
     expect(out).toHaveLength(1);
     expect(out[0]).toEqual({
       itemId: SCYTHE,
+      tier: T,
       requested: 1,
       approved: 1,
       regeared: 0,
@@ -55,7 +68,7 @@ describe("aggregateRows — scenario 1: one player, one item", () => {
 
 describe("aggregateRows — scenario 2: multiple players, same item", () => {
   it("sums quantities across submissions", () => {
-    const rows: AggregationRow[] = Array.from({ length: 15 }, () => ({
+    const rows: Partial[] = Array.from({ length: 15 }, () => ({
       itemId: SCYTHE,
       quantity: 1,
       status: "APPROVED" as const,
@@ -80,13 +93,12 @@ describe("aggregateRows — scenario 3: multiple quantities of the same item", (
 
 describe("aggregateRows — scenario 4: different items", () => {
   it("keeps items separated and correctly totalled", () => {
-    // Mirrors the spec example: 3 scythe, 2 jacket, 1 boots.
-    const rows: AggregationRow[] = [
-      { itemId: SCYTHE, quantity: 1, status: "APPROVED" }, // Player A
+    const rows: Partial[] = [
+      { itemId: SCYTHE, quantity: 1, status: "APPROVED" },
       { itemId: JACKET, quantity: 1, status: "APPROVED" },
-      { itemId: SCYTHE, quantity: 1, status: "APPROVED" }, // Player B
+      { itemId: SCYTHE, quantity: 1, status: "APPROVED" },
       { itemId: JACKET, quantity: 1, status: "APPROVED" },
-      { itemId: SCYTHE, quantity: 1, status: "APPROVED" }, // Player C
+      { itemId: SCYTHE, quantity: 1, status: "APPROVED" },
       { itemId: BOOTS, quantity: 1, status: "APPROVED" },
     ];
     const out = agg(rows);
@@ -105,6 +117,7 @@ describe("aggregateRows — scenario 5: PENDING doesn't count toward Approved", 
     ]);
     expect(out[0]).toEqual({
       itemId: SCYTHE,
+      tier: T,
       requested: 5,
       approved: 1,
       regeared: 0,
@@ -115,8 +128,7 @@ describe("aggregateRows — scenario 5: PENDING doesn't count toward Approved", 
 
 describe("aggregateRows — scenario 6: APPROVED counts, Remaining > 0", () => {
   it("mirrors spec example: 15/14/10/4", () => {
-    // 1 PENDING + 4 APPROVED + 10 REGEARED  → requested 15, approved 14, regeared 10, remaining 4
-    const rows: AggregationRow[] = [
+    const rows: Partial[] = [
       { itemId: SCYTHE, quantity: 1, status: "PENDING" },
       ...Array.from({ length: 4 }, () => ({
         itemId: SCYTHE,
@@ -132,6 +144,7 @@ describe("aggregateRows — scenario 6: APPROVED counts, Remaining > 0", () => {
     const out = agg(rows);
     expect(out[0]).toEqual({
       itemId: SCYTHE,
+      tier: T,
       requested: 15,
       approved: 14,
       regeared: 10,
@@ -147,10 +160,10 @@ describe("aggregateRows — scenario 7: REJECTED never counts", () => {
       { itemId: SCYTHE, quantity: 99, status: "REJECTED" },
       { itemId: JACKET, quantity: 5, status: "REJECTED" },
     ]);
-    // rejected-only item shouldn't even appear in the output.
     expect(out).toHaveLength(1);
     expect(out[0]).toEqual({
       itemId: SCYTHE,
+      tier: T,
       requested: 1,
       approved: 1,
       regeared: 0,
@@ -161,7 +174,6 @@ describe("aggregateRows — scenario 7: REJECTED never counts", () => {
 
 describe("aggregateRows — scenario 8: edited submissions", () => {
   it("recomputes from the current row set (quantity change)", () => {
-    // Initial: 3 requested. Then officer edits qty to 5.
     const initial = agg([{ itemId: SCYTHE, quantity: 3, status: "APPROVED" }]);
     const edited = agg([{ itemId: SCYTHE, quantity: 5, status: "APPROVED" }]);
     expect(initial[0].approved).toBe(3);
@@ -169,7 +181,6 @@ describe("aggregateRows — scenario 8: edited submissions", () => {
   });
 
   it("moves quantity buckets when an item swap replaces one row", () => {
-    // Player edits their submission — swaps 1 scythe for 1 boots.
     const before = agg([{ itemId: SCYTHE, quantity: 1, status: "APPROVED" }]);
     const after = agg([{ itemId: BOOTS, quantity: 1, status: "APPROVED" }]);
     expect(before.map((r) => r.itemId)).toEqual([SCYTHE]);
@@ -179,18 +190,63 @@ describe("aggregateRows — scenario 8: edited submissions", () => {
 
 describe("aggregateRows — scenario 9: deleted submissions", () => {
   it("simply disappears from the fold", () => {
-    // Two submissions.
     const both = agg([
       { itemId: SCYTHE, quantity: 1, status: "APPROVED" },
       { itemId: SCYTHE, quantity: 1, status: "APPROVED" },
     ]);
-    // Player deletes one — caller passes only the remaining row.
     const one = agg([{ itemId: SCYTHE, quantity: 1, status: "APPROVED" }]);
-    // Delete the last one — empty aggregate.
     const none = agg([]);
     expect(both[0].approved).toBe(2);
     expect(one[0].approved).toBe(1);
     expect(none).toEqual([]);
+  });
+});
+
+describe("aggregateRows — scenario 10: tier grouping", () => {
+  it("keeps same item at different tiers as distinct aggregate rows", () => {
+    const out = agg([
+      { itemId: SCYTHE, tier: 8, quantity: 2, status: "APPROVED" },
+      { itemId: SCYTHE, tier: 7, quantity: 1, status: "APPROVED" },
+      { itemId: SCYTHE, tier: 8, quantity: 1, status: "REGEARED" },
+    ]);
+    expect(out).toHaveLength(2);
+    const t8 = out.find((r) => r.tier === 8)!;
+    const t7 = out.find((r) => r.tier === 7)!;
+    expect(t8).toMatchObject({
+      itemId: SCYTHE,
+      tier: 8,
+      requested: 3,
+      approved: 3,
+      regeared: 1,
+      remaining: 2,
+    });
+    expect(t7).toMatchObject({
+      itemId: SCYTHE,
+      tier: 7,
+      requested: 1,
+      approved: 1,
+      regeared: 0,
+      remaining: 1,
+    });
+  });
+
+  it("sums quantities within one (item, tier) key", () => {
+    const out = agg([
+      { itemId: JACKET, tier: 7, quantity: 2, status: "APPROVED" },
+      { itemId: JACKET, tier: 7, quantity: 3, status: "APPROVED" },
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ tier: 7, approved: 5 });
+  });
+
+  it("summarize() rolls tiers together for the strip totals", () => {
+    const out = agg([
+      { itemId: SCYTHE, tier: 8, quantity: 2, status: "APPROVED" },
+      { itemId: SCYTHE, tier: 7, quantity: 1, status: "APPROVED" },
+    ]);
+    const s = summarize(out);
+    expect(s.uniqueItems).toBe(2);
+    expect(s.totalApproved).toBe(3);
   });
 });
 
@@ -241,14 +297,24 @@ describe("aggregateRows — defensive handling", () => {
     expect(out).toHaveLength(1);
     expect(out[0].itemId).toBe(SCYTHE);
   });
+
+  it("skips rows with a non-finite tier", () => {
+    const out = agg([
+      { itemId: SCYTHE, tier: Number.NaN, quantity: 1, status: "APPROVED" },
+      { itemId: SCYTHE, tier: 8, quantity: 2, status: "APPROVED" },
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ tier: 8, approved: 2 });
+  });
 });
 
 describe("bucketsToAggregate — direct derivation checks", () => {
   it("matches the canonical formula", () => {
     expect(
-      bucketsToAggregate("x", { pending: 1, approved: 4, regeared: 10 }),
+      bucketsToAggregate({ itemId: "x", tier: 8, pending: 1, approved: 4, regeared: 10 }),
     ).toEqual({
       itemId: "x",
+      tier: 8,
       requested: 15,
       approved: 14,
       regeared: 10,
@@ -257,9 +323,8 @@ describe("bucketsToAggregate — direct derivation checks", () => {
   });
 
   it("clamps remaining at zero if regeared somehow exceeds approved", () => {
-    // Shouldn't happen with real data but keep the derivation total-safe.
     expect(
-      bucketsToAggregate("x", { pending: 0, approved: 0, regeared: 3 }),
+      bucketsToAggregate({ itemId: "x", tier: 5, pending: 0, approved: 0, regeared: 3 }),
     ).toMatchObject({ approved: 3, regeared: 3, remaining: 0 });
   });
 });
@@ -277,6 +342,14 @@ describe("foldToAggregate — sort order", () => {
       "b_zero_remaining",
     ]);
   });
+
+  it("ties break by tier desc (T8 before T7 for the same item)", () => {
+    const out = agg([
+      { itemId: SCYTHE, tier: 7, quantity: 1, status: "APPROVED" },
+      { itemId: SCYTHE, tier: 8, quantity: 1, status: "APPROVED" },
+    ]);
+    expect(out.map((r) => r.tier)).toEqual([8, 7]);
+  });
 });
 
 describe("summarize", () => {
@@ -289,10 +362,10 @@ describe("summarize", () => {
     const s = summarize(out);
     expect(s).toEqual({
       uniqueItems: 3,
-      totalRequested: 6, // 3 + 1 + 2
-      totalApproved: 5, // 3 (approved) + 2 (regeared)
+      totalRequested: 6,
+      totalApproved: 5,
       totalRegeared: 2,
-      totalRemaining: 3, // 3 (scythe outstanding) + 0 (jacket pending) + 0 (boots done)
+      totalRemaining: 3,
     });
   });
 });

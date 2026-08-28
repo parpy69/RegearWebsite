@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Shield } from "lucide-react";
-import { env } from "@/lib/env";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -18,7 +17,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             <Shield className="h-6 w-6 text-primary" strokeWidth={2.25} />
           </Link>
           <h1 className="font-display text-2xl font-bold tracking-[0.2em] text-gradient-gold">
-            {env.NEXT_PUBLIC_APP_NAME}
+            ONE CLASS
           </h1>
         </div>
         {children}
