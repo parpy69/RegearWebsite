@@ -180,10 +180,11 @@ describe("user-admin role gates", () => {
   const officer = { id: "off", role: "OFFICER" as Role };
   const member = { id: "mem", role: "MEMBER" as Role };
 
-  it("admin can move member ↔ officer only", () => {
+  it("admin can assign member, officer, and admin", () => {
     expect(assignableRolesFor("ADMIN", member, adminA.id)).toEqual([
       "MEMBER",
       "OFFICER",
+      "ADMIN",
     ]);
     expect(
       canChangeUserRole({ actor: adminA, target: member, nextRole: "OFFICER" }).ok,
@@ -191,13 +192,16 @@ describe("user-admin role gates", () => {
     expect(
       canChangeUserRole({ actor: adminA, target: officer, nextRole: "MEMBER" }).ok,
     ).toBe(true);
+    expect(
+      canChangeUserRole({ actor: adminA, target: member, nextRole: "ADMIN" }).ok,
+    ).toBe(true);
   });
 
-  it("admin cannot demote or kick another admin", () => {
+  it("admin can demote or kick another admin", () => {
     expect(
       canChangeUserRole({ actor: adminA, target: adminB, nextRole: "OFFICER" }).ok,
-    ).toBe(false);
-    expect(canKickUser({ actor: adminA, target: adminB }).ok).toBe(false);
+    ).toBe(true);
+    expect(canKickUser({ actor: adminA, target: adminB }).ok).toBe(true);
   });
 
   it("owner can change admin roles and kick admins", () => {

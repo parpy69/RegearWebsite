@@ -1,10 +1,14 @@
 import type { UserRole } from "@prisma/client";
 import { hasAtLeastRole, type Role } from "@/lib/permissions";
 
-/** Roles an admin (non-owner) may assign. */
-export const ADMIN_ASSIGNABLE_ROLES = ["MEMBER", "OFFICER"] as const satisfies readonly Role[];
+/** Roles an admin may assign (OWNER is never assignable from the UI). */
+export const ADMIN_ASSIGNABLE_ROLES = [
+  "MEMBER",
+  "OFFICER",
+  "ADMIN",
+] as const satisfies readonly Role[];
 
-/** Roles the owner may assign via the Users page (OWNER itself is not assignable). */
+/** Same set for owner — OWNER itself stays non-assignable. */
 export const OWNER_ASSIGNABLE_ROLES = [
   "MEMBER",
   "OFFICER",
@@ -32,14 +36,8 @@ export function assignableRolesFor(
   if (target.id === actorId) return [];
   if (isOwnerRole(target.role)) return [];
 
-  if (isOwnerRole(actorRole)) {
-    return OWNER_ASSIGNABLE_ROLES;
-  }
-
-  if (actorRole === "ADMIN") {
-    // Admins may only move people between MEMBER ↔ OFFICER.
-    if (target.role === "ADMIN" || isOwnerRole(target.role)) return [];
-    return ADMIN_ASSIGNABLE_ROLES;
+  if (isOwnerRole(actorRole) || actorRole === "ADMIN") {
+    return isOwnerRole(actorRole) ? OWNER_ASSIGNABLE_ROLES : ADMIN_ASSIGNABLE_ROLES;
   }
 
   return [];
@@ -64,12 +62,6 @@ export function canChangeUserRole(args: {
 
   const allowed = assignableRolesFor(actor.role, target, actor.id);
   if (!allowed.includes(nextRole)) {
-    if (actor.role === "ADMIN" && (target.role === "ADMIN" || nextRole === "ADMIN")) {
-      return {
-        ok: false,
-        message: "Only the owner can change admin roles",
-      };
-    }
     return { ok: false, message: "You are not allowed to set that role" };
   }
 
@@ -87,9 +79,6 @@ export function canKickUser(args: {
   }
   if (isOwnerRole(target.role)) {
     return { ok: false, message: "The owner account cannot be kicked" };
-  }
-  if (actor.role === "ADMIN" && target.role === "ADMIN") {
-    return { ok: false, message: "Only the owner can kick another admin" };
   }
   if (!isAdminStaff(actor.role)) {
     return { ok: false, message: "Forbidden" };
@@ -111,8 +100,8 @@ export function canChangeUserStatus(args: {
   if (isOwnerRole(target.role) && target.id !== selfId) {
     return { ok: false, message: "The owner account status cannot be changed" };
   }
-  if (actor.role === "ADMIN" && target.role === "ADMIN" && target.id !== selfId) {
-    return { ok: false, message: "Only the owner can change another admin's status" };
+  if (!isAdminStaff(actor.role)) {
+    return { ok: false, message: "Forbidden" };
   }
   return { ok: true };
 }

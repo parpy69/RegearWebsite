@@ -43,8 +43,7 @@ const toneByStatus: Record<
  *
  * Guardrails (mirrored server-side):
  *   - OWNER cannot be kicked / role-changed / status-changed by anyone.
- *   - Only OWNER can promote/demote ADMINs or kick ADMINs.
- *   - ADMINs may only move MEMBER ↔ OFFICER.
+ *   - ADMINs (and OWNER) may assign MEMBER / OFFICER / ADMIN.
  */
 export default async function UsersPage() {
   const { user: actor } = await requireMinRole(UserRole.ADMIN);
@@ -132,9 +131,7 @@ export default async function UsersPage() {
               ? "You can't change your own role"
               : isOwnerRole(u.role)
                 ? "Owner role is locked"
-                : u.role === UserRole.ADMIN
-                  ? "Only the owner can change admin roles"
-                  : "You can't change this role";
+                : "You can't change this role";
 
             const kickGate = canKickUser({
               actor: { id: actor.id, role: actor.role },
