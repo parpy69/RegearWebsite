@@ -44,6 +44,9 @@ async function seedItems() {
   const renames: { from: string; to: string }[] = [
     { from: "golem", to: "Earthrune" },
     { from: "musiak", to: "Muisak" },
+    { from: "merc hood", to: "Mercenary Hood" },
+    { from: "merc jacket", to: "Mercenary Jacket" },
+    { from: "merc shoes", to: "Mercenary Shoes" },
   ];
   for (const r of renames) {
     const row = await prisma.item.findUnique({
