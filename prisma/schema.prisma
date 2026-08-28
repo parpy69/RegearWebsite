@@ -273,6 +273,24 @@ model GuildMembershipRequest {
 }
 
 /**
+ * Binary media blobs for the `db` storage driver (used on Vercel / any host
+ * without a writable disk). Keys match the same URL scheme as local storage:
+ * `/api/uploads/<kind>/<key>`.
+ */
+model MediaObject {
+  id        String   @id @default(cuid())
+  kind      String
+  key       String
+  mime      String
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@unique([kind, key])
+  @@index([kind])
+}
+
+/**
  * Append-only log of admin actions that affect other users. The `*Snap`
  * columns preserve the display name at the time of the action so the log
  * remains readable even if IGNs change or accounts are deleted later.

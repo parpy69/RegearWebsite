@@ -98,10 +98,14 @@ const serverSchema = z.object({
     }, "GUILD_TIMEZONE must be a valid IANA timezone (e.g. 'UTC', 'Europe/London')"),
 
   /**
-   * Storage driver for uploads. Only `local` is currently implemented, but
-   * the storage layer is structured so adding `s3`/`r2` is a one-file change.
+   * Storage driver for uploads.
+   *   - `local` — disk under UPLOAD_DIR (dev / VPS with persistent disk)
+   *   - `db`    — Postgres MediaObject rows (Vercel / serverless)
+   * Defaults to `db` when running on Vercel, otherwise `local`.
    */
-  STORAGE_DRIVER: z.enum(["local"]).default("local"),
+  STORAGE_DRIVER: z.enum(["local", "db"]).default(
+    process.env.VERCEL ? "db" : "local",
+  ),
   /** Where the `local` driver writes files. Defaults to <repo>/uploads. */
   UPLOAD_DIR: z.string().optional(),
 });
