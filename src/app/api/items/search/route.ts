@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { withAuth, jsonOk } from "@/lib/api";
-import { ensureItemsSeeded, searchItems } from "@/lib/items";
+import { searchItems } from "@/lib/items";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,9 +13,12 @@ const querySchema = z.object({
 /**
  * GET /api/items/search?q=<query>&limit=<n>
  *
- * Autocomplete-friendly item search. Signed-in only (public tool).
- * Empty query returns an empty array — the client can decide whether to
- * pre-populate suggestions.
+ * Autocomplete-friendly item search. Signed-in only.
+ * Empty query returns an empty array.
+ *
+ * Intentionally does NOT call `ensureItemsSeeded()` — that upserts the full
+ * catalog (~150 rows) and on Vercel every cold function paid that cost before
+ * every keystroke. Seed via `npm run db:seed` / deploy instead.
  */
 export const GET = withAuth(async (req) => {
   const url = new URL(req.url);
@@ -23,8 +26,6 @@ export const GET = withAuth(async (req) => {
     q: url.searchParams.get("q") ?? "",
     limit: url.searchParams.get("limit") ?? undefined,
   });
-
-  await ensureItemsSeeded();
 
   const items = q ? await searchItems(q, { limit }) : [];
   return jsonOk({

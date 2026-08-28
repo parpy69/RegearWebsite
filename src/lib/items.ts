@@ -36,10 +36,17 @@ let seededOnce = false;
 
 /**
  * Seed the item catalog. Idempotent: existing rows are updated in place, new
- * rows added. Safe to call on every server startup.
+ * rows added. Call from `prisma/seed.ts` / deploy scripts — NOT from request
+ * hot paths (Vercel cold starts would re-upsert the whole catalog per search).
  */
 export async function ensureItemsSeeded(): Promise<void> {
   if (seededOnce) return;
+  // Fast path: catalog already present (normal prod after `db:seed`).
+  const existing = await prisma.item.count();
+  if (existing >= ITEM_SEEDS.length) {
+    seededOnce = true;
+    return;
+  }
   await prisma.$transaction(
     ITEM_SEEDS.map((seed) =>
       prisma.item.upsert({
