@@ -12,7 +12,7 @@ interface Props {
   submissionId: string;
   status: Status;
   reviewNote?: string | null;
-  /** Reopen (status → PENDING) is admin-only. Officers keep Approve/Reject/Edit. */
+  /** Reopen (status → PENDING) is admin-only. Officers keep Approve/Deny/Edit. */
   canReopen?: boolean;
 }
 
@@ -93,7 +93,7 @@ export function OfficerReviewBar({
         </div>
         <div className="flex flex-wrap gap-1.5">
           {btn("Approve", <CheckCircle2 className="h-3.5 w-3.5" />, "APPROVED", "success")}
-          {btn("Reject", <XCircle className="h-3.5 w-3.5" />, "REJECTED", "danger")}
+          {btn("Deny", <XCircle className="h-3.5 w-3.5" />, "REJECTED", "danger")}
           {canReopen && status !== "PENDING"
             ? btn("Reopen", <Undo2 className="h-3.5 w-3.5" />, "PENDING", "muted")
             : null}

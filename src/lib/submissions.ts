@@ -37,6 +37,12 @@ export const MIN_ITEM_TIER = 8;
 export const MAX_ITEM_TIER = 10;
 export const DEFAULT_ITEM_TIER = 8;
 
+/** User-facing status label for regear submission badges (DB enum stays REJECTED). */
+export function formatSubmissionStatusLabel(status: SubmissionStatus | string): string {
+  if (status === "REJECTED") return "denied";
+  return status.toLowerCase();
+}
+
 export const submissionItemSchema = z.object({
   itemId: z.string().min(1, "itemId is required"),
   tier: z.coerce

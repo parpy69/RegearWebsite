@@ -47,7 +47,7 @@ const STATUS_META: Record<
     dot: "bg-emerald-400",
   },
   REJECTED: {
-    label: "Rejected",
+    label: "Denied",
     ribbon: "bg-red-500",
     badge: "bg-red-500/15 text-red-300 border-red-500/40",
     dot: "bg-red-400",
@@ -63,7 +63,7 @@ const STATUS_META: Record<
 interface Props {
   submission: SubmissionWithRelations;
   editHref: string;
-  /** Admin-only reopen. Officers keep Approve/Reject/Edit/Delete. */
+  /** Admin-only reopen. Officers keep Approve/Deny/Edit/Delete. */
   canReopen?: boolean;
 }
 
@@ -323,7 +323,7 @@ export function OfficerSubmissionCard({
               "primary",
             )}
             {actionBtn(
-              "Reject",
+              "Deny",
               <XCircle className="h-3.5 w-3.5" />,
               "REJECTED",
               "danger",

@@ -149,7 +149,7 @@ export default async function OfficerQueuePage({
             <BigStat
               label="Deaths"
               value={deathCount}
-              hint={counts.rejected > 0 ? `+${counts.rejected} rejected` : "logged"}
+              hint={counts.rejected > 0 ? `+${counts.rejected} denied` : "logged"}
               icon={<Skull className="h-4 w-4" />}
               tone="muted"
             />

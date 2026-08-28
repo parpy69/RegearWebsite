@@ -6,7 +6,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
 import { OfficerReviewBar } from "@/components/regear/officer-review-bar";
-import type { SubmissionWithRelations } from "@/lib/submissions";
+import {
+  formatSubmissionStatusLabel,
+  type SubmissionWithRelations,
+} from "@/lib/submissions";
 import { cn } from "@/lib/utils";
 
 const STATUS_TONE: Record<
@@ -59,7 +62,9 @@ export function SubmissionCard({
                   <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                   {submission.submitter.albionName}
                 </div>
-                <Badge tone={tone}>{submission.status.toLowerCase()}</Badge>
+                <Badge tone={tone}>
+                  {formatSubmissionStatusLabel(submission.status)}
+                </Badge>
                 {isMine ? <Badge tone="muted">you</Badge> : null}
               </div>
               <div className="text-xs text-muted-foreground">
