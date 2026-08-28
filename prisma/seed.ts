@@ -43,6 +43,7 @@ async function seedItems() {
   // Explicit renames so existing rows (and their submission FKs) keep their id.
   const renames: { from: string; to: string }[] = [
     { from: "golem", to: "Earthrune" },
+    { from: "musiak", to: "Muisak" },
   ];
   for (const r of renames) {
     const row = await prisma.item.findUnique({
