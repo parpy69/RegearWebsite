@@ -106,6 +106,7 @@ model User {
   membershipRequestReviews  GuildMembershipRequest[] @relation("MembershipRequestReviewer")
   auditActions              AuditLog[]               @relation("AuditActor")
   auditTargets              AuditLog[]               @relation("AuditTarget")
+  lockedThreads             RegearThread[]           @relation("ThreadLocker")
 
   @@index([role])
   @@index([status])
@@ -175,6 +176,11 @@ model RegearThread {
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   categoryId String
   date       DateTime @db.Date
+  /// When true, members cannot create or edit submissions for this day.
+  isLocked   Boolean  @default(false)
+  lockedAt   DateTime?
+  lockedBy   User?    @relation("ThreadLocker", fields: [lockedById], references: [id], onDelete: SetNull)
+  lockedById String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

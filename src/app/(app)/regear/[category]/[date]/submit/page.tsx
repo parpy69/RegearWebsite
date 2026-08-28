@@ -6,8 +6,9 @@ import { requireActiveSession } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
 import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
-import { guildToday } from "@/lib/threads";
+import { findThread, getOrCreateThread, guildToday } from "@/lib/threads";
 import { PageHeader } from "@/components/ui/container";
+import { ThreadLockedBanner } from "@/components/regear/thread-locked-banner";
 import { SubmissionForm } from "@/components/regear/submission-form";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +51,14 @@ export default async function SubmitPage({
 
   const dateIso = formatDateOnly(date);
   const threadHref = `/regear/${categorySlug}/${dateIso}`;
+
+  const viewingToday = dateIso === formatDateOnly(today);
+  const threadResult = viewingToday
+    ? await getOrCreateThread(categorySlug, date)
+    : await findThread(categorySlug, date);
+  if (threadResult?.thread.isLocked) {
+    redirect(threadHref);
+  }
 
   return (
     <div className="space-y-8">

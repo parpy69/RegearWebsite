@@ -7,6 +7,8 @@ import { PageHeader } from "@/components/ui/container";
 import { Badge } from "@/components/ui/badge";
 import { OfficerQueueControls } from "@/components/regear/officer-queue-controls";
 import { ItemRequirements } from "@/components/regear/item-requirements";
+import { ThreadLockControl } from "@/components/regear/thread-lock-control";
+import { ThreadLockedBanner } from "@/components/regear/thread-locked-banner";
 import { CATEGORY_SEEDS, isKnownCategorySlug } from "@/lib/category-seeds";
 import { getCategoryBySlug } from "@/lib/categories";
 import { findThread } from "@/lib/threads";
@@ -75,6 +77,7 @@ export default async function OfficerQueuePage({
   // shouldn't materialize empty rows in the past).
   const threadResult = await findThread(categorySlug, date);
   const thread = threadResult?.thread ?? null;
+  const isLocked = thread?.isLocked ?? false;
 
   const [tally, counts] = thread
     ? await Promise.all([
@@ -134,9 +137,24 @@ export default async function OfficerQueuePage({
             <Badge tone="muted" className="font-mono">
               {dateIso}
             </Badge>
+            {!isFuture ? (
+              <ThreadLockControl
+                categorySlug={categorySlug}
+                dateIso={dateIso}
+                isLocked={isLocked}
+              />
+            ) : null}
           </div>
         }
       />
+
+      {isLocked ? (
+        <ThreadLockedBanner
+          categorySlug={categorySlug}
+          dateIso={dateIso}
+          showUnlock
+        />
+      ) : null}
 
       {isFuture ? (
         <EmptyState

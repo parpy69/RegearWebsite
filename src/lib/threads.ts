@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { todayInTimezone } from "@/lib/date";
 import { getCategoryBySlug } from "@/lib/categories";
+import { hasAtLeastRole, type Role } from "@/lib/permissions";
 
 /**
  * Daily thread persistence. Threads are keyed by `(categoryId, date)` where
@@ -88,5 +89,41 @@ export async function listThreads(
     where: { categoryId: category.id },
     orderBy: { date: "desc" },
     take: options.take,
+  });
+}
+
+export class ThreadError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ThreadError";
+    this.status = status;
+  }
+}
+
+/**
+ * Lock or unlock a daily thread. Creates the thread row if needed so officers
+ * can close a day even when nobody submitted yet.
+ */
+export async function setThreadLocked(args: {
+  categorySlug: string;
+  date: Date;
+  isLocked: boolean;
+  actor: { id: string; role: Role };
+}): Promise<RegearThread> {
+  if (!hasAtLeastRole(args.actor.role, "OFFICER")) {
+    throw new ThreadError(403, "Only officers can lock threads.");
+  }
+
+  const result = await getOrCreateThread(args.categorySlug, args.date);
+  if (!result) throw new ThreadError(400, "Unknown category.");
+
+  return prisma.regearThread.update({
+    where: { id: result.thread.id },
+    data: {
+      isLocked: args.isLocked,
+      lockedAt: args.isLocked ? new Date() : null,
+      lockedById: args.isLocked ? args.actor.id : null,
+    },
   });
 }

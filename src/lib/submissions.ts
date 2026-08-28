@@ -16,7 +16,7 @@ import { isKnownCategorySlug } from "@/lib/category-seeds";
 import { getCategoryBySlug } from "@/lib/categories";
 import { getOrCreateThread, findThread } from "@/lib/threads";
 import { getItemsByIds } from "@/lib/items";
-import { canModifySubmission, type Role } from "@/lib/permissions";
+import { canModifySubmission, hasAtLeastRole, type Role } from "@/lib/permissions";
 
 // -----------------------------------------------------------------------------
 // Validation schemas — reused by API + tests
@@ -130,6 +130,16 @@ function assertNotFuture(date: Date): void {
   }
 }
 
+/** Block member writes when the daily thread is locked. */
+function assertThreadOpenForMember(
+  thread: { isLocked: boolean },
+  actor: { role: Role },
+): void {
+  if (!thread.isLocked) return;
+  if (hasAtLeastRole(actor.role, "OFFICER")) return;
+  throw new SubmissionError(403, "Submissions are closed for this day.");
+}
+
 /** Verify that every referenced item exists. */
 async function assertItemsExist(
   items: { itemId: string; tier: number; quantity: number }[],
@@ -180,6 +190,9 @@ export async function createSubmission(
   // Idempotent thread lookup — creates today's thread if it doesn't exist.
   const threadResult = await getOrCreateThread(meta.categorySlug, date);
   if (!threadResult) throw new SubmissionError(400, "Failed to resolve thread.");
+  if (threadResult.thread.isLocked) {
+    throw new SubmissionError(403, "Submissions are closed for this day.");
+  }
 
   return prisma.$transaction(async (tx) => {
     const created = await tx.regearSubmission.create({
@@ -303,10 +316,13 @@ export async function updateSubmission(
       id: true,
       submitterId: true,
       status: true,
+      regearThread: { select: { isLocked: true } },
       screenshots: { select: { id: true, url: true, sortOrder: true } },
     },
   });
   if (!existing) throw new SubmissionError(404, "Submission not found.");
+
+  assertThreadOpenForMember(existing.regearThread, actor);
 
   if (
     !canModifySubmission(actor, {
@@ -492,11 +508,14 @@ export async function deleteSubmission(
     select: {
       submitterId: true,
       status: true,
+      regearThread: { select: { isLocked: true } },
       screenshots: { select: { url: true } },
       ocBreakVideoUrl: true,
     },
   });
   if (!existing) throw new SubmissionError(404, "Submission not found.");
+
+  assertThreadOpenForMember(existing.regearThread, actor);
 
   const isSelf = existing.submitterId === actor.id;
   const isOfficer = actor.role === "OFFICER" || actor.role === "ADMIN";

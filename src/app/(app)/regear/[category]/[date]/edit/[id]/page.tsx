@@ -5,8 +5,8 @@ import { ArrowLeft } from "lucide-react";
 import { requireActiveSession } from "@/lib/auth";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
 import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
-import { getSubmissionById } from "@/lib/submissions";
-import { canModifySubmission } from "@/lib/permissions";
+import { getSubmissionById, formatSubmissionStatusLabel } from "@/lib/submissions";
+import { canModifySubmission, hasAtLeastRole } from "@/lib/permissions";
 import { PageHeader } from "@/components/ui/container";
 import { SubmissionForm } from "@/components/regear/submission-form";
 
@@ -54,6 +54,13 @@ export default async function EditSubmissionPage({
   }
 
   if (
+    submission.regearThread.isLocked &&
+    !hasAtLeastRole(session.user.role, "OFFICER")
+  ) {
+    redirect(`/regear/${categorySlug}/${dateParam}`);
+  }
+
+  if (
     !canModifySubmission(
       { id: session.user.id, role: session.user.role },
       { submitterId: submission.submitterId, status: submission.status },
@@ -82,7 +89,7 @@ export default async function EditSubmissionPage({
       <PageHeader
         eyebrow={`${category.name} · ${dateIso}`}
         title="Edit submission"
-        description={`${formatDateLong(date)} · status ${submission.status.toLowerCase()}`}
+        description={`${formatDateLong(date)} · status ${formatSubmissionStatusLabel(submission.status)}`}
       />
 
       <SubmissionForm

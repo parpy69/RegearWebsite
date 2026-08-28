@@ -26,6 +26,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SubmissionCard } from "@/components/regear/submission-card";
 import { TallyTable } from "@/components/regear/tally-table";
+import { ThreadLockControl } from "@/components/regear/thread-lock-control";
+import { ThreadLockedBanner } from "@/components/regear/thread-locked-banner";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -92,7 +94,8 @@ export default async function ThreadPage({
   const dateIso = formatDateOnly(date);
   const dateLong = formatDateLong(date);
 
-  const canSubmitHere = !inFuture; // must not be a future date
+  const isLocked = thread?.isLocked ?? false;
+  const canSubmitHere = !inFuture && !isLocked;
   const submitHref = `/regear/${categorySlug}/${dateIso}/submit`;
   const threadHref = `/regear/${categorySlug}/${dateIso}`;
 
@@ -134,6 +137,13 @@ export default async function ThreadPage({
             <Badge tone="muted" className="font-mono">
               {dateIso}
             </Badge>
+            {isOfficer && !inFuture ? (
+              <ThreadLockControl
+                categorySlug={categorySlug}
+                dateIso={dateIso}
+                isLocked={isLocked}
+              />
+            ) : null}
             {canSubmitHere ? (
               <Link href={submitHref}>
                 <Button size="md">
@@ -146,6 +156,14 @@ export default async function ThreadPage({
         }
       />
 
+      {isLocked ? (
+        <ThreadLockedBanner
+          categorySlug={categorySlug}
+          dateIso={dateIso}
+          showUnlock={isOfficer}
+        />
+      ) : null}
+
       {submissions.length === 0 ? (
         <EmptyState
           icon={ClipboardList}
@@ -155,7 +173,9 @@ export default async function ThreadPage({
               : "You haven't submitted a regear yet"
           }
           description={
-            isOfficer
+            isLocked
+              ? "This day is locked — no new submissions can be posted."
+              : isOfficer
               ? viewingToday
                 ? "Be the first — click Submit Regear to log a death for this category."
                 : "This day had no submissions recorded."
@@ -167,10 +187,12 @@ export default async function ThreadPage({
       ) : (
         <div className="space-y-3">
           {submissions.map((s) => {
-            const editable = canModifySubmission(
-              { id: session.user.id, role: session.user.role },
-              { submitterId: s.submitterId, status: s.status },
-            );
+            const editable =
+              !isLocked &&
+              canModifySubmission(
+                { id: session.user.id, role: session.user.role },
+                { submitterId: s.submitterId, status: s.status },
+              );
             const editHref = editable
               ? `/regear/${categorySlug}/${dateIso}/edit/${s.id}`
               : null;
