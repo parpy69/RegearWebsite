@@ -106,6 +106,7 @@ export const POST = withAuth(async (req, { session }) => {
   try {
     const created = await createSubmission({
       submitterId: session.user.id,
+      submitterRole: session.user.role,
       meta: metaResult.data,
       screenshotUrls: savedScreenshotUrls,
       ocBreakVideoUrl: savedVideo?.url ?? null,

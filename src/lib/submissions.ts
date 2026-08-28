@@ -17,6 +17,7 @@ import { getCategoryBySlug } from "@/lib/categories";
 import { getOrCreateThread, findThread } from "@/lib/threads";
 import { getItemsByIds } from "@/lib/items";
 import { canModifySubmission, hasAtLeastRole, type Role } from "@/lib/permissions";
+import { userCanAccessCategory } from "@/lib/category-access";
 
 // -----------------------------------------------------------------------------
 // Validation schemas — reused by API + tests
@@ -169,6 +170,8 @@ async function assertItemsExist(
 
 export interface CreateSubmissionArgs {
   submitterId: string;
+  /** Guild role — used to enforce category (thread) access for members. */
+  submitterRole: Role;
   meta: SubmissionMetadataInput;
   /** At least one URL, up to MAX_SCREENSHOTS_PER_SUBMISSION. Order preserved. */
   screenshotUrls: string[];
@@ -178,7 +181,7 @@ export interface CreateSubmissionArgs {
 export async function createSubmission(
   args: CreateSubmissionArgs,
 ): Promise<RegearSubmission> {
-  const { meta, submitterId, screenshotUrls, ocBreakVideoUrl } = args;
+  const { meta, submitterId, submitterRole, screenshotUrls, ocBreakVideoUrl } = args;
   const date = parseDateOnly(meta.date);
   if (!date) throw new SubmissionError(400, "Invalid date.");
 
@@ -197,6 +200,18 @@ export async function createSubmission(
 
   const category = await getCategoryBySlug(meta.categorySlug);
   if (!category) throw new SubmissionError(400, "Unknown category.");
+
+  const allowed = await userCanAccessCategory({
+    userId: submitterId,
+    role: submitterRole,
+    categoryId: category.id,
+  });
+  if (!allowed) {
+    throw new SubmissionError(
+      403,
+      "You don't have access to this regear category.",
+    );
+  }
 
   // Idempotent thread lookup — creates today's thread if it doesn't exist.
   const threadResult = await getOrCreateThread(meta.categorySlug, date);

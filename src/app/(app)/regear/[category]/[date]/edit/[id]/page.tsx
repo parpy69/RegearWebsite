@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { requireActiveSession } from "@/lib/auth";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
 import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
+import { userCanAccessCategorySlug } from "@/lib/category-access";
 import { getSubmissionById, formatSubmissionStatusLabel } from "@/lib/submissions";
 import { canModifySubmission, hasAtLeastRole } from "@/lib/permissions";
 import { PageHeader } from "@/components/ui/container";
@@ -36,6 +37,13 @@ export default async function EditSubmissionPage({
   const { category: categorySlug, date: dateParam, id } = await params;
 
   if (!isKnownCategorySlug(categorySlug)) notFound();
+
+  const allowed = await userCanAccessCategorySlug({
+    userId: session.user.id,
+    role: session.user.role,
+    categorySlug,
+  });
+  if (!allowed) notFound();
 
   const date = parseDateOnly(dateParam);
   if (!date) notFound();

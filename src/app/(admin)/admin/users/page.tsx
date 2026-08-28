@@ -4,6 +4,8 @@ import { UserRole, UserStatus } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatDateTime } from "@/lib/utils";
+import { listCategories } from "@/lib/categories";
+import { hasAtLeastRole } from "@/lib/permissions";
 import {
   assignableRolesFor,
   canChangeUserStatus,
@@ -16,6 +18,7 @@ import { UserRoleSelect } from "@/components/admin/user-role-select";
 import { UserStatusSelect } from "@/components/admin/user-status-select";
 import { UserIgnEdit } from "@/components/admin/user-ign-edit";
 import { UserKickButton } from "@/components/admin/user-kick-button";
+import { UserCategoryRoles } from "@/components/admin/user-category-roles";
 
 export const metadata: Metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
@@ -39,40 +42,55 @@ const toneByStatus: Record<
 };
 
 /**
- * Roster management for the admin team.
- *
- * Guardrails (mirrored server-side):
- *   - OWNER cannot be kicked / role-changed / status-changed by anyone.
- *   - ADMINs (and OWNER) may assign MEMBER / OFFICER / ADMIN.
+ * Roster + thread-role assignment.
+ * OFFICER+ can set category (thread) roles.
+ * ADMIN+ can also change guild role / status / kick.
  */
 export default async function UsersPage() {
-  const { user: actor } = await requireMinRole(UserRole.ADMIN);
+  const { user: actor } = await requireMinRole(UserRole.OFFICER);
+  const isAdminStaff = hasAtLeastRole(actor.role, "ADMIN");
 
-  const users = await prisma.user.findMany({
-    orderBy: [{ status: "asc" }, { role: "desc" }, { createdAt: "asc" }],
-    select: {
-      id: true,
-      albionName: true,
-      role: true,
-      status: true,
-      createdAt: true,
-      updatedAt: true,
-      lastLoginAt: true,
-    },
-  });
+  const [users, categories] = await Promise.all([
+    prisma.user.findMany({
+      orderBy: [{ status: "asc" }, { role: "desc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        albionName: true,
+        role: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        lastLoginAt: true,
+        categoryAccess: { select: { categoryId: true } },
+      },
+    }),
+    listCategories(),
+  ]);
 
-  const pendingRequestCount = await prisma.guildMembershipRequest.count({
-    where: { status: "PENDING" },
-  });
+  const pendingRequestCount = isAdminStaff
+    ? await prisma.guildMembershipRequest.count({
+        where: { status: "PENDING" },
+      })
+    : 0;
 
   const pendingCount = users.filter((u) => u.status === UserStatus.PENDING).length;
+
+  const categoryOptions = categories.map((c) => ({
+    id: c.id,
+    slug: c.slug,
+    name: c.name,
+  }));
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Admin"
+        eyebrow={isAdminStaff ? "Admin" : "Officer"}
         title="Users"
-        description="Approve new signups, promote officers, and manage the guild roster."
+        description={
+          isAdminStaff
+            ? "Assign thread roles, promote officers, and manage the guild roster."
+            : "Assign which regear category threads each member can use."
+        }
       />
 
       {pendingRequestCount > 0 ? (
@@ -93,7 +111,7 @@ export default async function UsersPage() {
             Review →
           </span>
         </Link>
-      ) : pendingCount > 0 ? (
+      ) : isAdminStaff && pendingCount > 0 ? (
         <div className="surface-panel flex items-center justify-between gap-4 border-warning/40 bg-warning/5 px-6 py-4">
           <div>
             <div className="text-sm font-medium text-warning">
@@ -109,56 +127,75 @@ export default async function UsersPage() {
       ) : null}
 
       <div className="surface-panel overflow-hidden">
-        <div className="hidden grid-cols-[minmax(0,2fr)_140px_140px_minmax(0,1.4fr)_minmax(0,1.4fr)_88px] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
+        <div className="hidden grid-cols-[minmax(0,1.6fr)_120px_120px_minmax(0,2.2fr)_88px] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
           <div>Albion IGN</div>
-          <div>Role</div>
+          <div>Guild role</div>
           <div>Status</div>
-          <div>Joined</div>
-          <div>Last login</div>
+          <div>Thread roles</div>
           <div>Actions</div>
         </div>
 
         <ul className="divide-y divide-border">
           {users.map((u) => {
             const isSelf = u.id === actor.id;
-            const allowedRoles = assignableRolesFor(
-              actor.role,
-              { id: u.id, role: u.role },
-              actor.id,
-            );
+            const allowedRoles = isAdminStaff
+              ? assignableRolesFor(
+                  actor.role,
+                  { id: u.id, role: u.role },
+                  actor.id,
+                )
+              : [];
             const roleLocked = allowedRoles.length === 0;
-            const roleLockReason = isSelf
-              ? "You can't change your own role"
-              : isOwnerRole(u.role)
-                ? "Owner role is locked"
-                : "You can't change this role";
+            const roleLockReason = !isAdminStaff
+              ? "Only admins can change guild roles"
+              : isSelf
+                ? "You can't change your own role"
+                : isOwnerRole(u.role)
+                  ? "Owner role is locked"
+                  : "You can't change this role";
 
-            const kickGate = canKickUser({
-              actor: { id: actor.id, role: actor.role },
-              target: { id: u.id, role: u.role },
-            });
-            const statusGate = canChangeUserStatus({
-              actor: { id: actor.id, role: actor.role },
-              target: { id: u.id, role: u.role },
-              nextStatus: "SUSPENDED",
-              selfId: actor.id,
-            });
+            const kickGate = isAdminStaff
+              ? canKickUser({
+                  actor: { id: actor.id, role: actor.role },
+                  target: { id: u.id, role: u.role },
+                })
+              : { ok: false as const, message: "Only admins can kick users" };
+            const statusGate = isAdminStaff
+              ? canChangeUserStatus({
+                  actor: { id: actor.id, role: actor.role },
+                  target: { id: u.id, role: u.role },
+                  nextStatus: "SUSPENDED",
+                  selfId: actor.id,
+                })
+              : { ok: false as const, message: "Only admins can change status" };
+
+            const selectedCategoryIds = u.categoryAccess.map((a) => a.categoryId);
+            const categoriesLocked =
+              isOwnerRole(u.role) && u.id !== actor.id;
 
             return (
               <li
                 key={u.id}
-                className="grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,2fr)_140px_140px_minmax(0,1.4fr)_minmax(0,1.4fr)_88px] md:items-center md:gap-4"
+                className="grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,1.6fr)_120px_120px_minmax(0,2.2fr)_88px] md:items-start md:gap-4"
               >
                 <div className="min-w-0">
-                  <UserIgnEdit userId={u.id} currentIgn={u.albionName} />
+                  {isAdminStaff ? (
+                    <UserIgnEdit userId={u.id} currentIgn={u.albionName} />
+                  ) : (
+                    <span className="font-medium text-foreground">{u.albionName}</span>
+                  )}
                   {isSelf ? (
                     <span className="ml-2 font-sans text-[0.65rem] uppercase tracking-widest text-primary/80">
                       you
                     </span>
                   ) : null}
-                  <div className="mt-1 flex items-center gap-1.5 md:hidden">
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 md:hidden">
                     <Badge tone={toneByRole[u.role]}>{u.role}</Badge>
                     <Badge tone={toneByStatus[u.status]}>{u.status}</Badge>
+                  </div>
+                  <div className="mt-1 hidden text-[0.7rem] text-muted-foreground md:block">
+                    Joined {formatDateTime(u.createdAt)}
+                    {u.lastLoginAt ? ` · Last ${formatDateTime(u.lastLoginAt)}` : ""}
                   </div>
                 </div>
                 <div>
@@ -178,11 +215,18 @@ export default async function UsersPage() {
                     disabledReason={!statusGate.ok ? statusGate.message : undefined}
                   />
                 </div>
-                <div className="hidden text-xs text-muted-foreground md:block">
-                  {formatDateTime(u.createdAt)}
-                </div>
-                <div className="hidden text-xs text-muted-foreground md:block">
-                  {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "—"}
+                <div>
+                  <UserCategoryRoles
+                    userId={u.id}
+                    allCategories={categoryOptions}
+                    selectedIds={selectedCategoryIds}
+                    disabled={categoriesLocked}
+                    disabledReason={
+                      categoriesLocked
+                        ? "Owner thread roles are locked"
+                        : undefined
+                    }
+                  />
                 </div>
                 <div>
                   <UserKickButton

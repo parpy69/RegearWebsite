@@ -12,6 +12,7 @@ import {
 } from "@/lib/date";
 import { env } from "@/lib/env";
 import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
+import { userCanAccessCategorySlug } from "@/lib/category-access";
 import {
   findThread,
   getOrCreateThread,
@@ -57,6 +58,13 @@ export default async function ThreadPage({
 
   const { category: categorySlug, date: dateParam } = await params;
   if (!isKnownCategorySlug(categorySlug)) notFound();
+
+  const allowed = await userCanAccessCategorySlug({
+    userId: session.user.id,
+    role: session.user.role,
+    categorySlug,
+  });
+  if (!allowed) notFound();
 
   const date = parseDateOnly(dateParam);
   if (!date) notFound();

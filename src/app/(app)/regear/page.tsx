@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireActiveSession } from "@/lib/auth";
-import { listCategories } from "@/lib/categories";
+import { listCategoriesForUser } from "@/lib/category-access";
 import { guildToday } from "@/lib/threads";
 import { formatDateLong, formatDateOnly } from "@/lib/date";
 import { CATEGORY_SEEDS } from "@/lib/categories";
@@ -75,8 +75,11 @@ function resolveCategoryCardStyle(seed: (typeof CATEGORY_SEEDS)[number]) {
 }
 
 export default async function RegearHomePage() {
-  await requireActiveSession();
-  const categories = await listCategories();
+  const session = await requireActiveSession();
+  const categories = await listCategoriesForUser({
+    userId: session.user.id,
+    role: session.user.role,
+  });
 
   const today = guildToday();
   const todayIso = formatDateOnly(today);
@@ -96,58 +99,70 @@ export default async function RegearHomePage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {categories.map((category) => {
-          const seed =
-            CATEGORY_SEEDS.find((s) => s.slug === category.slug) ??
-            CATEGORY_SEEDS[0];
-          const style = resolveCategoryCardStyle(seed);
-          const href = `/regear/${category.slug}/${todayIso}`;
+      {categories.length === 0 ? (
+        <div className="surface-panel px-6 py-10 text-center">
+          <p className="font-display text-lg font-semibold tracking-wide">
+            No thread roles assigned
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Ask an officer to give you one or more roles (Tank, DPS, Healer, …)
+            on the Users page before you can open regear threads.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {categories.map((category) => {
+            const seed =
+              CATEGORY_SEEDS.find((s) => s.slug === category.slug) ??
+              CATEGORY_SEEDS[0];
+            const style = resolveCategoryCardStyle(seed);
+            const href = `/regear/${category.slug}/${todayIso}`;
 
-          return (
-            <Link
-              key={category.id}
-              href={href}
-              className="group focus-visible:outline-none"
-              aria-label={`Open today's ${category.name} thread`}
-            >
-              <Card className={style.cardClassName} style={style.cardStyle}>
-                {style.tintClassName ? (
-                  <div aria-hidden className={style.tintClassName} />
-                ) : (
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0 -z-10 opacity-70"
-                    style={style.tintStyle}
-                  />
-                )}
-                <div className="flex flex-1 flex-col justify-between gap-6 p-6">
-                  <div className="space-y-2">
-                    <p className="text-[0.65rem] font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-                      Today · {todayIso}
-                    </p>
-                    <h2
-                      className={`font-display text-3xl font-bold uppercase tracking-[0.15em] ${style.textClassName ?? ""}`}
-                      style={style.textStyle}
-                    >
-                      {category.name}
-                    </h2>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs uppercase tracking-widest text-muted-foreground">
-                      Open thread
-                    </span>
-                    <ArrowRight
-                      className={`h-5 w-5 transition-transform group-hover:translate-x-1 ${style.textClassName ?? ""}`}
-                      style={style.textStyle}
+            return (
+              <Link
+                key={category.id}
+                href={href}
+                className="group focus-visible:outline-none"
+                aria-label={`Open today's ${category.name} thread`}
+              >
+                <Card className={style.cardClassName} style={style.cardStyle}>
+                  {style.tintClassName ? (
+                    <div aria-hidden className={style.tintClassName} />
+                  ) : (
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 -z-10 opacity-70"
+                      style={style.tintStyle}
                     />
+                  )}
+                  <div className="flex flex-1 flex-col justify-between gap-6 p-6">
+                    <div className="space-y-2">
+                      <p className="text-[0.65rem] font-semibold uppercase tracking-[0.3em] text-muted-foreground">
+                        Today · {todayIso}
+                      </p>
+                      <h2
+                        className={`font-display text-3xl font-bold uppercase tracking-[0.15em] ${style.textClassName ?? ""}`}
+                        style={style.textStyle}
+                      >
+                        {category.name}
+                      </h2>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs uppercase tracking-widest text-muted-foreground">
+                        Open thread
+                      </span>
+                      <ArrowRight
+                        className={`h-5 w-5 transition-transform group-hover:translate-x-1 ${style.textClassName ?? ""}`}
+                        style={style.textStyle}
+                      />
+                    </div>
                   </div>
-                </div>
-              </Card>
-            </Link>
-          );
-        })}
-      </div>
+                </Card>
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
