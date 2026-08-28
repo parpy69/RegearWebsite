@@ -30,7 +30,11 @@ export const dynamic = "force-dynamic";
  */
 export default async function VerifyPage() {
   const { user } = await requireSession();
-  if (user.status === "ACTIVE") redirect("/regear");
+  // Re-mint the cookie before bouncing — otherwise a JWT still marked
+  // PENDING loops forever against middleware / soft redirects.
+  if (user.status === "ACTIVE") {
+    redirect("/api/auth/refresh-session?next=/regear");
+  }
 
   const latest =
     user.status === "PENDING" ? await findLatestForUser(user.id) : null;

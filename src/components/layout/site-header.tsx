@@ -6,6 +6,7 @@ import { Brand } from "./brand";
 import { NavLink } from "./nav-link";
 import { MobileNav } from "./mobile-nav";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { SessionSync } from "@/components/auth/session-sync";
 
 function filterForRole(items: NavItem[], role: UserRole | null): NavItem[] {
   return items.filter((item) => {
@@ -29,6 +30,7 @@ export async function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur">
+      <SessionSync enabled={!!session} />
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
         <Brand />
 
