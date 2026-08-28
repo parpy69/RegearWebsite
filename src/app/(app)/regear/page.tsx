@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireActiveSession } from "@/lib/auth";
-import { env } from "@/lib/env";
 import { listCategories } from "@/lib/categories";
 import { guildToday } from "@/lib/threads";
 import { formatDateLong, formatDateOnly } from "@/lib/date";
@@ -86,7 +85,7 @@ export default async function RegearHomePage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow={`Guild time · ${env.GUILD_TIMEZONE}`}
+        eyebrow="Daily threads"
         title="Regear categories"
         description="Pick a category to open today's regear thread. Each thread is a fresh page every day."
         actions={
