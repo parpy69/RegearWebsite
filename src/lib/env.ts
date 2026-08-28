@@ -8,11 +8,54 @@ import { z } from "zod";
  * fails fast at boot when something is missing.
  */
 
+function stripQuotes(value: string): string {
+  const trimmed = value.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+/** Pull a postgres URL out of common paste mistakes (`psql '...'`, quoted .env lines). */
+function normalizeDatabaseUrl(raw: unknown): unknown {
+  if (typeof raw !== "string") return raw;
+  const unquoted = stripQuotes(raw);
+  const match = unquoted.match(/postgres(?:ql)?:\/\/\S+/i);
+  if (!match) return unquoted;
+  return match[0].replace(/[?'"]+$/, "");
+}
+
+function emptyToUndefined(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const trimmed = stripQuotes(value);
+  return trimmed.length === 0 ? undefined : trimmed;
+}
+
+function defaultPublicAppUrl(): string {
+  const explicit = emptyToUndefined(process.env.NEXT_PUBLIC_APP_URL);
+  if (typeof explicit === "string") {
+    if (/^https?:\/\//i.test(explicit)) return explicit;
+    return `https://${explicit}`;
+  }
+  const vercel = process.env.VERCEL_URL;
+  if (vercel) return `https://${vercel}`;
+  return "http://localhost:3000";
+}
+
 const serverSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),
-  DATABASE_URL: z.string().url("DATABASE_URL must be a valid connection string"),
+  DATABASE_URL: z
+    .string()
+    .min(1, "DATABASE_URL is required")
+    .refine(
+      (v) => /^postgres(?:ql)?:\/\//i.test(v),
+      "DATABASE_URL must be a postgres connection string (postgresql://...), not a psql command",
+    ),
   AUTH_SECRET: z
     .string()
     .min(16, "AUTH_SECRET must be at least 16 characters"),
@@ -65,17 +108,25 @@ const serverSchema = z.object({
 
 const clientSchema = z.object({
   NEXT_PUBLIC_APP_NAME: z.string().default("REGEAR"),
-  NEXT_PUBLIC_APP_URL: z
-    .string()
-    .url()
-    .default("http://localhost:3000"),
+  NEXT_PUBLIC_APP_URL: z.string().url(),
 });
 
 // NEXT_PUBLIC_* vars must be referenced explicitly so Next.js can inline them
 // into the client bundle at build time.
 const clientRaw = {
-  NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME,
-  NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+  NEXT_PUBLIC_APP_NAME: emptyToUndefined(process.env.NEXT_PUBLIC_APP_NAME),
+  NEXT_PUBLIC_APP_URL: defaultPublicAppUrl(),
+};
+
+const serverRaw = {
+  ...process.env,
+  DATABASE_URL: normalizeDatabaseUrl(process.env.DATABASE_URL),
+  AUTH_SECRET: emptyToUndefined(process.env.AUTH_SECRET),
+  INITIAL_ADMIN_ALBION_NAME: emptyToUndefined(
+    process.env.INITIAL_ADMIN_ALBION_NAME,
+  ),
+  GUILD_TIMEZONE: emptyToUndefined(process.env.GUILD_TIMEZONE),
+  STORAGE_DRIVER: emptyToUndefined(process.env.STORAGE_DRIVER),
 };
 
 function parse<T extends z.ZodTypeAny>(
@@ -99,7 +150,9 @@ function parse<T extends z.ZodTypeAny>(
 const isServer = typeof window === "undefined";
 
 export const env = {
-  ...(isServer ? parse(serverSchema, process.env, "server") : ({} as z.infer<typeof serverSchema>)),
+  ...(isServer
+    ? parse(serverSchema, serverRaw, "server")
+    : ({} as z.infer<typeof serverSchema>)),
   ...parse(clientSchema, clientRaw, "client"),
 };
 

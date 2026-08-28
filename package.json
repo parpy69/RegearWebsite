@@ -24,6 +24,8 @@
     "test:admin": "tsx scripts/smoke-admin.mts"
   },
   "dependencies": {
+    "@neon/config": "^1.0.5",
+    "@neon/env": "^1.1.5",
     "@prisma/client": "^6.1.0",
     "bcryptjs": "^2.4.3",
     "clsx": "^2.1.1",
