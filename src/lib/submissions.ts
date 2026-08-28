@@ -39,8 +39,11 @@ export const DEFAULT_ITEM_TIER = 8;
 
 /** User-facing status label for regear submission badges (DB enum stays REJECTED). */
 export function formatSubmissionStatusLabel(status: SubmissionStatus | string): string {
-  if (status === "REJECTED") return "denied";
-  return status.toLowerCase();
+  if (status === "REJECTED") return "Denied";
+  if (status === "APPROVED") return "Approved";
+  if (status === "PENDING") return "Pending";
+  if (status === "REGEARED") return "Regeared";
+  return status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
 }
 
 /** e.g. "Approved by Skadi" / "Denied by Skadi" — null when still pending. */

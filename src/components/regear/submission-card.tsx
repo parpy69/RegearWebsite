@@ -73,7 +73,7 @@ export function SubmissionCard({
                 {isMine ? <Badge tone="muted">you</Badge> : null}
               </div>
               <div className="text-xs text-muted-foreground">
-                submitted {submittedAt}
+                Submitted {submittedAt}
                 {submission.location ? ` · ${submission.location}` : ""}
                 {submission.deathTime ? ` · ${submission.deathTime}` : ""}
               </div>
