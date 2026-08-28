@@ -1,5 +1,5 @@
+import Image from "next/image";
 import Link from "next/link";
-import { Shield } from "lucide-react";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -9,16 +9,17 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[520px] bg-grid-fade opacity-70"
       />
       <div className="w-full max-w-md">
-        <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <Link
-            href="/"
-            className="flex h-12 w-12 items-center justify-center rounded-md border border-primary/40 bg-gradient-to-br from-primary/25 to-primary/5 shadow-glow"
-          >
-            <Shield className="h-6 w-6 text-primary" strokeWidth={2.25} />
+        <div className="mb-8 flex flex-col items-center text-center">
+          <Link href="/" className="inline-flex" aria-label="One Class home">
+            <Image
+              src="/images/oc-logo.png"
+              alt="One Class Death Regear"
+              width={280}
+              height={64}
+              className="h-14 w-auto object-contain sm:h-16"
+              priority
+            />
           </Link>
-          <h1 className="font-display text-2xl font-bold tracking-[0.2em] text-gradient-gold">
-            ONE CLASS
-          </h1>
         </div>
         {children}
       </div>
