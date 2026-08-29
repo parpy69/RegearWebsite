@@ -12,7 +12,11 @@ import {
   type ExistingScreenshot,
   type ScreenshotSelection,
 } from "@/components/regear/screenshot-upload";
-import { VideoUpload } from "@/components/regear/video-upload";
+import {
+  OcBreakUpload,
+  type ExistingOcBreak,
+  type OcBreakSelection,
+} from "@/components/regear/video-upload";
 import {
   blobUploadsEnabled,
   uploadMediaViaBlob,
@@ -25,6 +29,8 @@ export interface SubmissionFormInitial {
   location?: string;
   deathTime?: string;
   existingScreenshots?: ExistingScreenshot[];
+  existingOcBreaks?: ExistingOcBreak[];
+  /** @deprecated use existingOcBreaks */
   existingVideoUrl?: string | null;
 }
 
@@ -53,8 +59,15 @@ export function SubmissionForm({
     keepIds: initialExisting.map((e) => e.id),
     newFiles: [],
   });
-  const [video, setVideo] = useState<File | null>(null);
-  const [videoCleared, setVideoCleared] = useState(false);
+  const initialOcBreaks: ExistingOcBreak[] =
+    initial?.existingOcBreaks ??
+    (initial?.existingVideoUrl
+      ? [{ id: "legacy", url: initial.existingVideoUrl }]
+      : []);
+  const [ocBreaks, setOcBreaks] = useState<OcBreakSelection>({
+    keepIds: initialOcBreaks.map((e) => e.id),
+    newFiles: [],
+  });
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [location, setLocation] = useState(initial?.location ?? "");
   const [deathTime, setDeathTime] = useState(initial?.deathTime ?? "");
@@ -99,11 +112,11 @@ export function SubmissionForm({
         location: location.trim() || null,
         deathTime: deathTime.trim() || null,
         keepScreenshotIds: screenshots.keepIds,
+        keepOcBreakIds: ocBreaks.keepIds,
       };
 
       const form = new FormData();
       form.append("metadata", JSON.stringify(isEdit ? metaEdit : metaCreate));
-      if (isEdit && videoCleared && !video) form.append("clearVideo", "true");
 
       const useBlob = blobUploadsEnabled();
       if (useBlob) {
@@ -111,21 +124,20 @@ export function SubmissionForm({
           const url = await uploadMediaViaBlob(f, "screenshots");
           form.append("screenshotUrl", url);
         }
-        if (video) {
-          const url = await uploadMediaViaBlob(video, "videos");
+        for (const f of ocBreaks.newFiles) {
+          const url = await uploadMediaViaBlob(f, "videos");
           form.append("videoUrl", url);
         }
       } else {
         for (const f of screenshots.newFiles) form.append("screenshot", f);
-        if (video) form.append("video", video);
+        for (const f of ocBreaks.newFiles) form.append("video", f);
 
-        // Without Blob, Vercel serverless caps the request body ~4.5 MB.
         let approxBytes = 0;
         for (const f of screenshots.newFiles) approxBytes += f.size;
-        if (video) approxBytes += video.size;
+        for (const f of ocBreaks.newFiles) approxBytes += f.size;
         if (approxBytes > 4 * 1024 * 1024) {
           setError(
-            `Upload too large (${(approxBytes / 1024 / 1024).toFixed(1)} MB). Enable Vercel Blob, or compress screenshots under ~4 MB total.`,
+            `Upload too large (${(approxBytes / 1024 / 1024).toFixed(1)} MB). Enable Vercel Blob, or compress under ~4 MB total.`,
           );
           return;
         }
@@ -241,12 +253,10 @@ export function SubmissionForm({
 
       <Card>
         <CardContent className="py-5">
-          <VideoUpload
-            file={video}
-            onFileChange={setVideo}
-            existingUrl={initial?.existingVideoUrl ?? null}
-            cleared={videoCleared}
-            onCleared={setVideoCleared}
+          <OcBreakUpload
+            existing={initialOcBreaks}
+            selection={ocBreaks}
+            onChange={setOcBreaks}
             disabled={submitting}
           />
         </CardContent>

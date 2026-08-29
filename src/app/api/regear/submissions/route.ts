@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { jsonError, jsonOk, withAuth } from "@/lib/api";
 import {
   createSubmission,
+  MAX_OC_BREAK_CLIPS,
   MAX_SCREENSHOTS_PER_SUBMISSION,
   submissionInclude,
   submissionMetadataSchema,
@@ -21,7 +22,8 @@ export const maxDuration = 60;
  *
  * Fields:
  *  - screenshot: File[]  (optional — PNG/JPEG/WEBP, ≤10 MB each; up to MAX)
- *  - video:      File    (optional — MP4/WEBM/GIF, ≤50 MB; ≤10s for video)
+ *  - video:      File[]  (optional — MP4/WEBM/GIF, ≤50 MB each; up to 3; ≤10s for video)
+ *  - videoUrl / screenshotUrl: pre-uploaded Blob ACL URLs (repeated)
  *  - metadata:   JSON string { categorySlug, date, items, notes?, location?, deathTime? }
  */
 export const POST = withAuth(async (req, { session }) => {
@@ -67,33 +69,42 @@ export const POST = withAuth(async (req, { session }) => {
     );
   }
 
-  const videoField = form.get("video");
-  const videoFile = videoField instanceof File && videoField.size > 0 ? videoField : null;
-  const preUploadedVideo =
-    typeof form.get("videoUrl") === "string" &&
-    String(form.get("videoUrl")).startsWith("/api/uploads/videos/")
-      ? String(form.get("videoUrl"))
-      : null;
+  const videoFiles = form
+    .getAll("video")
+    .filter((f): f is File => f instanceof File && f.size > 0);
+  const preUploadedVideos = form
+    .getAll("videoUrl")
+    .filter((u): u is string => typeof u === "string" && u.startsWith("/api/uploads/videos/"));
+
+  const totalClips = videoFiles.length + preUploadedVideos.length;
+  if (totalClips > MAX_OC_BREAK_CLIPS) {
+    return jsonError(
+      400,
+      `Too many OC-break clips (max ${MAX_OC_BREAK_CLIPS}).`,
+    );
+  }
 
   const savedScreenshotUrls: string[] = [...preUploadedScreenshots];
-  let savedVideo: { url: string } | null = preUploadedVideo
-    ? { url: preUploadedVideo }
-    : null;
+  const savedOcBreakUrls: string[] = [...preUploadedVideos];
   try {
     for (const shot of screenshots) {
       const saved = await saveScreenshot(shot);
       savedScreenshotUrls.push(saved.url);
     }
-    if (videoFile) savedVideo = await saveVideo(videoFile);
+    for (const clip of videoFiles) {
+      const saved = await saveVideo(clip);
+      savedOcBreakUrls.push(saved.url);
+    }
   } catch (err) {
-    // Roll back only files we uploaded in this request (not pre-registered blob URLs).
     for (const url of savedScreenshotUrls) {
       if (!preUploadedScreenshots.includes(url)) {
         await deleteByUrl(url).catch(() => {});
       }
     }
-    if (savedVideo && !preUploadedVideo) {
-      await deleteByUrl(savedVideo.url).catch(() => {});
+    for (const url of savedOcBreakUrls) {
+      if (!preUploadedVideos.includes(url)) {
+        await deleteByUrl(url).catch(() => {});
+      }
     }
     if (err instanceof UploadError) return jsonError(400, err.message);
     throw err;
@@ -105,7 +116,7 @@ export const POST = withAuth(async (req, { session }) => {
       submitterRole: session.user.role,
       meta: metaResult.data,
       screenshotUrls: savedScreenshotUrls,
-      ocBreakVideoUrl: savedVideo?.url ?? null,
+      ocBreakUrls: savedOcBreakUrls,
     });
     const withRelations = await prisma.regearSubmission.findUnique({
       where: { id: created.id },
@@ -113,14 +124,15 @@ export const POST = withAuth(async (req, { session }) => {
     });
     return jsonOk({ submission: withRelations }, 201);
   } catch (err) {
-    // Business-logic failure → clean up media uploaded in this request only.
     for (const url of savedScreenshotUrls) {
       if (!preUploadedScreenshots.includes(url)) {
         await deleteByUrl(url).catch(() => {});
       }
     }
-    if (savedVideo && !preUploadedVideo) {
-      await deleteByUrl(savedVideo.url).catch(() => {});
+    for (const url of savedOcBreakUrls) {
+      if (!preUploadedVideos.includes(url)) {
+        await deleteByUrl(url).catch(() => {});
+      }
     }
     if (err instanceof SubmissionError) return jsonError(err.status, err.message);
     throw err;
@@ -129,10 +141,6 @@ export const POST = withAuth(async (req, { session }) => {
 
 /**
  * GET /api/regear/submissions?threadId=<id>
- *
- * Auth required. Officers/admins receive every submission in the thread;
- * members receive only their own. This mirrors what the thread page renders,
- * so a member can't sidestep the UI to peek at teammates' regears.
  */
 export const GET = withAuth(async (req, { session }) => {
   const url = new URL(req.url);

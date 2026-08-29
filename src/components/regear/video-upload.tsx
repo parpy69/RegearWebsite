@@ -1,11 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Upload, X, Video as VideoIcon, Maximize2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Upload, X, Video as VideoIcon, Maximize2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/input";
-import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
-import { VIDEO_MAX_BYTES, VIDEO_MAX_DURATION_SEC } from "@/lib/upload-limits";
+import {
+  MediaLightbox,
+  useMediaLightbox,
+} from "@/components/regear/media-lightbox";
+import {
+  MAX_OC_BREAK_CLIPS,
+  VIDEO_MAX_BYTES,
+  VIDEO_MAX_DURATION_SEC,
+} from "@/lib/upload-limits";
 import { cn } from "@/lib/utils";
 
 const ACCEPTED = ["video/mp4", "video/webm", "image/gif"] as const;
@@ -20,62 +27,71 @@ function isGifUrl(url: string): boolean {
   return /\.gif(\?|#|$)/i.test(url);
 }
 
-interface VideoUploadProps {
-  file: File | null;
-  onFileChange: (file: File | null) => void;
-  /**
-   * URL of existing video for the submission (edit mode). Ignored when a
-   * new `file` is picked. If `cleared` is `true`, we ignore this URL and
-   * show the empty state — used to signal "delete the current video".
-   */
-  existingUrl?: string | null;
-  cleared?: boolean;
-  onCleared?: (cleared: boolean) => void;
+export interface ExistingOcBreak {
+  id: string;
+  url: string;
+}
+
+export interface OcBreakSelection {
+  keepIds: string[];
+  newFiles: File[];
+}
+
+interface OcBreakUploadProps {
+  existing?: ExistingOcBreak[];
+  selection: OcBreakSelection;
+  onChange: (next: OcBreakSelection) => void;
   disabled?: boolean;
+  max?: number;
+}
+
+interface Slot {
+  key: string;
+  kind: "existing" | "new";
+  previewUrl: string;
+  isGif: boolean;
+  label: string;
+  onRemove: () => void;
 }
 
 /**
- * OC-break clip uploader (MP4 / WEBM / GIF).
- *
- * Client-side guards:
- *   - MIME must be MP4, WEBM, or GIF
- *   - Size ≤ 50 MB
- *   - Duration ≤ 10 s for real videos (GIFs skip duration check)
+ * Multi-slot OC-break clip uploader (up to 3).
+ * Per file: MP4/WEBM/GIF · ≤50 MB · videos ≤10 s.
  */
-export function VideoUpload({
-  file,
-  onFileChange,
-  existingUrl,
-  cleared,
-  onCleared,
+export function OcBreakUpload({
+  existing = [],
+  selection,
+  onChange,
   disabled,
-}: VideoUploadProps) {
-  const [preview, setPreview] = useState<string | null>(null);
+  max = MAX_OC_BREAK_CLIPS,
+}: OcBreakUploadProps) {
   const [error, setError] = useState<string | null>(null);
-  const [validating, setValidating] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [validating, setValidating] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const lightbox = useMediaLightbox();
 
-  const previewIsGif =
-    (file ? isGifFile(file) : false) ||
-    (!file && existingUrl && !cleared ? isGifUrl(existingUrl) : false);
-
+  const newFileUrls = useMemo(
+    () => selection.newFiles.map((f) => URL.createObjectURL(f)),
+    [selection.newFiles],
+  );
   useEffect(() => {
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setPreview(url);
-      return () => URL.revokeObjectURL(url);
-    }
-    setPreview(cleared ? null : existingUrl ?? null);
-  }, [file, existingUrl, cleared]);
+    return () => {
+      for (const url of newFileUrls) URL.revokeObjectURL(url);
+    };
+  }, [newFileUrls]);
+
+  const currentCount = selection.keepIds.length + selection.newFiles.length;
+  const remaining = Math.max(0, max - currentCount);
+  const canAddMore = remaining > 0 && !disabled;
 
   const validate = useCallback((f: File): string | null => {
     const okType =
       (ACCEPTED as readonly string[]).includes(f.type) ||
       (!f.type && /\.gif$/i.test(f.name));
     if (!okType) return "Only MP4, WEBM, or GIF are allowed.";
-    if (f.size > MAX_BYTES) return `File too large (max ${MAX_BYTES / 1024 / 1024} MB).`;
+    if (f.size > MAX_BYTES)
+      return `File too large (max ${MAX_BYTES / 1024 / 1024} MB).`;
     if (f.size <= 0) return "File is empty.";
     return null;
   }, []);
@@ -90,181 +106,237 @@ export function VideoUpload({
       video.onloadedmetadata = () => {
         const d = video.duration;
         cleanup();
-        // Some browsers return Infinity for streams they can't seek — treat
-        // that as unreadable rather than a hard fail.
-        if (!Number.isFinite(d)) reject(new Error("unreadable duration"));
+        if (!Number.isFinite(d)) reject(new Error("unreadable"));
         else resolve(d);
       };
       video.onerror = () => {
         cleanup();
-        reject(new Error("unreadable duration"));
+        reject(new Error("unreadable"));
       };
     });
   }, []);
 
-  const handleFile = useCallback(
-    async (f: File | null) => {
+  const addFiles = useCallback(
+    async (files: File[]) => {
       setError(null);
-      if (!f) {
-        onFileChange(null);
-        return;
-      }
-      const err = validate(f);
-      if (err) {
-        setError(err);
-        return;
-      }
-      // GIFs have no reliable HTMLMediaElement duration — skip the 10s check.
-      if (!isGifFile(f)) {
-        setValidating(true);
-        try {
-          const duration = await readDuration(f);
-          if (duration > MAX_DURATION_SEC + 0.25) {
-            setError(
-              `Video is ${duration.toFixed(1)} s long — max ${MAX_DURATION_SEC} s.`,
-            );
-            return;
+      if (files.length === 0 || remaining <= 0) return;
+      const capped = files.slice(0, remaining);
+      const accepted: File[] = [];
+      setValidating(true);
+      try {
+        for (const f of capped) {
+          const err = validate(f);
+          if (err) {
+            setError(err);
+            continue;
           }
-        } catch {
-          setError(null);
-        } finally {
-          setValidating(false);
+          if (!isGifFile(f)) {
+            try {
+              const duration = await readDuration(f);
+              if (duration > MAX_DURATION_SEC + 0.25) {
+                setError(
+                  `${f.name} is ${duration.toFixed(1)} s — max ${MAX_DURATION_SEC} s.`,
+                );
+                continue;
+              }
+            } catch {
+              /* allow if metadata unreadable; size still capped */
+            }
+          }
+          accepted.push(f);
         }
+      } finally {
+        setValidating(false);
       }
-      onCleared?.(false);
-      onFileChange(f);
+      if (accepted.length === 0) return;
+      if (files.length > remaining) {
+        setError(`Max ${max} clips — extras were ignored.`);
+      }
+      onChange({
+        keepIds: selection.keepIds,
+        newFiles: [...selection.newFiles, ...accepted],
+      });
     },
-    [onFileChange, onCleared, readDuration, validate],
+    [remaining, validate, readDuration, onChange, selection, max],
   );
 
-  const showEmpty = !preview;
+  const slots: Slot[] = [];
+  for (const id of selection.keepIds) {
+    const row = existing.find((e) => e.id === id);
+    if (!row) continue;
+    slots.push({
+      key: `ex-${id}`,
+      kind: "existing",
+      previewUrl: row.url,
+      isGif: isGifUrl(row.url),
+      label: "Existing clip",
+      onRemove: () =>
+        onChange({
+          keepIds: selection.keepIds.filter((k) => k !== id),
+          newFiles: selection.newFiles,
+        }),
+    });
+  }
+  selection.newFiles.forEach((f, idx) => {
+    slots.push({
+      key: `new-${idx}-${f.name}`,
+      kind: "new",
+      previewUrl: newFileUrls[idx] ?? "",
+      isGif: isGifFile(f),
+      label: f.name,
+      onRemove: () =>
+        onChange({
+          keepIds: selection.keepIds,
+          newFiles: selection.newFiles.filter((_, i) => i !== idx),
+        }),
+    });
+  });
+
+  const gallery = slots.map((s) => ({
+    url: s.previewUrl,
+    kind: (s.isGif ? "image" : "video") as "image" | "video",
+    alt: s.label,
+  }));
 
   return (
     <div className="space-y-2">
-      <Label htmlFor="video" hint="MP4 / WEBM / GIF · ≤10 s (video) · ≤50 MB · Optional">
-        OC break clip
+      <Label
+        htmlFor="oc-break"
+        hint={`MP4 / WEBM / GIF · ≤10 s (video) · ≤50 MB each · up to ${max} · Optional`}
+      >
+        OC break clips
       </Label>
+
       <div
         className={cn(
-          "relative flex flex-col items-center justify-center overflow-hidden rounded-md border border-dashed transition-colors",
-          "min-h-[180px] cursor-pointer bg-surface/40",
-          dragOver
-            ? "border-primary/70 bg-primary/5"
-            : "border-border hover:border-primary/50 hover:bg-surface/70",
+          "space-y-3 rounded-md border border-dashed bg-surface/40 p-3",
+          dragOver ? "border-primary/70 bg-primary/5" : "border-border",
           disabled && "pointer-events-none opacity-60",
         )}
-        onClick={() => inputRef.current?.click()}
         onDragOver={(e) => {
           e.preventDefault();
-          setDragOver(true);
+          if (canAddMore) setDragOver(true);
         }}
         onDragLeave={() => setDragOver(false)}
         onDrop={(e) => {
           e.preventDefault();
           setDragOver(false);
-          const f = e.dataTransfer.files?.[0];
-          if (f) void handleFile(f);
+          if (!canAddMore) return;
+          void addFiles(Array.from(e.dataTransfer.files ?? []));
         }}
       >
         <input
           ref={inputRef}
-          id="video"
+          id="oc-break"
           type="file"
           accept={[...ACCEPTED, ".gif"].join(",")}
-          disabled={disabled}
+          disabled={disabled || !canAddMore}
+          multiple
           className="sr-only"
-          onChange={(e) => void handleFile(e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            void addFiles(Array.from(e.target.files ?? []));
+            if (inputRef.current) inputRef.current.value = "";
+          }}
         />
-        {showEmpty ? (
-          <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
+
+        {slots.length === 0 ? (
+          <button
+            type="button"
+            disabled={!canAddMore || validating}
+            onClick={() => inputRef.current?.click()}
+            className="flex w-full flex-col items-center gap-2 px-6 py-8 text-center"
+          >
             <VideoIcon className="h-8 w-8 text-muted-foreground" aria-hidden />
             <div className="text-sm font-medium text-foreground">
-              Add an OC break clip (optional)
+              Add OC break clips (optional)
             </div>
             <div className="text-xs text-muted-foreground">
-              GIF, MP4, or WEBM · videos up to 10 seconds · max 50 MB.
+              Up to {max} · GIF / MP4 / WEBM · {MAX_BYTES / 1024 / 1024} MB each
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mt-2"
-              loading={validating}
-              onClick={(e) => {
-                e.stopPropagation();
-                inputRef.current?.click();
-              }}
-            >
+            <Button type="button" variant="outline" size="sm" className="mt-2" loading={validating}>
               <Upload className="h-4 w-4" />
-              Choose file
+              Choose files
             </Button>
-          </div>
+          </button>
         ) : (
-          <>
-            {previewIsGif ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={preview!}
-                alt="OC break GIF preview"
-                className="max-h-[320px] w-full object-contain bg-black"
-              />
-            ) : (
-              <video
-                src={preview!}
-                controls
-                playsInline
-                className="max-h-[320px] w-full bg-black"
-              />
-            )}
-            <button
-              type="button"
-              aria-label="View full size"
-              onClick={(e) => {
-                e.stopPropagation();
-                lightbox.open({
-                  url: preview!,
-                  kind: previewIsGif ? "image" : "video",
-                });
-              }}
-              className="absolute left-2 top-2 rounded-full bg-black/70 p-1.5 text-white hover:bg-black/85"
-            >
-              <Maximize2 className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (file) {
-                  onFileChange(null);
-                  if (inputRef.current) inputRef.current.value = "";
-                } else {
-                  onCleared?.(true);
-                }
-              }}
-              aria-label="Remove clip"
-              className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white hover:bg-black/85"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {slots.map((slot, idx) => (
+              <div
+                key={slot.key}
+                className="relative overflow-hidden rounded-md border border-border bg-black"
+              >
+                {slot.isGif ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={slot.previewUrl}
+                    alt={slot.label}
+                    className="aspect-video w-full object-contain"
+                  />
+                ) : (
+                  <video
+                    src={slot.previewUrl}
+                    className="aspect-video w-full object-contain"
+                    muted
+                    playsInline
+                    preload="metadata"
+                  />
+                )}
+                <button
+                  type="button"
+                  aria-label="View full size"
+                  onClick={() => lightbox.openGallery(gallery, idx)}
+                  className="absolute left-1.5 top-1.5 rounded-full bg-black/70 p-1 text-white hover:bg-black/85"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Remove clip"
+                  onClick={slot.onRemove}
+                  className="absolute right-1.5 top-1.5 rounded-full bg-black/70 p-1 text-white hover:bg-black/85"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+            {canAddMore ? (
+              <button
+                type="button"
+                disabled={validating}
+                onClick={() => inputRef.current?.click()}
+                className="flex min-h-[100px] flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border bg-surface/40 text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground"
+              >
+                <Plus className="h-5 w-5" />
+                Add more ({remaining} left)
+              </button>
+            ) : null}
+          </div>
         )}
       </div>
+
       {error ? (
         <p className="text-xs text-destructive">{error}</p>
-      ) : file ? (
+      ) : currentCount === 0 ? (
         <p className="text-xs text-muted-foreground">
-          {file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB
+          Optional — up to {max} clips for the OC break.
         </p>
-      ) : existingUrl && !cleared ? (
+      ) : (
         <p className="text-xs text-muted-foreground">
-          Existing clip kept. Choose a new file to replace, or remove it.
+          {currentCount} attached · {remaining} slot
+          {remaining === 1 ? "" : "s"} remaining
         </p>
-      ) : cleared ? (
-        <p className="text-xs text-warning">
-          Existing clip will be removed on save.
-        </p>
-      ) : null}
-      <MediaLightbox media={lightbox.media} onClose={lightbox.close} />
+      )}
+      <MediaLightbox
+        media={lightbox.media}
+        onClose={lightbox.close}
+        onPrev={lightbox.total > 1 ? lightbox.prev : undefined}
+        onNext={lightbox.total > 1 ? lightbox.next : undefined}
+        index={lightbox.index}
+        total={lightbox.total}
+      />
     </div>
   );
 }
+
+/** @deprecated Use OcBreakUpload — kept so old imports don't break mid-refactor. */
+export { OcBreakUpload as VideoUpload };

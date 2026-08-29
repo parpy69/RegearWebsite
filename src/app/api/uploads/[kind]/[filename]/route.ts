@@ -62,6 +62,7 @@ export const GET = withSession<Ctx>(async (_req, { session, params }) => {
         OR: [
           { ocBreakVideoUrl: urlToMatch },
           { screenshots: { some: { url: urlToMatch } } },
+          { ocBreakClips: { some: { url: urlToMatch } } },
         ],
       },
       select: { id: true, submitterId: true },

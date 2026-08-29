@@ -9,6 +9,7 @@ import { OfficerReviewBar } from "@/components/regear/officer-review-bar";
 import {
   formatReviewActionBy,
   formatSubmissionStatusLabel,
+  ocBreakClipsForDisplay,
   type SubmissionWithRelations,
 } from "@/lib/submissions";
 import { cn } from "@/lib/utils";
@@ -104,24 +105,27 @@ export function SubmissionCard({
                     : `Screenshots (${submission.screenshots.length})`}
                 </button>
               ) : null}
-              {submission.ocBreakVideoUrl ? (
+              {ocBreakClipsForDisplay(submission).map((clip, i, all) => (
                 <button
+                  key={clip.id}
                   type="button"
                   onClick={() =>
                     lightbox.open({
-                      url: submission.ocBreakVideoUrl!,
-                      kind: /\.gif(\?|#|$)/i.test(submission.ocBreakVideoUrl!)
-                        ? "image"
-                        : "video",
+                      url: clip.url,
+                      kind: /\.gif(\?|#|$)/i.test(clip.url) ? "image" : "video",
                     })
                   }
                   className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
-                  aria-label="Play OC break video"
+                  aria-label={
+                    all.length > 1
+                      ? `Play OC break clip ${i + 1}`
+                      : "Play OC break video"
+                  }
                 >
                   <VideoIcon className="h-3.5 w-3.5" />
-                  OC break
+                  {all.length > 1 ? `OC break ${i + 1}` : "OC break"}
                 </button>
-              ) : null}
+              ))}
               {canEdit && editHref ? (
                 <Link
                   href={editHref}

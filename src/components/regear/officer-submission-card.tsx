@@ -22,6 +22,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import {
   formatReviewActionBy,
+  ocBreakClipsForDisplay,
   type SubmissionWithRelations,
 } from "@/lib/submissions";
 
@@ -300,23 +301,22 @@ export function OfficerSubmissionCard({
                     );
                   })
                 : null}
-              {submission.ocBreakVideoUrl ? (
+              {ocBreakClipsForDisplay(submission).map((clip, i, all) => (
                 <button
+                  key={clip.id}
                   type="button"
                   onClick={() =>
                     lightbox.open({
-                      url: submission.ocBreakVideoUrl!,
-                      kind: /\.gif(\?|#|$)/i.test(submission.ocBreakVideoUrl!)
-                        ? "image"
-                        : "video",
+                      url: clip.url,
+                      kind: /\.gif(\?|#|$)/i.test(clip.url) ? "image" : "video",
                     })
                   }
                   className="inline-flex h-8 items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
                 >
                   <VideoIcon className="h-3.5 w-3.5" />
-                  OC break
+                  {all.length > 1 ? `OC break ${i + 1}` : "OC break"}
                 </button>
-              ) : null}
+              ))}
             </div>
           </header>
 
@@ -443,7 +443,13 @@ export function OfficerSubmissionCard({
                         {submission.items.length === 1 ? "" : "s"} and{" "}
                         {submission.screenshots.length} screenshot
                         {submission.screenshots.length === 1 ? "" : "s"}
-                        {submission.ocBreakVideoUrl ? " + video" : ""}. The tally will
+                        {(() => {
+                          const n = ocBreakClipsForDisplay(submission).length;
+                          return n > 0
+                            ? ` + ${n} OC break clip${n === 1 ? "" : "s"}`
+                            : "";
+                        })()}
+                        . The tally will
                         recompute immediately. This cannot be undone.
                       </>
                     ),

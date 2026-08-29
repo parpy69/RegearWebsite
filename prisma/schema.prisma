@@ -263,9 +263,9 @@ model RegearSubmission {
   // players who died more than once in the same CTA can attach every proof
   // shot to a single submission.
   screenshots     SubmissionScreenshot[]
-  // Optional short clip of the OC break moment. Served via
-  // /api/uploads/videos/<file>. Enforced to ≤10s in the client + a size cap
-  // on the server.
+  /// Optional OC-break clips (MP4/WEBM/GIF), up to 3. Served via /api/uploads/videos/.
+  ocBreakClips    SubmissionOcBreakClip[]
+  /// @deprecated Prefer `ocBreakClips`. Kept so existing rows/URLs stay valid until migrated.
   ocBreakVideoUrl String?
 
   // Every submission belongs to exactly one daily thread.
@@ -302,6 +302,18 @@ model SubmissionScreenshot {
   // render in upload order without relying on createdAt ties.
   sortOrder    Int               @default(0)
   createdAt    DateTime          @default(now())
+
+  @@index([submissionId, sortOrder])
+}
+
+/** Optional OC-break proof clips attached to a regear submission (max 3). */
+model SubmissionOcBreakClip {
+  id           String           @id @default(cuid())
+  submission   RegearSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  submissionId String
+  url          String           @unique
+  sortOrder    Int              @default(0)
+  createdAt    DateTime         @default(now())
 
   @@index([submissionId, sortOrder])
 }

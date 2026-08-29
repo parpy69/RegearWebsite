@@ -18,6 +18,9 @@ import { getOrCreateThread, findThread } from "@/lib/threads";
 import { getItemsByIds } from "@/lib/items";
 import { canModifySubmission, hasAtLeastRole, type Role } from "@/lib/permissions";
 import { userCanAccessCategory } from "@/lib/category-access";
+import { MAX_OC_BREAK_CLIPS } from "@/lib/upload-limits";
+
+export { MAX_OC_BREAK_CLIPS };
 
 // -----------------------------------------------------------------------------
 // Validation schemas — reused by API + tests
@@ -126,6 +129,8 @@ export const submissionUpdateSchema = z.object({
   location: z.string().max(MAX_LOCATION_LENGTH).optional().nullable(),
   deathTime: z.string().max(MAX_TIME_LENGTH).optional().nullable(),
   keepScreenshotIds: z.array(z.string().min(1)).max(MAX_SCREENSHOTS_PER_SUBMISSION).optional(),
+  /** Surviving OC-break clip ids after edit; omit to leave clips unchanged. */
+  keepOcBreakIds: z.array(z.string().min(1)).max(MAX_OC_BREAK_CLIPS).optional(),
 });
 export type SubmissionUpdateInput = z.infer<typeof submissionUpdateSchema>;
 
@@ -183,13 +188,15 @@ export interface CreateSubmissionArgs {
   meta: SubmissionMetadataInput;
   /** Death screenshot URLs (optional). Up to MAX_SCREENSHOTS_PER_SUBMISSION. */
   screenshotUrls: string[];
-  ocBreakVideoUrl?: string | null;
+  /** OC-break clip URLs (optional). Up to MAX_OC_BREAK_CLIPS. */
+  ocBreakUrls?: string[];
 }
 
 export async function createSubmission(
   args: CreateSubmissionArgs,
 ): Promise<RegearSubmission> {
-  const { meta, submitterId, submitterRole, screenshotUrls, ocBreakVideoUrl } = args;
+  const { meta, submitterId, submitterRole, screenshotUrls, ocBreakUrls = [] } =
+    args;
   const date = parseDateOnly(meta.date);
   if (!date) throw new SubmissionError(400, "Invalid date.");
 
@@ -200,6 +207,15 @@ export async function createSubmission(
     throw new SubmissionError(
       400,
       `Too many screenshots (max ${MAX_SCREENSHOTS_PER_SUBMISSION}).`,
+    );
+  }
+  if (!Array.isArray(ocBreakUrls)) {
+    throw new SubmissionError(400, "Invalid OC-break list.");
+  }
+  if (ocBreakUrls.length > MAX_OC_BREAK_CLIPS) {
+    throw new SubmissionError(
+      400,
+      `Too many OC-break clips (max ${MAX_OC_BREAK_CLIPS}).`,
     );
   }
 
@@ -233,7 +249,8 @@ export async function createSubmission(
       data: {
         submitterId,
         regearThreadId: threadResult.thread.id,
-        ocBreakVideoUrl: ocBreakVideoUrl ?? null,
+        // Legacy mirror of first clip for older readers / ACL fallbacks.
+        ocBreakVideoUrl: ocBreakUrls[0] ?? null,
         notes: meta.notes ?? null,
         location: meta.location ?? null,
         deathTime: meta.deathTime ?? null,
@@ -252,6 +269,15 @@ export async function createSubmission(
               screenshots: {
                 createMany: {
                   data: screenshotUrls.map((url, i) => ({ url, sortOrder: i })),
+                },
+              },
+            }
+          : {}),
+        ...(ocBreakUrls.length > 0
+          ? {
+              ocBreakClips: {
+                createMany: {
+                  data: ocBreakUrls.map((url, i) => ({ url, sortOrder: i })),
                 },
               },
             }
@@ -297,11 +323,27 @@ export const submissionInclude = {
   screenshots: {
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   },
+  ocBreakClips: {
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+  },
 } satisfies Prisma.RegearSubmissionInclude;
 
 export type SubmissionWithRelations = Prisma.RegearSubmissionGetPayload<{
   include: typeof submissionInclude;
 }>;
+
+/** Prefer clip rows; fall back to legacy single `ocBreakVideoUrl`. */
+export function ocBreakClipsForDisplay(
+  submission: Pick<SubmissionWithRelations, "ocBreakClips" | "ocBreakVideoUrl">,
+): Array<{ id: string; url: string }> {
+  if (submission.ocBreakClips.length > 0) {
+    return submission.ocBreakClips.map((c) => ({ id: c.id, url: c.url }));
+  }
+  if (submission.ocBreakVideoUrl) {
+    return [{ id: "legacy", url: submission.ocBreakVideoUrl }];
+  }
+  return [];
+}
 
 export async function getSubmissionById(
   id: string,
@@ -340,26 +382,28 @@ export interface UpdateSubmissionArgs {
    * for cleaning up the bytes if the DB write throws.
    */
   newScreenshotUrls?: string[];
-  /** `undefined` = no change, `null` = clear, string = replace. */
-  newVideoUrl?: string | null;
+  /** Newly uploaded OC-break clip URLs to append (with keepOcBreakIds). */
+  newOcBreakUrls?: string[];
 }
 
-/** URLs of screenshot files that were dropped and now need cleanup on disk. */
+/** URLs of media files that were dropped and now need cleanup on disk. */
 export interface UpdateResult {
   submission: SubmissionWithRelations;
   removedScreenshotUrls: string[];
+  removedOcBreakUrls: string[];
 }
 
 export async function updateSubmission(
   args: UpdateSubmissionArgs,
 ): Promise<UpdateResult> {
-  const { id, actor, patch, newScreenshotUrls, newVideoUrl } = args;
+  const { id, actor, patch, newScreenshotUrls, newOcBreakUrls } = args;
   const existing = await prisma.regearSubmission.findUnique({
     where: { id },
     select: {
       id: true,
       submitterId: true,
       status: true,
+      ocBreakVideoUrl: true,
       regearThread: {
         select: {
           id: true,
@@ -369,6 +413,7 @@ export async function updateSubmission(
         },
       },
       screenshots: { select: { id: true, url: true, sortOrder: true } },
+      ocBreakClips: { select: { id: true, url: true, sortOrder: true } },
     },
   });
   if (!existing) throw new SubmissionError(404, "Submission not found.");
@@ -440,14 +485,55 @@ export async function updateSubmission(
     );
   }
 
+  // OC-break clips — same keep/append semantics as screenshots.
+  // Legacy single URL is treated as a virtual clip with id "legacy".
+  const legacyClip =
+    existing.ocBreakClips.length === 0 && existing.ocBreakVideoUrl
+      ? [{ id: "legacy", url: existing.ocBreakVideoUrl, sortOrder: 0 }]
+      : [];
+  const existingClips =
+    existing.ocBreakClips.length > 0 ? existing.ocBreakClips : legacyClip;
+
+  const keepClipIds =
+    patch.keepOcBreakIds !== undefined
+      ? new Set(patch.keepOcBreakIds)
+      : null;
+  const clipSurvivors = keepClipIds
+    ? existingClips.filter((c) => keepClipIds.has(c.id))
+    : existingClips;
+  if (keepClipIds) {
+    for (const wantedId of keepClipIds) {
+      if (!existingClips.some((c) => c.id === wantedId)) {
+        throw new SubmissionError(400, `Unknown OC-break clip id: ${wantedId}`);
+      }
+    }
+  }
+  const removedClips = existingClips.filter(
+    (c) => !clipSurvivors.some((k) => k.id === c.id),
+  );
+  const clipAdditions = newOcBreakUrls ?? [];
+  const finalClipCount = clipSurvivors.length + clipAdditions.length;
+  if (finalClipCount > MAX_OC_BREAK_CLIPS) {
+    throw new SubmissionError(
+      400,
+      `Too many OC-break clips (max ${MAX_OC_BREAK_CLIPS}).`,
+    );
+  }
+
+  const managingClips =
+    keepClipIds !== null || clipAdditions.length > 0;
+
   const nextSortStart = survivors.reduce(
     (m, s) => Math.max(m, s.sortOrder),
+    -1,
+  );
+  const nextClipSortStart = clipSurvivors.reduce(
+    (m, c) => Math.max(m, c.sortOrder),
     -1,
   );
 
   const submission = await prisma.$transaction(async (tx) => {
     if (patch.items) {
-      // Replace items wholesale — simplest correct semantics.
       await tx.submissionItem.deleteMany({ where: { submissionId: id } });
       await tx.submissionItem.createMany({
         data: patch.items.map((it) => ({
@@ -474,6 +560,52 @@ export async function updateSubmission(
       });
     }
 
+    if (managingClips) {
+      // Drop removed real clip rows (not the virtual "legacy" id).
+      const removeRealIds = removedClips
+        .map((c) => c.id)
+        .filter((cid) => cid !== "legacy");
+      if (removeRealIds.length > 0) {
+        await tx.submissionOcBreakClip.deleteMany({
+          where: { id: { in: removeRealIds } },
+        });
+      }
+      // If legacy URL was dropped or we're rewriting clips, clear the column.
+      const keepLegacy = clipSurvivors.some((c) => c.id === "legacy");
+      if (existing.ocBreakVideoUrl && !keepLegacy) {
+        // legacy cleared via column update below
+      }
+      if (clipAdditions.length > 0) {
+        await tx.submissionOcBreakClip.createMany({
+          data: clipAdditions.map((url, i) => ({
+            submissionId: id,
+            url,
+            sortOrder: nextClipSortStart + 1 + i,
+          })),
+        });
+      }
+      // If we had only legacy and still keeping it, materialize into a row
+      // so future edits use real ids.
+      if (keepLegacy && existing.ocBreakVideoUrl) {
+        const already = await tx.submissionOcBreakClip.findFirst({
+          where: { submissionId: id, url: existing.ocBreakVideoUrl },
+        });
+        if (!already) {
+          await tx.submissionOcBreakClip.create({
+            data: {
+              submissionId: id,
+              url: existing.ocBreakVideoUrl,
+              sortOrder: 0,
+            },
+          });
+        }
+      }
+    }
+
+    const finalFirstUrl = managingClips
+      ? clipSurvivors[0]?.url ?? clipAdditions[0] ?? null
+      : undefined;
+
     return tx.regearSubmission.update({
       where: { id },
       data: {
@@ -481,13 +613,17 @@ export async function updateSubmission(
         ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
         ...(patch.location !== undefined ? { location: patch.location } : {}),
         ...(patch.deathTime !== undefined ? { deathTime: patch.deathTime } : {}),
-        ...(newVideoUrl !== undefined ? { ocBreakVideoUrl: newVideoUrl } : {}),
+        ...(managingClips ? { ocBreakVideoUrl: finalFirstUrl } : {}),
       },
       include: submissionInclude,
     });
   });
 
-  return { submission, removedScreenshotUrls: removed.map((r) => r.url) };
+  return {
+    submission,
+    removedScreenshotUrls: removed.map((r) => r.url),
+    removedOcBreakUrls: removedClips.map((c) => c.url),
+  };
 }
 
 // -----------------------------------------------------------------------------
@@ -581,7 +717,7 @@ export interface DeleteSubmissionArgs {
 
 export interface DeletedMedia {
   screenshotUrls: string[];
-  ocBreakVideoUrl: string | null;
+  ocBreakUrls: string[];
 }
 
 /**
@@ -599,6 +735,7 @@ export async function deleteSubmission(
       status: true,
       regearThread: { select: { isLocked: true } },
       screenshots: { select: { url: true } },
+      ocBreakClips: { select: { url: true } },
       ocBreakVideoUrl: true,
     },
   });
@@ -616,9 +753,16 @@ export async function deleteSubmission(
   }
 
   await prisma.regearSubmission.delete({ where: { id } });
+  const clipUrls = existing.ocBreakClips.map((c) => c.url);
+  if (
+    existing.ocBreakVideoUrl &&
+    !clipUrls.includes(existing.ocBreakVideoUrl)
+  ) {
+    clipUrls.push(existing.ocBreakVideoUrl);
+  }
   return {
     screenshotUrls: existing.screenshots.map((s) => s.url),
-    ocBreakVideoUrl: existing.ocBreakVideoUrl,
+    ocBreakUrls: clipUrls,
   };
 }
 

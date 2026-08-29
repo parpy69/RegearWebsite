@@ -6,7 +6,11 @@ import { requireActiveSession } from "@/lib/auth";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
 import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
 import { userCanAccessCategorySlug } from "@/lib/category-access";
-import { getSubmissionById, formatSubmissionStatusLabel } from "@/lib/submissions";
+import {
+  formatSubmissionStatusLabel,
+  getSubmissionById,
+  ocBreakClipsForDisplay,
+} from "@/lib/submissions";
 import { canModifySubmission, hasAtLeastRole } from "@/lib/permissions";
 import { PageHeader } from "@/components/ui/container";
 import { SubmissionForm } from "@/components/regear/submission-form";
@@ -121,7 +125,7 @@ export default async function EditSubmissionPage({
             id: s.id,
             url: s.url,
           })),
-          existingVideoUrl: submission.ocBreakVideoUrl,
+          existingOcBreaks: ocBreakClipsForDisplay(submission),
         }}
       />
     </div>

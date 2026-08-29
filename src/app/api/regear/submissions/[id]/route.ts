@@ -4,6 +4,7 @@ import {
   submissionUpdateSchema,
   updateSubmission,
   deleteSubmission,
+  MAX_OC_BREAK_CLIPS,
   MAX_SCREENSHOTS_PER_SUBMISSION,
   SubmissionError,
 } from "@/lib/submissions";
@@ -15,10 +16,6 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/**
- * GET /api/regear/submissions/[id]
- * Auth required. Submitter + officers/admins may view.
- */
 export const GET = withAuth<Ctx>(async (_req, { session, params }) => {
   const { id } = await params;
   const submission = await getSubmissionById(id);
@@ -38,16 +35,8 @@ export const GET = withAuth<Ctx>(async (_req, { session, params }) => {
 /**
  * PATCH /api/regear/submissions/[id]
  *
- *   - multipart: `metadata` JSON, plus:
- *       - `screenshot` (repeated, optional) — new files to append.
- *         `metadata.keepScreenshotIds` (optional) — ids to retain; anything
- *         not listed is deleted. Omit to keep the current set unchanged.
- *       - `video` (optional) — replaces the OC break clip.
- *       - `clearVideo=true` — drops the OC break clip.
- *   - json:      { date?, items?, notes?, location?, deathTime?, keepScreenshotIds?, clearVideo? }
- *
- * Owner may edit while PENDING (including moving to another CTA day);
- * officers may edit anytime and move any ticket to another day.
+ * multipart `metadata` JSON may include keepScreenshotIds / keepOcBreakIds.
+ * New files: `screenshot` / `video` (repeated), or Blob `screenshotUrl` / `videoUrl`.
  */
 export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
   const { id } = await params;
@@ -57,8 +46,8 @@ export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
   const contentType = req.headers.get("content-type") ?? "";
   let patchJson: unknown;
   const newScreenshotFiles: File[] = [];
-  let newVideoFile: File | null = null;
-  let clearVideo = false;
+  const newVideoFiles: File[] = [];
+  const preUploadedVideos: string[] = [];
 
   if (contentType.startsWith("multipart/form-data")) {
     let form: FormData;
@@ -77,18 +66,19 @@ export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
     for (const s of form.getAll("screenshot")) {
       if (s instanceof File && s.size > 0) newScreenshotFiles.push(s);
     }
-    const v = form.get("video");
-    if (v instanceof File && v.size > 0) newVideoFile = v;
-    if (form.get("clearVideo") === "true") clearVideo = true;
+    for (const v of form.getAll("video")) {
+      if (v instanceof File && v.size > 0) newVideoFiles.push(v);
+    }
+    for (const u of form.getAll("videoUrl")) {
+      if (typeof u === "string" && u.startsWith("/api/uploads/videos/")) {
+        preUploadedVideos.push(u);
+      }
+    }
   } else {
     try {
       patchJson = await req.json();
     } catch {
       return jsonError(400, "Expected JSON body.");
-    }
-    if (patchJson && typeof patchJson === "object" && "clearVideo" in patchJson) {
-      clearVideo = Boolean((patchJson as Record<string, unknown>).clearVideo);
-      delete (patchJson as Record<string, unknown>).clearVideo;
     }
   }
 
@@ -105,56 +95,56 @@ export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
       `Too many screenshots in one request (max ${MAX_SCREENSHOTS_PER_SUBMISSION}).`,
     );
   }
+  if (newVideoFiles.length + preUploadedVideos.length > MAX_OC_BREAK_CLIPS) {
+    return jsonError(
+      400,
+      `Too many OC-break clips in one request (max ${MAX_OC_BREAK_CLIPS}).`,
+    );
+  }
 
   const newScreenshotUrls: string[] = [];
-  let newVideoUrl: string | null | undefined;
-  const previousVideoUrl =
-    newVideoFile || clearVideo ? existing.ocBreakVideoUrl : null;
+  const newOcBreakUrls: string[] = [...preUploadedVideos];
 
   try {
     for (const shot of newScreenshotFiles) {
       const saved = await saveScreenshot(shot);
       newScreenshotUrls.push(saved.url);
     }
-    if (newVideoFile) {
-      const saved = await saveVideo(newVideoFile);
-      newVideoUrl = saved.url;
-    } else if (clearVideo) {
-      newVideoUrl = null;
+    for (const clip of newVideoFiles) {
+      const saved = await saveVideo(clip);
+      newOcBreakUrls.push(saved.url);
     }
   } catch (err) {
     for (const url of newScreenshotUrls) await deleteByUrl(url).catch(() => {});
-    if (typeof newVideoUrl === "string") await deleteByUrl(newVideoUrl).catch(() => {});
+    for (const url of newOcBreakUrls) {
+      if (!preUploadedVideos.includes(url)) await deleteByUrl(url).catch(() => {});
+    }
     if (err instanceof UploadError) return jsonError(400, err.message);
     throw err;
   }
 
   try {
-    const { submission, removedScreenshotUrls } = await updateSubmission({
-      id,
-      actor: { id: session.user.id, role: session.user.role },
-      patch: parsed.data,
-      newScreenshotUrls,
-      newVideoUrl,
-    });
+    const { submission, removedScreenshotUrls, removedOcBreakUrls } =
+      await updateSubmission({
+        id,
+        actor: { id: session.user.id, role: session.user.role },
+        patch: parsed.data,
+        newScreenshotUrls,
+        newOcBreakUrls,
+      });
     for (const url of removedScreenshotUrls) await deleteByUrl(url).catch(() => {});
-    if (previousVideoUrl) await deleteByUrl(previousVideoUrl).catch(() => {});
+    for (const url of removedOcBreakUrls) await deleteByUrl(url).catch(() => {});
     return jsonOk({ submission });
   } catch (err) {
-    // Update rejected — roll back any bytes we just wrote.
     for (const url of newScreenshotUrls) await deleteByUrl(url).catch(() => {});
-    if (typeof newVideoUrl === "string") await deleteByUrl(newVideoUrl).catch(() => {});
+    for (const url of newOcBreakUrls) {
+      if (!preUploadedVideos.includes(url)) await deleteByUrl(url).catch(() => {});
+    }
     if (err instanceof SubmissionError) return jsonError(err.status, err.message);
     throw err;
   }
 });
 
-/**
- * DELETE /api/regear/submissions/[id]
- *
- * Submitter may delete their own submission while it's still PENDING.
- * Officers/admins may delete any submission. Storage cleanup follows.
- */
 export const DELETE = withAuth<Ctx>(async (_req, { session, params }) => {
   const { id } = await params;
   try {
@@ -163,7 +153,7 @@ export const DELETE = withAuth<Ctx>(async (_req, { session, params }) => {
       actor: { id: session.user.id, role: session.user.role },
     });
     for (const url of media.screenshotUrls) await deleteByUrl(url).catch(() => {});
-    if (media.ocBreakVideoUrl) await deleteByUrl(media.ocBreakVideoUrl).catch(() => {});
+    for (const url of media.ocBreakUrls) await deleteByUrl(url).catch(() => {});
     return jsonOk({ ok: true });
   } catch (err) {
     if (err instanceof SubmissionError) return jsonError(err.status, err.message);
