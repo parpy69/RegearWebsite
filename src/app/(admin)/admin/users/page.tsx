@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { UserRole, UserStatus } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -20,6 +21,7 @@ import { UserIgnEdit } from "@/components/admin/user-ign-edit";
 import { UserKickButton } from "@/components/admin/user-kick-button";
 import { UserCategoryRoles } from "@/components/admin/user-category-roles";
 import { UserChestEdit } from "@/components/admin/user-chest-edit";
+import { UserStatusFilter } from "@/components/admin/user-status-filter";
 
 export const metadata: Metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
@@ -42,17 +44,30 @@ const toneByStatus: Record<
   REMOVED: "destructive",
 };
 
+const STATUS_FILTERS = new Set<string>(Object.values(UserStatus));
+
 /**
  * Roster + thread-role assignment.
  * OFFICER+ can set category (thread) roles.
  * ADMIN+ can also change guild role / status / kick.
  */
-export default async function UsersPage() {
+export default async function UsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
   const { user: actor } = await requireMinRole(UserRole.OFFICER);
   const isAdminStaff = hasAtLeastRole(actor.role, "ADMIN");
 
+  const raw = await searchParams;
+  const statusFilter =
+    raw.status && STATUS_FILTERS.has(raw.status)
+      ? (raw.status as UserStatus)
+      : null;
+
   const [users, categories] = await Promise.all([
     prisma.user.findMany({
+      where: statusFilter ? { status: statusFilter } : undefined,
       orderBy: [{ status: "asc" }, { role: "desc" }, { createdAt: "asc" }],
       select: {
         id: true,
@@ -75,13 +90,17 @@ export default async function UsersPage() {
       })
     : 0;
 
-  const pendingCount = users.filter((u) => u.status === UserStatus.PENDING).length;
+  const pendingCount = statusFilter
+    ? 0
+    : users.filter((u) => u.status === UserStatus.PENDING).length;
 
   const categoryOptions = categories.map((c) => ({
     id: c.id,
     slug: c.slug,
     name: c.name,
   }));
+
+  const filterValue = statusFilter ?? "all";
 
   return (
     <div className="space-y-6">
@@ -129,10 +148,24 @@ export default async function UsersPage() {
       ) : null}
 
       <div className="surface-panel overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-2 md:hidden">
+          <span className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            Status filter
+          </span>
+          <Suspense fallback={null}>
+            <UserStatusFilter current={filterValue} />
+          </Suspense>
+        </div>
+
         <div className="hidden grid-cols-[minmax(0,1.3fr)_110px_110px_minmax(7.5rem,9rem)_minmax(0,2fr)_88px] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
           <div>Albion IGN</div>
           <div>Guild role</div>
-          <div>Status</div>
+          <div className="flex items-center gap-1.5 normal-case tracking-normal">
+            <span className="uppercase tracking-[0.2em]">Status</span>
+            <Suspense fallback={null}>
+              <UserStatusFilter current={filterValue} />
+            </Suspense>
+          </div>
           <div>Chest</div>
           <div>Thread roles</div>
           <div>Actions</div>
@@ -255,7 +288,9 @@ export default async function UsersPage() {
 
         {users.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted-foreground">
-            No users yet.
+            {statusFilter
+              ? `No users with status ${statusFilter}.`
+              : "No users yet."}
           </div>
         ) : null}
       </div>
