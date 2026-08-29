@@ -4,7 +4,6 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, XCircle, Undo2, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import { formatReviewActionBy } from "@/lib/submissions";
 
@@ -41,13 +40,13 @@ export function OfficerReviewBar({
   canDelete = false,
 }: Props) {
   const router = useRouter();
-  const confirm = useConfirm();
   const [note, setNote] = useState(reviewNote ?? "");
   const [showNote, setShowNote] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [savingNote, setSavingNote] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteArmed, setDeleteArmed] = useState(false);
 
   useEffect(() => {
     setNote(reviewNote ?? "");
@@ -100,9 +99,10 @@ export function OfficerReviewBar({
     });
     setDeleting(false);
     if (!res.ok) {
+      setDeleteArmed(false);
       const body = await res.json().catch(() => ({}));
       setError(body?.error?.message ?? `Request failed (${res.status}).`);
-      throw new Error("delete failed");
+      return;
     }
     startTransition(() => router.refresh());
   }
@@ -213,28 +213,44 @@ export function OfficerReviewBar({
               {showNote ? "Hide note" : reviewNote ? "Edit note" : "+ Note"}
             </Button>
             {canDelete ? (
-              <button
-                type="button"
-                disabled={pending || deleting}
-                onClick={() =>
-                  confirm.ask({
-                    title: `Delete ${submitterName ?? "this"}'s submission?`,
-                    message:
-                      "This permanently removes the submission, screenshots, and video. Tallies update immediately. Cannot be undone.",
-                    confirmLabel: "Delete",
-                    tone: "danger",
-                    onConfirm: doDelete,
-                  })
-                }
-                className="inline-flex h-8 items-center gap-1 rounded-md border border-red-500/40 bg-red-500/5 px-2.5 text-xs text-red-300 transition-colors hover:bg-red-500/15 disabled:opacity-40"
-              >
-                {deleting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
+              deleteArmed ? (
+                <span className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={pending || deleting}
+                    onClick={() => void doDelete()}
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-red-500/60 bg-red-500/90 px-2.5 text-xs font-semibold text-white transition-colors hover:bg-red-500 disabled:opacity-40"
+                  >
+                    {deleting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-3.5 w-3.5" />
+                    )}
+                    Confirm delete
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => setDeleteArmed(false)}
+                    className="inline-flex h-8 items-center rounded-md border border-border bg-surface/60 px-2.5 text-xs text-muted-foreground transition-colors hover:bg-surface-raised/70 hover:text-foreground disabled:opacity-40"
+                  >
+                    Cancel
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={pending || deleting}
+                  onClick={() => {
+                    setError(null);
+                    setDeleteArmed(true);
+                  }}
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-red-500/40 bg-red-500/5 px-2.5 text-xs text-red-300 transition-colors hover:bg-red-500/15 disabled:opacity-40"
+                >
                   <Trash2 className="h-3.5 w-3.5" />
-                )}
-                Delete
-              </button>
+                  Delete
+                </button>
+              )
             ) : null}
           </div>
         </div>
@@ -267,11 +283,16 @@ export function OfficerReviewBar({
             {reviewNote}
           </p>
         ) : null}
+        {deleteArmed && !deleting ? (
+          <p className="mt-2 text-xs text-red-300/90">
+            Permanently removes {submitterName ?? "this"} submission, media, and
+            tally rows. Cannot be undone.
+          </p>
+        ) : null}
         {error ? (
           <p className="mt-2 text-xs text-red-400">{error}</p>
         ) : null}
       </div>
-      {confirm.dialog}
     </>
   );
 }
