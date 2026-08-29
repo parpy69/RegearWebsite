@@ -62,8 +62,7 @@ export function SubmissionForm({
   const [error, setError] = useState<string | null>(null);
 
   const isEdit = mode === "edit";
-  const totalScreenshots = screenshots.keepIds.length + screenshots.newFiles.length;
-  const canSubmit = items.length > 0 && totalScreenshots > 0 && Boolean(date);
+  const canSubmit = items.length > 0 && Boolean(date);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -71,10 +70,6 @@ export function SubmissionForm({
 
     if (items.length === 0) {
       setError("Add at least one item before submitting.");
-      return;
-    }
-    if (totalScreenshots === 0) {
-      setError("At least one death screenshot is required.");
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -238,7 +233,7 @@ export function SubmissionForm({
             existing={initialExisting}
             selection={screenshots}
             onChange={setScreenshots}
-            required
+            required={false}
             disabled={submitting}
           />
         </CardContent>

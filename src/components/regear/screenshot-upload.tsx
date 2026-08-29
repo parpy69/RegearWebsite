@@ -337,9 +337,9 @@ export function ScreenshotUpload({
 
       {error ? (
         <p className="text-xs text-destructive">{error}</p>
-      ) : currentCount === 0 && required ? (
+      ) : currentCount === 0 ? (
         <p className="text-xs text-muted-foreground">
-          At least one death screenshot is required.
+          Optional — skip if you&apos;re only attaching an OC break video.
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">

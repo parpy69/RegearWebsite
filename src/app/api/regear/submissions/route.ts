@@ -20,8 +20,7 @@ export const maxDuration = 60;
  * Content-Type: multipart/form-data
  *
  * Fields:
- *  - screenshot: File[]  (1..MAX — PNG/JPEG/WEBP, ≤10 MB each; players who
- *                        die more than once in a CTA attach every shot)
+ *  - screenshot: File[]  (optional — PNG/JPEG/WEBP, ≤10 MB each; up to MAX)
  *  - video:      File    (optional — MP4/WEBM, ≤50 MB, ≤10s enforced client-side)
  *  - metadata:   JSON string { categorySlug, date, items, notes?, location?, deathTime? }
  */
@@ -60,9 +59,6 @@ export const POST = withAuth(async (req, { session }) => {
     .getAll("screenshotUrl")
     .filter((u): u is string => typeof u === "string" && u.startsWith("/api/uploads/screenshots/"));
 
-  if (screenshots.length === 0 && preUploadedScreenshots.length === 0) {
-    return jsonError(400, "At least one death screenshot is required.");
-  }
   const totalShots = screenshots.length + preUploadedScreenshots.length;
   if (totalShots > MAX_SCREENSHOTS_PER_SUBMISSION) {
     return jsonError(

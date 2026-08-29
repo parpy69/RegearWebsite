@@ -181,7 +181,7 @@ export interface CreateSubmissionArgs {
   /** Guild role — used to enforce category (thread) access for members. */
   submitterRole: Role;
   meta: SubmissionMetadataInput;
-  /** At least one URL, up to MAX_SCREENSHOTS_PER_SUBMISSION. Order preserved. */
+  /** Death screenshot URLs (optional). Up to MAX_SCREENSHOTS_PER_SUBMISSION. */
   screenshotUrls: string[];
   ocBreakVideoUrl?: string | null;
 }
@@ -193,8 +193,8 @@ export async function createSubmission(
   const date = parseDateOnly(meta.date);
   if (!date) throw new SubmissionError(400, "Invalid date.");
 
-  if (!Array.isArray(screenshotUrls) || screenshotUrls.length === 0) {
-    throw new SubmissionError(400, "At least one death screenshot is required.");
+  if (!Array.isArray(screenshotUrls)) {
+    throw new SubmissionError(400, "Invalid screenshot list.");
   }
   if (screenshotUrls.length > MAX_SCREENSHOTS_PER_SUBMISSION) {
     throw new SubmissionError(
@@ -247,11 +247,15 @@ export async function createSubmission(
             })),
           },
         },
-        screenshots: {
-          createMany: {
-            data: screenshotUrls.map((url, i) => ({ url, sortOrder: i })),
-          },
-        },
+        ...(screenshotUrls.length > 0
+          ? {
+              screenshots: {
+                createMany: {
+                  data: screenshotUrls.map((url, i) => ({ url, sortOrder: i })),
+                },
+              },
+            }
+          : {}),
       },
     });
     return created;
@@ -429,12 +433,6 @@ export async function updateSubmission(
   );
   const additions = newScreenshotUrls ?? [];
   const finalCount = survivors.length + additions.length;
-  if (finalCount < 1) {
-    throw new SubmissionError(
-      400,
-      "Every submission must keep at least one death screenshot.",
-    );
-  }
   if (finalCount > MAX_SCREENSHOTS_PER_SUBMISSION) {
     throw new SubmissionError(
       400,

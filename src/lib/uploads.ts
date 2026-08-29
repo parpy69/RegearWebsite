@@ -2,7 +2,7 @@
  * High-level upload API for regear submissions.
  *
  * Two media kinds:
- *   - screenshot (image, required on new submissions)
+ *   - screenshot (image, optional on submissions)
  *   - video      (short OC-break clip, optional, ≤10s)
  *
  * All persistence goes through the pluggable storage layer in `./storage`,
