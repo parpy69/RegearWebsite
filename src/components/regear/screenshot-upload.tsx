@@ -10,6 +10,21 @@ import { cn } from "@/lib/utils";
 const ACCEPTED = ["image/png", "image/jpeg", "image/webp"] as const;
 const MAX_BYTES = 10 * 1024 * 1024;
 
+/** Clipboard paste often gives a nameless blob — normalize to a real File. */
+function clipboardImageToFile(raw: File): File {
+  const type = (ACCEPTED as readonly string[]).includes(raw.type)
+    ? raw.type
+    : "image/png";
+  const ext =
+    type === "image/jpeg" ? "jpg" : type === "image/webp" ? "webp" : "png";
+  const name =
+    raw.name && raw.name !== "image.png" && raw.name.includes(".")
+      ? raw.name
+      : `paste-${Date.now()}.${ext}`;
+  if (raw.name === name && raw.type === type) return raw;
+  return new File([raw], name, { type, lastModified: Date.now() });
+}
+
 export interface ExistingScreenshot {
   id: string;
   url: string;
@@ -162,11 +177,48 @@ export function ScreenshotUpload({
 
   const canAddMore = remaining > 0 && !disabled;
 
+  // Ctrl/Cmd+V — Discord-style paste of a copied screenshot.
+  // Skips when focus is in a text field so notes/location paste still works.
+  useEffect(() => {
+    if (!canAddMore) return;
+
+    function onPaste(e: ClipboardEvent) {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const items = e.clipboardData?.items;
+      if (!items?.length) return;
+
+      const files: File[] = [];
+      for (const item of Array.from(items)) {
+        if (item.kind !== "file") continue;
+        if (!item.type.startsWith("image/")) continue;
+        const raw = item.getAsFile();
+        if (!raw) continue;
+        files.push(clipboardImageToFile(raw));
+      }
+
+      if (files.length === 0) return;
+      e.preventDefault();
+      addFiles(files);
+    }
+
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [addFiles, canAddMore]);
+
   return (
     <div className="space-y-2">
       <Label
         htmlFor="screenshot"
-        hint={`PNG / JPEG / WEBP · max ${MAX_BYTES / 1024 / 1024} MB · up to ${max}`}
+        hint={`PNG / JPEG / WEBP · max ${MAX_BYTES / 1024 / 1024} MB · up to ${max} · paste OK`}
       >
         Death screenshots{required ? " *" : ""}
       </Label>
@@ -214,11 +266,12 @@ export function ScreenshotUpload({
           >
             <ImageIcon className="h-8 w-8 text-muted-foreground" aria-hidden />
             <div className="text-sm font-medium text-foreground">
-              Drop your death screenshot{max > 1 ? "s" : ""} here
+              Drop or paste your death screenshot{max > 1 ? "s" : ""}
             </div>
             <div className="text-xs text-muted-foreground">
-              or click to browse. PNG / JPEG / WEBP up to{" "}
-              {MAX_BYTES / 1024 / 1024} MB. Attach up to {max} — one per death.
+              Ctrl+V / Cmd+V after copying a shot, or click to browse. PNG /
+              JPEG / WEBP up to {MAX_BYTES / 1024 / 1024} MB. Attach up to {max}{" "}
+              — one per death.
             </div>
             <Button
               type="button"
