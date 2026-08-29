@@ -19,7 +19,7 @@ const STATUS_TONE: Record<
 > = {
   PENDING: "warning",
   APPROVED: "success",
-  REGEARED: "success",
+  REGEARED: "primary",
   REJECTED: "destructive",
 };
 

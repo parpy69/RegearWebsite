@@ -42,7 +42,7 @@ export function formatSubmissionStatusLabel(status: SubmissionStatus | string): 
   if (status === "REJECTED") return "Denied";
   if (status === "APPROVED") return "Approved";
   if (status === "PENDING") return "Pending";
-  if (status === "REGEARED") return "Regeared";
+  if (status === "REGEARED") return "Delivered";
   return status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
 }
 
@@ -54,7 +54,7 @@ export function formatReviewActionBy(
   if (!reviewerName) return null;
   if (status === "APPROVED") return `Approved by ${reviewerName}`;
   if (status === "REJECTED") return `Denied by ${reviewerName}`;
-  if (status === "REGEARED") return `Marked regeared by ${reviewerName}`;
+  if (status === "REGEARED") return `Delivered by ${reviewerName}`;
   return null;
 }
 

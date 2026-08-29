@@ -23,6 +23,8 @@ interface Props {
  * Officer-only inline review controls. Fires the tally to update on the
  * server, then triggers a router refresh so the page's Server Components
  * re-run and every dashboard/thread/summary shows the new numbers.
+ *
+ * "Delivered" maps to DB status REGEARED (kept for tallies / history).
  */
 export function OfficerReviewBar({
   submissionId,
@@ -82,7 +84,14 @@ export function OfficerReviewBar({
     startTransition(() => router.refresh());
   }
 
+  function onDeliveredToggle(checked: boolean) {
+    if (checked) void submit("REGEARED");
+    else void submit("APPROVED");
+  }
+
   const reviewAction = formatReviewActionBy(status, reviewerName);
+  const delivered = status === "REGEARED";
+  const deliveredDisabled = pending || status === "REJECTED";
 
   const btn = (
     label: string,
@@ -129,7 +138,36 @@ export function OfficerReviewBar({
             <div className="text-xs text-muted-foreground">{reviewAction}</div>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <label
+            className={cn(
+              "inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs font-semibold transition-colors",
+              delivered
+                ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
+                : "border-border bg-surface/60 text-muted-foreground hover:border-sky-500/40 hover:text-foreground",
+              deliveredDisabled && "cursor-not-allowed opacity-40",
+            )}
+            title={
+              status === "REJECTED"
+                ? "Reopen or approve before marking delivered"
+                : delivered
+                  ? "Uncheck to undo delivery"
+                  : "Mark regear as delivered to the member"
+            }
+          >
+            {pending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <input
+                type="checkbox"
+                className="h-3.5 w-3.5 accent-sky-400"
+                checked={delivered}
+                disabled={deliveredDisabled}
+                onChange={(e) => onDeliveredToggle(e.target.checked)}
+              />
+            )}
+            Delivered
+          </label>
           {btn("Approve", <CheckCircle2 className="h-3.5 w-3.5" />, "APPROVED", "success")}
           {btn("Deny", <XCircle className="h-3.5 w-3.5" />, "REJECTED", "danger")}
           {canReopen && status !== "PENDING"

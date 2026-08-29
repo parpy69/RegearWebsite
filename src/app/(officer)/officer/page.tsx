@@ -178,7 +178,7 @@ export default async function OfficerQueuePage({
               tone="success"
             />
             <BigStat
-              label="Regeared"
+              label="Delivered"
               value={regearedCount}
               hint="already delivered"
               tone="primary"

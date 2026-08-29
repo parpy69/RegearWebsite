@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   XCircle,
-  PackageCheck,
   Undo2,
   Pencil,
   Trash2,
@@ -56,7 +55,7 @@ const STATUS_META: Record<
     dot: "bg-red-400",
   },
   REGEARED: {
-    label: "Regeared",
+    label: "Delivered",
     ribbon: "bg-sky-500",
     badge: "bg-sky-500/15 text-sky-300 border-sky-500/40",
     dot: "bg-sky-400",
@@ -352,17 +351,43 @@ export function OfficerSubmissionCard({
           ) : null}
 
           <div className="flex flex-wrap items-center gap-1.5 border-t border-border/40 pt-3">
+            <label
+              className={cn(
+                "inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs font-semibold transition-colors",
+                status === "REGEARED"
+                  ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
+                  : "border-border bg-surface/60 text-muted-foreground hover:border-sky-500/40 hover:text-foreground",
+                (pendingAction !== null || status === "REJECTED") &&
+                  "cursor-not-allowed opacity-40",
+              )}
+              title={
+                status === "REJECTED"
+                  ? "Reopen or approve before marking delivered"
+                  : status === "REGEARED"
+                    ? "Uncheck to undo delivery"
+                    : "Mark regear as delivered to the member"
+              }
+            >
+              {pendingAction === "REGEARED" || pendingAction === "APPROVED" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <input
+                  type="checkbox"
+                  className="h-3.5 w-3.5 accent-sky-400"
+                  checked={status === "REGEARED"}
+                  disabled={pendingAction !== null || status === "REJECTED"}
+                  onChange={(e) =>
+                    transition(e.target.checked ? "REGEARED" : "APPROVED")
+                  }
+                />
+              )}
+              Delivered
+            </label>
             {actionBtn(
               "Approve",
               <CheckCircle2 className="h-3.5 w-3.5" />,
               "APPROVED",
               "success",
-            )}
-            {actionBtn(
-              "Regeared",
-              <PackageCheck className="h-3.5 w-3.5" />,
-              "REGEARED",
-              "primary",
             )}
             {actionBtn(
               "Deny",
