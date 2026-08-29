@@ -129,7 +129,7 @@ export default async function UsersPage() {
       ) : null}
 
       <div className="surface-panel overflow-hidden">
-        <div className="hidden grid-cols-[minmax(0,1.4fr)_110px_110px_88px_minmax(0,2fr)_88px] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
+        <div className="hidden grid-cols-[minmax(0,1.3fr)_110px_110px_minmax(7.5rem,9rem)_minmax(0,2fr)_88px] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
           <div>Albion IGN</div>
           <div>Guild role</div>
           <div>Status</div>
@@ -179,7 +179,7 @@ export default async function UsersPage() {
             return (
               <li
                 key={u.id}
-                className="grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,1.4fr)_110px_110px_88px_minmax(0,2fr)_88px] md:items-start md:gap-4"
+                className="grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,1.3fr)_110px_110px_minmax(7.5rem,9rem)_minmax(0,2fr)_88px] md:items-start md:gap-4"
               >
                 <div className="min-w-0">
                   {isAdminStaff ? (
@@ -221,7 +221,7 @@ export default async function UsersPage() {
                     disabledReason={!statusGate.ok ? statusGate.message : undefined}
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="mb-1 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:hidden">
                     Chest
                   </div>

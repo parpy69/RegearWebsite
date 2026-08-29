@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, Loader2, Pencil, X } from "lucide-react";
+import { AlertTriangle, Check, Loader2, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -102,51 +102,52 @@ export function UserChestEdit({ userId, currentChest }: Props) {
           </button>
         </div>
       ) : (
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-1">
-            <input
-              value={value}
-              onChange={(e) => setValue(e.target.value.slice(0, 16))}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void save();
-                if (e.key === "Escape") cancel();
-              }}
-              disabled={pending}
-              autoFocus
-              placeholder="HA12"
-              className={cn(
-                "w-24 rounded-md border border-border bg-surface px-2 py-1 font-mono text-sm uppercase outline-none focus:border-primary",
-                error ? "border-destructive/60" : "",
-              )}
-            />
+        <div className="flex min-w-0 flex-col gap-1">
+          <input
+            value={value}
+            onChange={(e) => setValue(e.target.value.slice(0, 16))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void save();
+              if (e.key === "Escape") cancel();
+            }}
+            disabled={pending}
+            autoFocus
+            placeholder="HA12"
+            className={cn(
+              "w-full min-w-0 rounded-md border border-border bg-surface px-2 py-1 font-mono text-sm uppercase outline-none focus:border-primary",
+              error ? "border-destructive/60" : "",
+            )}
+          />
+          <div className="flex flex-wrap items-center gap-1">
             <button
               type="button"
               onClick={() => void save()}
               disabled={pending}
               title="Save"
-              className="rounded p-1 text-primary transition hover:bg-primary/10 disabled:opacity-50"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2 text-xs font-medium text-primary transition hover:bg-primary/20 disabled:opacity-50"
             >
               {pending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Check className="h-4 w-4" />
+                <Check className="h-3.5 w-3.5" />
               )}
+              Save
             </button>
             <button
               type="button"
               onClick={cancel}
               disabled={pending}
               title="Cancel"
-              className="rounded p-1 text-muted-foreground transition hover:bg-surface-raised hover:text-foreground disabled:opacity-50"
+              className="inline-flex h-7 items-center rounded-md border border-border bg-surface/60 px-2 text-xs text-muted-foreground transition hover:bg-surface-raised/70 hover:text-foreground disabled:opacity-50"
             >
-              <X className="h-4 w-4" />
+              Cancel
             </button>
           </div>
           {error ? (
             <span className="text-xs text-destructive">{error}</span>
           ) : (
             <span className="text-[0.65rem] text-muted-foreground">
-              Type your code · clear + save to unassign
+              Clear + save to unassign
             </span>
           )}
         </div>
