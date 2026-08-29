@@ -108,7 +108,12 @@ export function SubmissionCard({
                 <button
                   type="button"
                   onClick={() =>
-                    lightbox.open({ url: submission.ocBreakVideoUrl!, kind: "video" })
+                    lightbox.open({
+                      url: submission.ocBreakVideoUrl!,
+                      kind: /\.gif(\?|#|$)/i.test(submission.ocBreakVideoUrl!)
+                        ? "image"
+                        : "video",
+                    })
                   }
                   className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
                   aria-label="Play OC break video"

@@ -31,7 +31,11 @@ export const SCREENSHOT_MIME_TYPES = new Set([
   "image/webp",
 ]);
 
-export const VIDEO_MIME_TYPES = new Set(["video/mp4", "video/webm"]);
+export const VIDEO_MIME_TYPES = new Set([
+  "video/mp4",
+  "video/webm",
+  "image/gif",
+]);
 export const VERIFICATION_MIME_TYPES = SCREENSHOT_MIME_TYPES;
 
 const MIME_TO_EXT: Record<string, string> = {
@@ -40,6 +44,7 @@ const MIME_TO_EXT: Record<string, string> = {
   "image/webp": "webp",
   "video/mp4": "mp4",
   "video/webm": "webm",
+  "image/gif": "gif",
 };
 
 export class UploadError extends Error {
@@ -100,7 +105,7 @@ export async function saveVerificationScreenshot(file: File): Promise<StoredMedi
 export async function saveVideo(file: File): Promise<StoredMedia> {
   if (!VIDEO_MIME_TYPES.has(file.type)) {
     throw new UploadError(
-      `Unsupported video type "${file.type || "unknown"}". Use MP4 or WEBM.`,
+      `Unsupported type "${file.type || "unknown"}". Use MP4, WEBM, or GIF.`,
     );
   }
   if (file.size <= 0) throw new UploadError("Video is empty.");

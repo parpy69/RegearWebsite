@@ -8,9 +8,17 @@ import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-light
 import { VIDEO_MAX_BYTES, VIDEO_MAX_DURATION_SEC } from "@/lib/upload-limits";
 import { cn } from "@/lib/utils";
 
-const ACCEPTED = ["video/mp4", "video/webm"] as const;
+const ACCEPTED = ["video/mp4", "video/webm", "image/gif"] as const;
 const MAX_BYTES = VIDEO_MAX_BYTES;
 const MAX_DURATION_SEC = VIDEO_MAX_DURATION_SEC;
+
+function isGifFile(f: File): boolean {
+  return f.type === "image/gif" || /\.gif$/i.test(f.name);
+}
+
+function isGifUrl(url: string): boolean {
+  return /\.gif(\?|#|$)/i.test(url);
+}
 
 interface VideoUploadProps {
   file: File | null;
@@ -27,13 +35,12 @@ interface VideoUploadProps {
 }
 
 /**
- * OC-break video uploader.
+ * OC-break clip uploader (MP4 / WEBM / GIF).
  *
  * Client-side guards:
- *   - MIME must be MP4 or WEBM
+ *   - MIME must be MP4, WEBM, or GIF
  *   - Size ≤ 50 MB
- *   - Duration ≤ 10 s (parsed from HTMLMediaElement metadata before we hand
- *     the file up to the parent form)
+ *   - Duration ≤ 10 s for real videos (GIFs skip duration check)
  */
 export function VideoUpload({
   file,
@@ -50,6 +57,10 @@ export function VideoUpload({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const lightbox = useMediaLightbox();
 
+  const previewIsGif =
+    (file ? isGifFile(file) : false) ||
+    (!file && existingUrl && !cleared ? isGifUrl(existingUrl) : false);
+
   useEffect(() => {
     if (file) {
       const url = URL.createObjectURL(file);
@@ -60,10 +71,12 @@ export function VideoUpload({
   }, [file, existingUrl, cleared]);
 
   const validate = useCallback((f: File): string | null => {
-    if (!(ACCEPTED as readonly string[]).includes(f.type))
-      return "Only MP4 or WEBM videos are allowed.";
-    if (f.size > MAX_BYTES) return `Video too large (max ${MAX_BYTES / 1024 / 1024} MB).`;
-    if (f.size <= 0) return "Video is empty.";
+    const okType =
+      (ACCEPTED as readonly string[]).includes(f.type) ||
+      (!f.type && /\.gif$/i.test(f.name));
+    if (!okType) return "Only MP4, WEBM, or GIF are allowed.";
+    if (f.size > MAX_BYTES) return `File too large (max ${MAX_BYTES / 1024 / 1024} MB).`;
+    if (f.size <= 0) return "File is empty.";
     return null;
   }, []);
 
@@ -78,13 +91,13 @@ export function VideoUpload({
         const d = video.duration;
         cleanup();
         // Some browsers return Infinity for streams they can't seek — treat
-        // as failed metadata and fall back to size-based estimation.
-        if (!Number.isFinite(d) || d <= 0) reject(new Error("no duration"));
+        // that as unreadable rather than a hard fail.
+        if (!Number.isFinite(d)) reject(new Error("unreadable duration"));
         else resolve(d);
       };
       video.onerror = () => {
         cleanup();
-        reject(new Error("metadata error"));
+        reject(new Error("unreadable duration"));
       };
     });
   }, []);
@@ -101,21 +114,22 @@ export function VideoUpload({
         setError(err);
         return;
       }
-      setValidating(true);
-      try {
-        const duration = await readDuration(f);
-        if (duration > MAX_DURATION_SEC + 0.25) {
-          setError(
-            `Video is ${duration.toFixed(1)} s long — max ${MAX_DURATION_SEC} s.`,
-          );
-          return;
+      // GIFs have no reliable HTMLMediaElement duration — skip the 10s check.
+      if (!isGifFile(f)) {
+        setValidating(true);
+        try {
+          const duration = await readDuration(f);
+          if (duration > MAX_DURATION_SEC + 0.25) {
+            setError(
+              `Video is ${duration.toFixed(1)} s long — max ${MAX_DURATION_SEC} s.`,
+            );
+            return;
+          }
+        } catch {
+          setError(null);
+        } finally {
+          setValidating(false);
         }
-      } catch {
-        // Metadata unreadable — allow the upload but warn the user. The
-        // server still enforces the size cap.
-        setError(null);
-      } finally {
-        setValidating(false);
       }
       onCleared?.(false);
       onFileChange(f);
@@ -127,8 +141,8 @@ export function VideoUpload({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor="video" hint="MP4 / WEBM · ≤10 s · ≤50 MB · Optional">
-        OC break video
+      <Label htmlFor="video" hint="MP4 / WEBM / GIF · ≤10 s (video) · ≤50 MB · Optional">
+        OC break clip
       </Label>
       <div
         className={cn(
@@ -156,7 +170,7 @@ export function VideoUpload({
           ref={inputRef}
           id="video"
           type="file"
-          accept={ACCEPTED.join(",")}
+          accept={[...ACCEPTED, ".gif"].join(",")}
           disabled={disabled}
           className="sr-only"
           onChange={(e) => void handleFile(e.target.files?.[0] ?? null)}
@@ -168,7 +182,7 @@ export function VideoUpload({
               Add an OC break clip (optional)
             </div>
             <div className="text-xs text-muted-foreground">
-              MP4 / WEBM · up to 10 seconds · max 50 MB.
+              GIF, MP4, or WEBM · videos up to 10 seconds · max 50 MB.
             </div>
             <Button
               type="button"
@@ -182,23 +196,35 @@ export function VideoUpload({
               }}
             >
               <Upload className="h-4 w-4" />
-              Choose video
+              Choose file
             </Button>
           </div>
         ) : (
           <>
-            <video
-              src={preview!}
-              controls
-              playsInline
-              className="max-h-[320px] w-full bg-black"
-            />
+            {previewIsGif ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={preview!}
+                alt="OC break GIF preview"
+                className="max-h-[320px] w-full object-contain bg-black"
+              />
+            ) : (
+              <video
+                src={preview!}
+                controls
+                playsInline
+                className="max-h-[320px] w-full bg-black"
+              />
+            )}
             <button
               type="button"
               aria-label="View full size"
               onClick={(e) => {
                 e.stopPropagation();
-                lightbox.open({ url: preview!, kind: "video" });
+                lightbox.open({
+                  url: preview!,
+                  kind: previewIsGif ? "image" : "video",
+                });
               }}
               className="absolute left-2 top-2 rounded-full bg-black/70 p-1.5 text-white hover:bg-black/85"
             >
@@ -212,12 +238,10 @@ export function VideoUpload({
                   onFileChange(null);
                   if (inputRef.current) inputRef.current.value = "";
                 } else {
-                  // Signal "remove the currently saved video" — the form
-                  // will send `clearVideo: true` on submit.
                   onCleared?.(true);
                 }
               }}
-              aria-label="Remove video"
+              aria-label="Remove clip"
               className="absolute right-2 top-2 rounded-full bg-black/70 p-1.5 text-white hover:bg-black/85"
             >
               <X className="h-4 w-4" />
@@ -233,11 +257,11 @@ export function VideoUpload({
         </p>
       ) : existingUrl && !cleared ? (
         <p className="text-xs text-muted-foreground">
-          Existing video kept. Choose a new file to replace, or remove it.
+          Existing clip kept. Choose a new file to replace, or remove it.
         </p>
       ) : cleared ? (
         <p className="text-xs text-warning">
-          Existing video will be removed on save.
+          Existing clip will be removed on save.
         </p>
       ) : null}
       <MediaLightbox media={lightbox.media} onClose={lightbox.close} />

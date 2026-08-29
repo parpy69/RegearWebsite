@@ -21,7 +21,7 @@ export const maxDuration = 60;
  *
  * Fields:
  *  - screenshot: File[]  (optional — PNG/JPEG/WEBP, ≤10 MB each; up to MAX)
- *  - video:      File    (optional — MP4/WEBM, ≤50 MB, ≤10s enforced client-side)
+ *  - video:      File    (optional — MP4/WEBM/GIF, ≤50 MB; ≤10s for video)
  *  - metadata:   JSON string { categorySlug, date, items, notes?, location?, deathTime? }
  */
 export const POST = withAuth(async (req, { session }) => {

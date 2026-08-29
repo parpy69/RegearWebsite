@@ -11,7 +11,7 @@ const KINDS = new Set<MediaKind>(["screenshots", "videos", "verifications"]);
 const ALLOWED: Record<MediaKind, string[]> = {
   screenshots: ["image/png", "image/jpeg", "image/webp"],
   verifications: ["image/png", "image/jpeg", "image/webp"],
-  videos: ["video/mp4", "video/webm"],
+  videos: ["video/mp4", "video/webm", "image/gif"],
 };
 
 /**

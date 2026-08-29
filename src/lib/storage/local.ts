@@ -106,6 +106,8 @@ function mimeFromExt(key: string): string {
       return "video/mp4";
     case "webm":
       return "video/webm";
+    case "gif":
+      return "image/gif";
     default:
       return "application/octet-stream";
   }

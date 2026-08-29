@@ -304,7 +304,12 @@ export function OfficerSubmissionCard({
                 <button
                   type="button"
                   onClick={() =>
-                    lightbox.open({ url: submission.ocBreakVideoUrl!, kind: "video" })
+                    lightbox.open({
+                      url: submission.ocBreakVideoUrl!,
+                      kind: /\.gif(\?|#|$)/i.test(submission.ocBreakVideoUrl!)
+                        ? "image"
+                        : "video",
+                    })
                   }
                   className="inline-flex h-8 items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
                 >
