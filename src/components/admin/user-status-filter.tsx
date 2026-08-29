@@ -37,7 +37,7 @@ export function UserStatusFilter({ current }: { current: string }) {
         onChange={(e) => onChange(e.target.value)}
         aria-label="Filter users by status"
         className={cn(
-          "h-7 max-w-[7.5rem] rounded-md border border-border bg-surface/70 px-1.5 text-[0.65rem] font-semibold uppercase tracking-wider text-foreground",
+          "h-8 min-w-[8.5rem] rounded-md border border-border bg-surface/70 px-2 text-xs font-semibold uppercase tracking-wider text-foreground",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
           current !== "all" && "border-primary/50 text-primary",
         )}

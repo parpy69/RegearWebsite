@@ -148,24 +148,25 @@ export default async function UsersPage({
       ) : null}
 
       <div className="surface-panel overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-2 md:hidden">
-          <span className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-            Status filter
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+              Filter status
+            </span>
+            <Suspense fallback={null}>
+              <UserStatusFilter current={filterValue} />
+            </Suspense>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {users.length} user{users.length === 1 ? "" : "s"}
+            {statusFilter ? ` · ${statusFilter}` : ""}
           </span>
-          <Suspense fallback={null}>
-            <UserStatusFilter current={filterValue} />
-          </Suspense>
         </div>
 
         <div className="hidden grid-cols-[minmax(0,1.3fr)_110px_110px_minmax(7.5rem,9rem)_minmax(0,2fr)_88px] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
           <div>Albion IGN</div>
           <div>Guild role</div>
-          <div className="flex items-center gap-1.5 normal-case tracking-normal">
-            <span className="uppercase tracking-[0.2em]">Status</span>
-            <Suspense fallback={null}>
-              <UserStatusFilter current={filterValue} />
-            </Suspense>
-          </div>
+          <div>Status</div>
           <div>Chest</div>
           <div>Thread roles</div>
           <div>Actions</div>
