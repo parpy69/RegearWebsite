@@ -21,7 +21,12 @@ import { UserIgnEdit } from "@/components/admin/user-ign-edit";
 import { UserKickButton } from "@/components/admin/user-kick-button";
 import { UserCategoryRoles } from "@/components/admin/user-category-roles";
 import { UserChestEdit } from "@/components/admin/user-chest-edit";
-import { UserStatusFilter } from "@/components/admin/user-status-filter";
+import {
+  DEFAULT_USER_SORT,
+  USER_SORT_OPTIONS,
+  UsersFilterBar,
+  type UserSortValue,
+} from "@/components/admin/users-filter-bar";
 
 export const metadata: Metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
@@ -45,6 +50,25 @@ const toneByStatus: Record<
 };
 
 const STATUS_FILTERS = new Set<string>(Object.values(UserStatus));
+const SORT_VALUES = new Set<string>(USER_SORT_OPTIONS.map((o) => o.value));
+
+function resolveSort(raw: string | undefined): UserSortValue {
+  if (raw && SORT_VALUES.has(raw)) return raw as UserSortValue;
+  return DEFAULT_USER_SORT;
+}
+
+function orderByForSort(sort: UserSortValue) {
+  switch (sort) {
+    case "name-asc":
+      return [{ albionName: "asc" as const }];
+    case "name-desc":
+      return [{ albionName: "desc" as const }];
+    case "created-desc":
+      return [{ createdAt: "desc" as const }];
+    case "created-asc":
+      return [{ createdAt: "asc" as const }];
+  }
+}
 
 /**
  * Roster + thread-role assignment.
@@ -54,7 +78,7 @@ const STATUS_FILTERS = new Set<string>(Object.values(UserStatus));
 export default async function UsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; sort?: string }>;
 }) {
   const { user: actor } = await requireMinRole(UserRole.OFFICER);
   const isAdminStaff = hasAtLeastRole(actor.role, "ADMIN");
@@ -64,11 +88,12 @@ export default async function UsersPage({
     raw.status && STATUS_FILTERS.has(raw.status)
       ? (raw.status as UserStatus)
       : null;
+  const sort = resolveSort(raw.sort);
 
   const [users, categories] = await Promise.all([
     prisma.user.findMany({
       where: statusFilter ? { status: statusFilter } : undefined,
-      orderBy: [{ status: "asc" }, { role: "desc" }, { createdAt: "asc" }],
+      orderBy: orderByForSort(sort),
       select: {
         id: true,
         albionName: true,
@@ -151,10 +176,10 @@ export default async function UsersPage({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-              Filter status
+              Filter
             </span>
             <Suspense fallback={null}>
-              <UserStatusFilter current={filterValue} />
+              <UsersFilterBar status={filterValue} sort={sort} />
             </Suspense>
           </div>
           <span className="text-xs text-muted-foreground">
