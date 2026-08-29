@@ -7,12 +7,13 @@ import { requireMinRole } from "@/lib/auth";
 import { hasAtLeastRole } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/container";
-import { TallyTable, dropKey } from "@/components/regear/tally-table";
+import { TallyTable } from "@/components/regear/tally-table";
 import { TallyRangePicker } from "@/components/regear/tally-range-picker";
 import { categoryTotals } from "@/lib/aggregation";
 import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
 import { todayYmd } from "@/lib/date";
 import { env } from "@/lib/env";
+import { dropKey } from "@/lib/tally-drop";
 import {
   resolveTallyRange,
   tallyRangeKey,

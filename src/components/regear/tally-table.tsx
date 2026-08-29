@@ -10,12 +10,7 @@ import type {
   AggregateSummary,
 } from "@/lib/aggregation";
 import { summarize } from "@/lib/aggregation";
-
-export type DropKey = `${string}#${number}`;
-
-export function dropKey(itemId: string, tier: number): DropKey {
-  return `${itemId}#${tier}`;
-}
+import { dropKey, type DropKey } from "@/lib/tally-drop";
 
 interface Props {
   title: string;
