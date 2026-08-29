@@ -76,7 +76,7 @@ export async function SiteHeader() {
           {session ? (
             <div className="hidden items-center gap-3 md:flex">
               <Link
-                href={isActive ? "/regear" : "/verify"}
+                href={isActive ? "/dashboard" : "/verify"}
                 className="rounded-md px-2 py-1 text-right leading-tight transition-colors hover:bg-surface-raised/60"
               >
                 <div className="text-sm font-medium text-foreground">

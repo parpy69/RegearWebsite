@@ -11,6 +11,12 @@ export interface NavItem {
 
 export const primaryNav: NavItem[] = [
   {
+    href: "/dashboard",
+    label: "Dashboard",
+    icon: "dashboard",
+    roles: ["MEMBER", "OFFICER", "ADMIN", "OWNER"],
+  },
+  {
     href: "/regear",
     label: "Regears",
     icon: "swords",
