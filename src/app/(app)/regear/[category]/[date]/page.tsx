@@ -195,12 +195,12 @@ export default async function ThreadPage({
       ) : (
         <div className="space-y-3">
           {submissions.map((s) => {
-            const editable =
-              !isLocked &&
-              canModifySubmission(
-                { id: session.user.id, role: session.user.role },
-                { submitterId: s.submitterId, status: s.status },
-              );
+            const editable = canModifySubmission(
+              { id: session.user.id, role: session.user.role },
+              { submitterId: s.submitterId, status: s.status },
+            )
+              // Members can't edit on a locked day; officers still can (e.g. move day).
+              && (!isLocked || isOfficer);
             const editHref = editable
               ? `/regear/${categorySlug}/${dateIso}/edit/${s.id}`
               : null;

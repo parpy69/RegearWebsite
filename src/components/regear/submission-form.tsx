@@ -41,11 +41,12 @@ export function SubmissionForm({
   mode,
   categorySlug,
   categoryName,
-  date,
+  date: initialDate,
   threadHref,
   initial,
 }: SubmissionFormProps) {
   const router = useRouter();
+  const [date, setDate] = useState(initialDate);
   const [items, setItems] = useState<SelectedItem[]>(initial?.items ?? []);
   const initialExisting = initial?.existingScreenshots ?? [];
   const [screenshots, setScreenshots] = useState<ScreenshotSelection>({
@@ -62,7 +63,7 @@ export function SubmissionForm({
 
   const isEdit = mode === "edit";
   const totalScreenshots = screenshots.keepIds.length + screenshots.newFiles.length;
-  const canSubmit = items.length > 0 && totalScreenshots > 0;
+  const canSubmit = items.length > 0 && totalScreenshots > 0 && Boolean(date);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -74,6 +75,10 @@ export function SubmissionForm({
     }
     if (totalScreenshots === 0) {
       setError("At least one death screenshot is required.");
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setError("Pick a valid CTA day (YYYY-MM-DD).");
       return;
     }
 
@@ -93,6 +98,7 @@ export function SubmissionForm({
         deathTime: deathTime.trim() || null,
       };
       const metaEdit = {
+        date,
         items: itemsPayload,
         notes: notes.trim() || null,
         location: location.trim() || null,
@@ -156,7 +162,32 @@ export function SubmissionForm({
         return;
       }
 
-      router.push(threadHref);
+      // After a day move, land on the destination thread.
+      let destHref = threadHref;
+      if (isEdit) {
+        try {
+          const data = (await res.json()) as {
+            submission?: {
+              regearThread?: { date?: string; category?: { slug?: string } };
+            };
+          };
+          const thread = data.submission?.regearThread;
+          const raw = thread?.date;
+          const slug = thread?.category?.slug ?? categorySlug;
+          if (typeof raw === "string" && slug) {
+            const iso = raw.slice(0, 10);
+            destHref = `/regear/${slug}/${iso}`;
+          } else if (date !== initialDate) {
+            destHref = `/regear/${categorySlug}/${date}`;
+          }
+        } catch {
+          if (date !== initialDate) {
+            destHref = `/regear/${categorySlug}/${date}`;
+          }
+        }
+      }
+
+      router.push(destHref);
       router.refresh();
     } catch (err) {
       setError(
@@ -170,13 +201,34 @@ export function SubmissionForm({
   return (
     <form onSubmit={onSubmit} className="space-y-6">
       <Card>
-        <CardContent className="space-y-1 py-4">
+        <CardContent className="space-y-3 py-4">
           <div className="text-xs uppercase tracking-widest text-muted-foreground">
             {isEdit ? "Editing submission" : "Submitting to"}
           </div>
-          <div className="text-lg font-semibold text-foreground">
-            {categoryName} · {date}
-          </div>
+          {isEdit ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="cta-date">
+                CTA day · {categoryName}
+              </Label>
+              <Input
+                id="cta-date"
+                type="date"
+                required
+                disabled={submitting}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="max-w-xs font-mono"
+              />
+              <p className="text-xs text-muted-foreground">
+                Wrong thread? Change the date — this ticket moves to that day&apos;s
+                {categoryName} thread.
+              </p>
+            </div>
+          ) : (
+            <div className="text-lg font-semibold text-foreground">
+              {categoryName} · {date}
+            </div>
+          )}
         </CardContent>
       </Card>
 

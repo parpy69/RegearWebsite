@@ -44,9 +44,10 @@ export const GET = withAuth<Ctx>(async (_req, { session, params }) => {
  *         not listed is deleted. Omit to keep the current set unchanged.
  *       - `video` (optional) — replaces the OC break clip.
  *       - `clearVideo=true` — drops the OC break clip.
- *   - json:      { items?, notes?, location?, deathTime?, keepScreenshotIds?, clearVideo? }
+ *   - json:      { date?, items?, notes?, location?, deathTime?, keepScreenshotIds?, clearVideo? }
  *
- * Owner may edit while PENDING; officers may edit anytime.
+ * Owner may edit while PENDING (including moving to another CTA day);
+ * officers may edit anytime and move any ticket to another day.
  */
 export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
   const { id } = await params;

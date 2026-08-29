@@ -97,7 +97,7 @@ export default async function EditSubmissionPage({
       <PageHeader
         eyebrow={`${category.name} · ${dateIso}`}
         title="Edit submission"
-        description={`${formatDateLong(date)} · status ${formatSubmissionStatusLabel(submission.status)}`}
+        description={`${formatDateLong(date)} · status ${formatSubmissionStatusLabel(submission.status)}. Change the CTA day if this ticket landed on the wrong thread.`}
       />
 
       <SubmissionForm

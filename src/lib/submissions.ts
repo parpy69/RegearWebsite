@@ -11,7 +11,7 @@ import type { Prisma, RegearSubmission, SubmissionStatus } from "@prisma/client"
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
-import { parseDateOnly, todayInTimezone } from "@/lib/date";
+import { parseDateOnly, todayInTimezone, formatDateOnly } from "@/lib/date";
 import { isKnownCategorySlug } from "@/lib/category-seeds";
 import { getCategoryBySlug } from "@/lib/categories";
 import { getOrCreateThread, findThread } from "@/lib/threads";
@@ -110,12 +110,17 @@ export const submissionMetadataSchema = z.object({
 
 export type SubmissionMetadataInput = z.infer<typeof submissionMetadataSchema>;
 
-// Update accepts a subset — thread stays fixed, items optional, notes/location
-// individually replaceable.
+// Update accepts a subset — items/notes optional. Optional `date` moves the
+// submission to that calendar day's thread (same category).
 // `keepScreenshotIds` names the surviving screenshots after the edit; anything
 // not listed is deleted. Combined with the new files uploaded in the same
 // multipart request this gives the client full control over the final set.
 export const submissionUpdateSchema = z.object({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD")
+    .refine((v) => parseDateOnly(v) !== null, "date must be a valid calendar date")
+    .optional(),
   items: submissionItemsSchema.optional(),
   notes: z.string().max(MAX_NOTES_LENGTH).optional().nullable(),
   location: z.string().max(MAX_LOCATION_LENGTH).optional().nullable(),
@@ -351,7 +356,14 @@ export async function updateSubmission(
       id: true,
       submitterId: true,
       status: true,
-      regearThread: { select: { isLocked: true } },
+      regearThread: {
+        select: {
+          id: true,
+          isLocked: true,
+          date: true,
+          category: { select: { id: true, slug: true } },
+        },
+      },
       screenshots: { select: { id: true, url: true, sortOrder: true } },
     },
   });
@@ -369,6 +381,25 @@ export async function updateSubmission(
       403,
       "This submission can no longer be edited. Once an officer has processed it, only officers can make changes.",
     );
+  }
+
+  // Optional move to another calendar day (same category).
+  let nextThreadId: string | undefined;
+  if (patch.date !== undefined) {
+    const currentIso = formatDateOnly(existing.regearThread.date);
+    if (patch.date !== currentIso) {
+      const nextDate = parseDateOnly(patch.date);
+      if (!nextDate) throw new SubmissionError(400, "Invalid date.");
+      assertNotFuture(nextDate);
+
+      const moved = await getOrCreateThread(
+        existing.regearThread.category.slug,
+        nextDate,
+      );
+      if (!moved) throw new SubmissionError(400, "Unknown category.");
+      assertThreadOpenForMember(moved.thread, actor);
+      nextThreadId = moved.thread.id;
+    }
   }
 
   if (patch.items) await assertItemsExist(patch.items);
@@ -448,6 +479,7 @@ export async function updateSubmission(
     return tx.regearSubmission.update({
       where: { id },
       data: {
+        ...(nextThreadId ? { regearThreadId: nextThreadId } : {}),
         ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
         ...(patch.location !== undefined ? { location: patch.location } : {}),
         ...(patch.deathTime !== undefined ? { deathTime: patch.deathTime } : {}),
