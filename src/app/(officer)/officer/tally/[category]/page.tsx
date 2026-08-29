@@ -4,14 +4,20 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { UserRole } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
+import { hasAtLeastRole } from "@/lib/permissions";
+import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/container";
-import { TallyTable } from "@/components/regear/tally-table";
+import { TallyTable, dropKey } from "@/components/regear/tally-table";
 import { TallyRangePicker } from "@/components/regear/tally-range-picker";
 import { categoryTotals } from "@/lib/aggregation";
 import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
 import { todayYmd } from "@/lib/date";
 import { env } from "@/lib/env";
-import { resolveTallyRange, tallyRangeQuery } from "@/lib/tally-range";
+import {
+  resolveTallyRange,
+  tallyRangeKey,
+  tallyRangeQuery,
+} from "@/lib/tally-range";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +47,8 @@ export default async function CategoryTallyPage({
   params: Promise<Params>;
   searchParams: Promise<SearchParams>;
 }) {
-  await requireMinRole(UserRole.OFFICER);
+  const { user } = await requireMinRole(UserRole.OFFICER);
+  const canToggleDrop = hasAtLeastRole(user.role, UserRole.ADMIN);
 
   const { category: slug } = await params;
   if (!isKnownCategorySlug(slug)) notFound();
@@ -53,12 +60,21 @@ export default async function CategoryTallyPage({
   const range = resolveTallyRange(raw);
   const todayIso = todayYmd(env.GUILD_TIMEZONE);
   const qs = tallyRangeQuery(range.fromIso, range.toIso);
+  const rangeKey = tallyRangeKey(range.fromIso, range.toIso);
   const basePath = `/officer/tally/${slug}`;
 
-  const aggregates = await categoryTotals(slug, {
-    from: range.from ?? undefined,
-    to: range.to ?? undefined,
-  });
+  const [aggregates, dropRows] = await Promise.all([
+    categoryTotals(slug, {
+      from: range.from ?? undefined,
+      to: range.to ?? undefined,
+    }),
+    prisma.categoryTallyDrop.findMany({
+      where: { categoryId: category.id, rangeKey },
+      select: { itemId: true, tier: true },
+    }),
+  ]);
+
+  const initialDropped = dropRows.map((d) => dropKey(d.itemId, d.tier));
 
   return (
     <div className="space-y-6">
@@ -95,6 +111,12 @@ export default async function CategoryTallyPage({
             ? "No submissions in this category for the selected range."
             : "No submissions in this category yet."
         }
+        drop={{
+          categorySlug: slug,
+          rangeKey,
+          initialDropped,
+          canToggle: canToggleDrop,
+        }}
       />
     </div>
   );

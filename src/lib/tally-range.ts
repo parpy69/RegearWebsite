@@ -57,6 +57,12 @@ export function tallyRangeQuery(fromIso: string | null, toIso: string | null): s
   return s ? `?${s}` : "";
 }
 
+/** Stable key for CategoryTallyDrop rows for the active date filter. */
+export function tallyRangeKey(fromIso: string | null, toIso: string | null): string {
+  if (!fromIso && !toIso) return "all";
+  return `${fromIso ?? ""}:${toIso ?? ""}`;
+}
+
 function formatRangeLabel(
   from: Date | null,
   to: Date | null,

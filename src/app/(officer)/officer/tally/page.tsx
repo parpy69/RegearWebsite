@@ -6,7 +6,7 @@ import { requireMinRole } from "@/lib/auth";
 import { PageHeader } from "@/components/ui/container";
 import { TallyRangePicker } from "@/components/regear/tally-range-picker";
 import { categoryTotalsByCategoryId, summarize } from "@/lib/aggregation";
-import { listCategories, CATEGORY_SEEDS } from "@/lib/categories";
+import { listCategories } from "@/lib/categories";
 import { todayYmd } from "@/lib/date";
 import { env } from "@/lib/env";
 import { resolveTallyRange, tallyRangeQuery } from "@/lib/tally-range";
@@ -71,7 +71,6 @@ export default async function TallyIndexPage({
           {categories.map((c) => {
             const aggregates = totalsByCategory.get(c.id) ?? [];
             const summary = summarize(aggregates);
-            const seed = CATEGORY_SEEDS.find((s) => s.slug === c.slug);
             const href = `/officer/tally/${c.slug}${qs}`;
 
             return (
@@ -82,13 +81,7 @@ export default async function TallyIndexPage({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p
-                      className={cn(
-                        "text-[0.65rem] font-semibold uppercase tracking-[0.25em]",
-                        seed?.color ? "" : "text-muted-foreground",
-                      )}
-                      style={seed?.color ? { color: seed.color } : undefined}
-                    >
+                    <p className="text-[0.65rem] font-semibold uppercase tracking-[0.25em] text-muted-foreground">
                       Thread
                     </p>
                     <h3 className="mt-1 font-display text-2xl font-semibold tracking-wide text-foreground">
@@ -103,13 +96,18 @@ export default async function TallyIndexPage({
                     No submissions in this range.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
                     <MiniStat label="Items" value={summary.uniqueItems} />
                     <MiniStat label="Requested" value={summary.totalRequested} />
                     <MiniStat
                       label="Approved"
                       value={summary.totalApproved}
                       emphasis
+                    />
+                    <MiniStat
+                      label="Delivered"
+                      value={summary.totalRegeared}
+                      delivered
                     />
                   </div>
                 )}
@@ -126,10 +124,12 @@ function MiniStat({
   label,
   value,
   emphasis,
+  delivered,
 }: {
   label: string;
   value: number;
   emphasis?: boolean;
+  delivered?: boolean;
 }) {
   return (
     <div className="rounded-md border border-border/60 bg-surface/50 px-2 py-2">
@@ -140,6 +140,7 @@ function MiniStat({
         className={cn(
           "mt-0.5 font-mono text-lg tabular-nums text-foreground",
           emphasis && value > 0 && "text-primary",
+          delivered && value > 0 && "text-emerald-400",
         )}
       >
         {value}

@@ -114,6 +114,7 @@ model User {
   auditTargets              AuditLog[]               @relation("AuditTarget")
   lockedThreads             RegearThread[]           @relation("ThreadLocker")
   categoryAccess            UserCategoryAccess[]
+  tallyDrops                CategoryTallyDrop[]
 
   @@index([role])
   @@index([status])
@@ -159,6 +160,7 @@ model Item {
   updatedAt      DateTime @updatedAt
 
   submissionItems SubmissionItem[]
+  tallyDrops      CategoryTallyDrop[]
 
   @@index([itemType])
   @@index([slot])
@@ -186,8 +188,30 @@ model Category {
 
   threads     RegearThread[]
   userAccess  UserCategoryAccess[]
+  tallyDrops  CategoryTallyDrop[]
 
   @@index([sortOrder])
+}
+
+/**
+ * Admin-marked "dropped" flag on a category tally row (item + tier), scoped
+ * to the date-range key currently being viewed (`all` or `from:to`).
+ */
+model CategoryTallyDrop {
+  id          String   @id @default(cuid())
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId  String
+  item        Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  itemId      String
+  tier        Int
+  /// `all` when no date filter, else `${fromIso}:${toIso}`.
+  rangeKey    String
+  droppedAt   DateTime @default(now())
+  droppedBy   User     @relation(fields: [droppedById], references: [id], onDelete: Cascade)
+  droppedById String
+
+  @@unique([categoryId, itemId, tier, rangeKey])
+  @@index([categoryId, rangeKey])
 }
 
 /**
