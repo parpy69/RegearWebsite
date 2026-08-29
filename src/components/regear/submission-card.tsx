@@ -31,6 +31,8 @@ interface SubmissionCardProps {
   showReviewControls?: boolean;
   /** Admin-only reopen control inside the review bar. */
   canReopen?: boolean;
+  /** Admin-only delete on the thread page. */
+  canDelete?: boolean;
 }
 
 export function SubmissionCard({
@@ -39,6 +41,7 @@ export function SubmissionCard({
   currentUserId,
   showReviewControls,
   canReopen,
+  canDelete,
 }: SubmissionCardProps) {
   const lightbox = useMediaLightbox();
   const isMine = submission.submitterId === currentUserId;
@@ -179,7 +182,9 @@ export function SubmissionCard({
               reviewNote={submission.reviewNote}
               reviewerName={submission.reviewedBy?.albionName}
               noteAuthorName={submission.reviewNoteBy?.albionName}
+              submitterName={submission.submitter.albionName}
               canReopen={canReopen}
+              canDelete={canDelete}
             />
           ) : null}
         </CardContent>

@@ -212,6 +212,7 @@ export default async function ThreadPage({
                 currentUserId={session.user.id}
                 showReviewControls={isOfficer}
                 canReopen={isAdmin}
+                canDelete={isAdmin}
               />
             );
           })}

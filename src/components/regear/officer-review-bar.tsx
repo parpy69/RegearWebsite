@@ -2,8 +2,9 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, XCircle, Undo2, Loader2 } from "lucide-react";
+import { CheckCircle2, XCircle, Undo2, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import { formatReviewActionBy } from "@/lib/submissions";
 
@@ -15,8 +16,11 @@ interface Props {
   reviewNote?: string | null;
   reviewerName?: string | null;
   noteAuthorName?: string | null;
+  submitterName?: string;
   /** Reopen (status → PENDING) is admin-only. Officers keep Approve/Deny/Edit. */
   canReopen?: boolean;
+  /** Admin-only permanent delete. */
+  canDelete?: boolean;
 }
 
 /**
@@ -32,14 +36,18 @@ export function OfficerReviewBar({
   reviewNote,
   reviewerName,
   noteAuthorName,
+  submitterName,
   canReopen = false,
+  canDelete = false,
 }: Props) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [note, setNote] = useState(reviewNote ?? "");
   const [showNote, setShowNote] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [savingNote, setSavingNote] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     setNote(reviewNote ?? "");
@@ -84,6 +92,21 @@ export function OfficerReviewBar({
     startTransition(() => router.refresh());
   }
 
+  async function doDelete() {
+    setError(null);
+    setDeleting(true);
+    const res = await fetch(`/api/regear/submissions/${submissionId}`, {
+      method: "DELETE",
+    });
+    setDeleting(false);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setError(body?.error?.message ?? `Request failed (${res.status}).`);
+      throw new Error("delete failed");
+    }
+    startTransition(() => router.refresh());
+  }
+
   function onDeliveredToggle(checked: boolean) {
     if (checked) void submit("REGEARED");
     else void submit("APPROVED");
@@ -99,7 +122,6 @@ export function OfficerReviewBar({
     target: Status,
     tone: "success" | "danger" | "primary" | "muted",
   ) => {
-    // Delivered is terminal for Approve/Deny — uncheck Delivered or Reopen instead.
     const lockedByDelivery =
       status === "REGEARED" && (target === "APPROVED" || target === "REJECTED");
     const disabled = pending || status === target || lockedByDelivery;
@@ -136,93 +158,120 @@ export function OfficerReviewBar({
   };
 
   return (
-    <div className="mt-3 rounded-md border border-border/60 bg-surface/30 px-3 py-2">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 space-y-0.5">
-          <div className="text-sm font-bold uppercase tracking-widest text-foreground">
-            Officer review
+    <>
+      <div className="mt-3 rounded-md border border-border/60 bg-surface/30 px-3 py-2">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 space-y-0.5">
+            <div className="text-sm font-bold uppercase tracking-widest text-foreground">
+              Officer review
+            </div>
+            {reviewAction ? (
+              <div className="text-xs text-muted-foreground">{reviewAction}</div>
+            ) : null}
           </div>
-          {reviewAction ? (
-            <div className="text-xs text-muted-foreground">{reviewAction}</div>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <label
-            className={cn(
-              "inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs font-semibold transition-colors",
-              delivered
-                ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
-                : "border-border bg-surface/60 text-muted-foreground hover:border-sky-500/40 hover:text-foreground",
-              deliveredDisabled && "cursor-not-allowed opacity-40",
-            )}
-            title={
-              status === "REJECTED"
-                ? "Reopen or approve before marking delivered"
-                : delivered
-                  ? "Uncheck to undo delivery"
-                  : "Mark regear as delivered to the member"
-            }
-          >
-            {pending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <input
-                type="checkbox"
-                className="h-3.5 w-3.5 accent-sky-400"
-                checked={delivered}
-                disabled={deliveredDisabled}
-                onChange={(e) => onDeliveredToggle(e.target.checked)}
-              />
-            )}
-            Delivered
-          </label>
-          {btn("Approve", <CheckCircle2 className="h-3.5 w-3.5" />, "APPROVED", "success")}
-          {btn("Deny", <XCircle className="h-3.5 w-3.5" />, "REJECTED", "danger")}
-          {canReopen && status !== "PENDING"
-            ? btn("Reopen", <Undo2 className="h-3.5 w-3.5" />, "PENDING", "muted")
-            : null}
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => setShowNote((v) => !v)}
-          >
-            {showNote ? "Hide note" : reviewNote ? "Edit note" : "+ Note"}
-          </Button>
-        </div>
-      </div>
-      {showNote ? (
-        <div className="mt-2 space-y-2">
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={2}
-            placeholder="Optional reason / context (visible to submitter)"
-            className="w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
-          />
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <label
+              className={cn(
+                "inline-flex h-8 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs font-semibold transition-colors",
+                delivered
+                  ? "border-sky-500/50 bg-sky-500/15 text-sky-300"
+                  : "border-border bg-surface/60 text-muted-foreground hover:border-sky-500/40 hover:text-foreground",
+                deliveredDisabled && "cursor-not-allowed opacity-40",
+              )}
+              title={
+                status === "REJECTED"
+                  ? "Reopen or approve before marking delivered"
+                  : delivered
+                    ? "Uncheck to undo delivery"
+                    : "Mark regear as delivered to the member"
+              }
+            >
+              {pending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <input
+                  type="checkbox"
+                  className="h-3.5 w-3.5 accent-sky-400"
+                  checked={delivered}
+                  disabled={deliveredDisabled}
+                  onChange={(e) => onDeliveredToggle(e.target.checked)}
+                />
+              )}
+              Delivered
+            </label>
+            {btn("Approve", <CheckCircle2 className="h-3.5 w-3.5" />, "APPROVED", "success")}
+            {btn("Deny", <XCircle className="h-3.5 w-3.5" />, "REJECTED", "danger")}
+            {canReopen && status !== "PENDING"
+              ? btn("Reopen", <Undo2 className="h-3.5 w-3.5" />, "PENDING", "muted")
+              : null}
             <Button
               type="button"
               size="sm"
-              onClick={saveNote}
-              disabled={pending || savingNote}
+              variant="ghost"
+              onClick={() => setShowNote((v) => !v)}
             >
-              {savingNote ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : null}
-              Save note
+              {showNote ? "Hide note" : reviewNote ? "Edit note" : "+ Note"}
             </Button>
+            {canDelete ? (
+              <button
+                type="button"
+                disabled={pending || deleting}
+                onClick={() =>
+                  confirm.ask({
+                    title: `Delete ${submitterName ?? "this"}'s submission?`,
+                    message:
+                      "This permanently removes the submission, screenshots, and video. Tallies update immediately. Cannot be undone.",
+                    confirmLabel: "Delete",
+                    tone: "danger",
+                    onConfirm: doDelete,
+                  })
+                }
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-red-500/40 bg-red-500/5 px-2.5 text-xs text-red-300 transition-colors hover:bg-red-500/15 disabled:opacity-40"
+              >
+                {deleting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                Delete
+              </button>
+            ) : null}
           </div>
         </div>
-      ) : reviewNote ? (
-        <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">
-          {noteAuthorName ? `Note by ${noteAuthorName}: ` : "Note: "}
-          {reviewNote}
-        </p>
-      ) : null}
-      {error ? (
-        <p className="mt-2 text-xs text-red-400">{error}</p>
-      ) : null}
-    </div>
+        {showNote ? (
+          <div className="mt-2 space-y-2">
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={2}
+              placeholder="Optional reason / context (visible to submitter)"
+              className="w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
+            />
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                size="sm"
+                onClick={saveNote}
+                disabled={pending || savingNote}
+              >
+                {savingNote ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : null}
+                Save note
+              </Button>
+            </div>
+          </div>
+        ) : reviewNote ? (
+          <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">
+            {noteAuthorName ? `Note by ${noteAuthorName}: ` : "Note: "}
+            {reviewNote}
+          </p>
+        ) : null}
+        {error ? (
+          <p className="mt-2 text-xs text-red-400">{error}</p>
+        ) : null}
+      </div>
+      {confirm.dialog}
+    </>
   );
 }
