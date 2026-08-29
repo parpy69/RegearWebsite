@@ -100,6 +100,9 @@ model User {
   updatedAt     DateTime   @updatedAt
   /// Bumped on every successful login. Best-effort "last activity" signal
   /// for the admin users table. Never used for auth logic.
+  /// Last time the member opened /dashboard. Used to badge unseen
+  /// approve / deny / deliver actions on their submissions.
+  dashboardSeenAt DateTime?
   lastLoginAt   DateTime?
 
   submissions   RegearSubmission[]

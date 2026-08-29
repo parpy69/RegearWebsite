@@ -508,6 +508,8 @@ export async function reviewSubmission(
     );
   }
 
+  const statusChanged = existing.status !== input.status;
+
   const nextNote =
     input.reviewNote === undefined
       ? existing.reviewNote
@@ -526,8 +528,13 @@ export async function reviewSubmission(
           ? reviewer.id
           : null
         : existing.reviewNoteById,
-      reviewedById: clearing ? null : reviewer.id,
-      reviewedAt: clearing ? null : new Date(),
+      // Only stamp reviewer / reviewedAt when the status actually changes —
+      // note-only saves must not re-trigger member dashboard notifications.
+      ...(clearing
+        ? { reviewedById: null, reviewedAt: null }
+        : statusChanged
+          ? { reviewedById: reviewer.id, reviewedAt: new Date() }
+          : {}),
     },
     include: submissionInclude,
   });

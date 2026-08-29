@@ -8,20 +8,26 @@ import { cn } from "@/lib/utils";
 
 const REQUESTS_HREF = "/admin/requests";
 const REQUESTS_COUNT_URL = "/api/admin/membership-requests/count";
+const DASHBOARD_HREF = "/dashboard";
+const DASHBOARD_COUNT_URL = "/api/me/dashboard-notifications";
 
 export function MobileNav({
   primary,
   officer,
   pendingRequests = 0,
   showRequestsBadge = false,
+  dashboardUnread = 0,
 }: {
   primary: NavItem[];
   officer: NavItem[];
   pendingRequests?: number;
   showRequestsBadge?: boolean;
+  dashboardUnread?: number;
 }) {
   const [open, setOpen] = useState(false);
   const allHrefs = [...primary, ...officer].map((n) => n.href);
+  const menuBadge =
+    dashboardUnread + (showRequestsBadge ? pendingRequests : 0);
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -40,9 +46,9 @@ export function MobileNav({
         className="relative inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface text-foreground hover:bg-surface-raised"
       >
         {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        {showRequestsBadge && pendingRequests > 0 && !open ? (
+        {menuBadge > 0 && !open ? (
           <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.6rem] font-bold text-destructive-foreground">
-            {pendingRequests > 99 ? "99+" : pendingRequests}
+            {menuBadge > 99 ? "99+" : menuBadge}
           </span>
         ) : null}
       </button>
@@ -60,6 +66,12 @@ export function MobileNav({
               {...item}
               siblings={allHrefs}
               onClick={() => setOpen(false)}
+              initialBadge={
+                item.href === DASHBOARD_HREF ? dashboardUnread : undefined
+              }
+              liveBadgeUrl={
+                item.href === DASHBOARD_HREF ? DASHBOARD_COUNT_URL : undefined
+              }
             />
           ))}
           {officer.length > 0 ? (

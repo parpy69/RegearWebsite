@@ -2,6 +2,7 @@ import Link from "next/link";
 import { UserRole } from "@prisma/client";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { countUnseenDashboardReviews } from "@/lib/dashboard-notifications";
 import { primaryNav, officerNav, type NavItem } from "@/lib/nav";
 import { Brand } from "./brand";
 import { NavLink } from "./nav-link";
@@ -20,13 +21,12 @@ function filterForRole(items: NavItem[], role: UserRole | null): NavItem[] {
 
 const REQUESTS_HREF = "/admin/requests";
 const REQUESTS_COUNT_URL = "/api/admin/membership-requests/count";
+const DASHBOARD_HREF = "/dashboard";
+const DASHBOARD_COUNT_URL = "/api/me/dashboard-notifications";
 
 export async function SiteHeader() {
   const session = await getSession();
   const role = session?.user.role ?? null;
-  // Non-ACTIVE users have no functional pages to reach — the middleware will
-  // just bounce them back to /verify. Hide the nav entirely so we don't tempt
-  // them to click something that pretends to work.
   const isActive = session?.user.status === "ACTIVE";
 
   const primary = isActive ? filterForRole(primaryNav, role) : [];
@@ -41,6 +41,9 @@ export async function SiteHeader() {
       })
     : 0;
 
+  const dashboardUnread =
+    isActive && session ? await countUnseenDashboardReviews(session.user.id) : 0;
+
   return (
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur">
       <SessionSync enabled={!!session} />
@@ -49,7 +52,17 @@ export async function SiteHeader() {
 
         <nav className="ml-4 hidden items-center gap-1 md:flex">
           {primary.map((item) => (
-            <NavLink key={item.href} {...item} siblings={allHrefs} />
+            <NavLink
+              key={item.href}
+              {...item}
+              siblings={allHrefs}
+              initialBadge={
+                item.href === DASHBOARD_HREF ? dashboardUnread : undefined
+              }
+              liveBadgeUrl={
+                item.href === DASHBOARD_HREF ? DASHBOARD_COUNT_URL : undefined
+              }
+            />
           ))}
           {officer.length > 0 ? (
             <div className="mx-2 h-6 w-px bg-border" aria-hidden />
@@ -104,6 +117,7 @@ export async function SiteHeader() {
             officer={officer}
             pendingRequests={pendingRequests}
             showRequestsBadge={showRequestsBadge}
+            dashboardUnread={dashboardUnread}
           />
         </div>
       </div>

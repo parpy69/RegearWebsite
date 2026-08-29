@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { requireActiveSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { markDashboardSeen } from "@/lib/dashboard-notifications";
 import {
   formatReviewActionBy,
   formatSubmissionStatusLabel,
@@ -42,6 +43,9 @@ export default async function DashboardPage() {
     orderBy: { createdAt: "desc" },
     take: 80,
   });
+
+  // Clear the nav badge after we've loaded the latest state for this visit.
+  await markDashboardSeen(user.id);
 
   const counts = {
     pending: 0,
