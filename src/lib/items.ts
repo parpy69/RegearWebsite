@@ -12,11 +12,27 @@ import { ITEM_SEEDS } from "@/lib/item-seeds";
  *
  * The unique index on `Item.normalizedName` in the DB is the ultimate
  * defence against duplicates.
+ *
+ * IME input (Chinese/Japanese/etc.) + backspace can briefly produce unpaired
+ * UTF-16 surrogates; `String.normalize` throws on those, which used to 500
+ * the search API. Strip them first and never let normalize blow up search.
  */
+function stripUnpairedSurrogates(raw: string): string {
+  return raw.replace(
+    /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,
+    "",
+  );
+}
+
 export function normalizeItemName(raw: string): string {
-  return raw
-    .normalize("NFKC") // stable Unicode form
-    .replace(/\u00A0/g, " ") // NBSP → space
+  let s = stripUnpairedSurrogates(String(raw ?? ""));
+  try {
+    s = s.normalize("NFKC");
+  } catch {
+    // Keep the stripped string if NFKC rejects it.
+  }
+  return s
+    .replace(/\u00A0/g, " ")
     .trim()
     .replace(/\s+/g, " ")
     .toLowerCase();
@@ -150,31 +166,40 @@ export async function searchItems(
   rawQuery: string,
   { limit = 12 }: ItemSearchOptions = {},
 ): Promise<Item[]> {
-  const tokens = tokenizeSearchQuery(rawQuery);
-  if (tokens.length < 1) return [];
+  try {
+    const tokens = tokenizeSearchQuery(rawQuery);
+    if (tokens.length < 1) return [];
 
-  // Pull candidates where any token appears in the name — keeps the DB scan
-  // small while still finding abbreviated multi-word queries.
-  const raw = await prisma.item.findMany({
-    where: {
-      OR: tokens.map((token) => ({
-        normalizedName: { contains: token, mode: "insensitive" },
-      })),
-    },
-    orderBy: { name: "asc" },
-    // Catalog is small (~150), but cap anyway so a future dump can't OOM.
-    take: Math.max(limit * 25, 80),
-  });
+    // Pull candidates where any token appears in the name — keeps the DB scan
+    // small while still finding abbreviated multi-word queries.
+    // `mode: insensitive` is ASCII-oriented; tokens are already lowercased via
+    // normalizeItemName, so default (sensitive) matching is fine and avoids
+    // rare Postgres ILIKE quirks on non-Latin scripts.
+    const raw = await prisma.item.findMany({
+      where: {
+        OR: tokens.map((token) => ({
+          normalizedName: { contains: token },
+        })),
+      },
+      orderBy: { name: "asc" },
+      // Catalog is small (~150), but cap anyway so a future dump can't OOM.
+      take: Math.max(limit * 25, 80),
+    });
 
-  return raw
-    .filter((it) => itemMatchesSearch(it.normalizedName, tokens))
-    .sort(
-      (a, b) =>
-        scoreItemSearch(a.normalizedName, tokens) -
-          scoreItemSearch(b.normalizedName, tokens) ||
-        a.name.localeCompare(b.name),
-    )
-    .slice(0, limit);
+    return raw
+      .filter((it) => itemMatchesSearch(it.normalizedName, tokens))
+      .sort(
+        (a, b) =>
+          scoreItemSearch(a.normalizedName, tokens) -
+            scoreItemSearch(b.normalizedName, tokens) ||
+          a.name.localeCompare(b.name),
+      )
+      .slice(0, limit);
+  } catch (err) {
+    // Never 500 the autocomplete path on weird Unicode / DB hiccups.
+    console.error("[items:search]", err);
+    return [];
+  }
 }
 
 /** Batch lookup by id — used when validating submission item lists. */

@@ -61,6 +61,7 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
   const [tier, setTier] = useState<number>(DEFAULT_TIER);
   const [highlight, setHighlight] = useState(0);
   const [mounted, setMounted] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [dropdownRect, setDropdownRect] = useState<{
     top: number;
     left: number;
@@ -98,9 +99,10 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
     };
   }, [showDropdown, pending, syncDropdownRect, query, results.length]);
 
-  // Debounced search on query change.
+  // Debounced search on query change. Skip while IME is composing (Chinese /
+  // Japanese / Korean) — intermediate buffers can be unpaired surrogates.
   useEffect(() => {
-    if (pending) return; // don't search while an item is pending add
+    if (pending || composing) return;
     const q = query.trim();
     if (q.length < 1) {
       setResults([]);
@@ -134,7 +136,7 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, pending]);
+  }, [query, pending, composing]);
 
   // Keep keyboard-highlighted row visible inside the 3-row scroll window.
   useEffect(() => {
@@ -299,6 +301,13 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
               onChange={(e) => {
                 if (pending) setPending(null);
                 setQuery(e.target.value);
+              }}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={(e) => {
+                setComposing(false);
+                // Ensure final composed value is committed (some browsers lag).
+                if (pending) setPending(null);
+                setQuery(e.currentTarget.value);
               }}
               onFocus={() => query.trim() && !pending && setShowDropdown(true)}
               onKeyDown={onKeyDown}

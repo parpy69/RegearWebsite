@@ -22,10 +22,18 @@ const querySchema = z.object({
  */
 export const GET = withAuth(async (req) => {
   const url = new URL(req.url);
-  const { q, limit } = querySchema.parse({
-    q: url.searchParams.get("q") ?? "",
-    limit: url.searchParams.get("limit") ?? undefined,
-  });
+  let q = "";
+  let limit = 12;
+  try {
+    const parsed = querySchema.parse({
+      q: url.searchParams.get("q") ?? "",
+      limit: url.searchParams.get("limit") ?? undefined,
+    });
+    q = parsed.q;
+    limit = parsed.limit;
+  } catch {
+    return jsonOk({ query: "", items: [] });
+  }
 
   const items = q ? await searchItems(q, { limit }) : [];
   return jsonOk({

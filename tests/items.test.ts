@@ -42,6 +42,13 @@ describe("normalizeItemName", () => {
     expect(normalizeItemName("Elder's Cape")).toBe("elder's cape");
     expect(normalizeItemName("ELDER'S CAPE")).toBe("elder's cape");
   });
+
+  it("does not throw on unpaired surrogates (IME / backspace edge cases)", () => {
+    expect(() => normalizeItemName("\uD800")).not.toThrow();
+    expect(() => normalizeItemName("甲\uD800乙")).not.toThrow();
+    expect(normalizeItemName("\uD800")).toBe("");
+    expect(normalizeItemName("王\uDC00者")).toBe("王者");
+  });
 });
 
 describe("isValidItemName", () => {
