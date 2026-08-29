@@ -99,12 +99,20 @@ export function OfficerReviewBar({
     target: Status,
     tone: "success" | "danger" | "primary" | "muted",
   ) => {
-    const disabled = pending || status === target;
+    // Delivered is terminal for Approve/Deny — uncheck Delivered or Reopen instead.
+    const lockedByDelivery =
+      status === "REGEARED" && (target === "APPROVED" || target === "REJECTED");
+    const disabled = pending || status === target || lockedByDelivery;
     return (
       <button
         type="button"
         onClick={() => submit(target)}
         disabled={disabled}
+        title={
+          lockedByDelivery
+            ? "Uncheck Delivered first (or Reopen)"
+            : undefined
+        }
         className={cn(
           "inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
           tone === "success" &&

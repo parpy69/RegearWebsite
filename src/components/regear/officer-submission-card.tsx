@@ -176,14 +176,21 @@ export function OfficerSubmissionCard({
   ) => {
     const busy = pendingAction === target;
     const active = status === target;
+    const lockedByDelivery =
+      status === "REGEARED" && (target === "APPROVED" || target === "REJECTED");
     return (
       <button
         type="button"
         onClick={() => transition(target)}
-        disabled={busy || active}
+        disabled={busy || active || lockedByDelivery}
+        title={
+          lockedByDelivery
+            ? "Uncheck Delivered first (or Reopen)"
+            : undefined
+        }
         className={cn(
           "inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed",
-          active && "opacity-40",
+          (active || lockedByDelivery) && "opacity-40",
           tone === "success" &&
             "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20",
           tone === "danger" &&
