@@ -3,13 +3,9 @@ import { Prisma, UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, jsonOk, parseJson, withMinRole } from "@/lib/api";
 import { writeAudit } from "@/lib/audit";
+import { normalizeChestCode } from "@/lib/chest";
 
 export const runtime = "nodejs";
-
-/** Normalize officer-typed chest codes: trim + uppercase. */
-export function normalizeChestCode(raw: string): string {
-  return raw.trim().toUpperCase();
-}
 
 const chestCodeSchema = z
   .string()
