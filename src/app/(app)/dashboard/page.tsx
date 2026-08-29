@@ -37,6 +37,47 @@ const STATUS_TONE: Record<
   REJECTED: "destructive",
 };
 
+/** Accent colors for "new update" indicators by review outcome. */
+function updateAccent(status: string): {
+  bar: string;
+  bg: string;
+  hoverBg: string;
+  pill: string;
+  dot: string;
+  hoverBorder: string;
+} {
+  // Delivered → green · Approved / in-progress → yellow · Denied → red
+  if (status === "REGEARED") {
+    return {
+      bar: "bg-emerald-500",
+      bg: "bg-emerald-500/8",
+      hoverBg: "hover:bg-emerald-500/12",
+      pill: "bg-emerald-500 text-emerald-950",
+      dot: "bg-emerald-400",
+      hoverBorder: "hover:border-emerald-500/40",
+    };
+  }
+  if (status === "APPROVED") {
+    return {
+      bar: "bg-amber-400",
+      bg: "bg-amber-500/8",
+      hoverBg: "hover:bg-amber-500/12",
+      pill: "bg-amber-400 text-amber-950",
+      dot: "bg-amber-400",
+      hoverBorder: "hover:border-amber-500/40",
+    };
+  }
+  // REJECTED (and anything else unexpected)
+  return {
+    bar: "bg-red-500",
+    bg: "bg-red-500/8",
+    hoverBg: "hover:bg-red-500/12",
+    pill: "bg-red-500 text-red-50",
+    dot: "bg-red-400",
+    hoverBorder: "hover:border-red-500/40",
+  };
+}
+
 function sortUnseenFirst(
   rows: SubmissionWithRelations[],
   seenAt: Date | null,
@@ -113,9 +154,9 @@ export default async function DashboardPage() {
       />
 
       {unseen.length > 0 ? (
-        <div className="surface-panel space-y-3 border border-destructive/40 bg-destructive/5 px-5 py-4">
+        <div className="surface-panel space-y-3 border border-border px-5 py-4">
           <div>
-            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.25em] text-destructive">
+            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.25em] text-primary">
               New updates
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -129,13 +170,19 @@ export default async function DashboardPage() {
               const cat = s.regearThread.category.name;
               const date = formatDateLong(s.regearThread.date);
               const href = `/regear/${s.regearThread.category.slug}/${formatDateOnly(s.regearThread.date)}`;
+              const accent = updateAccent(s.status);
               return (
                 <li key={s.id}>
                   <Link
                     href={href}
-                    className="flex flex-wrap items-center gap-2 rounded-md border border-border/70 bg-surface/60 px-3 py-2 text-sm transition-colors hover:border-destructive/40 hover:bg-surface-raised/50"
+                    className={cn(
+                      "flex flex-wrap items-center gap-2 rounded-md border border-border/70 bg-surface/60 px-3 py-2 text-sm transition-colors hover:bg-surface-raised/50",
+                      accent.hoverBorder,
+                    )}
                   >
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-destructive" />
+                    <span
+                      className={cn("h-2 w-2 shrink-0 rounded-full", accent.dot)}
+                    />
                     <span className="font-medium text-foreground">
                       {cat} · {date}
                     </span>
@@ -321,25 +368,32 @@ function SubmissionRow({
     hour: "2-digit",
     minute: "2-digit",
   });
+  const accent = updateAccent(submission.status);
 
   return (
     <Link
       href={href}
       className={cn(
         "relative flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-raised/40 sm:flex-row sm:items-center sm:justify-between",
-        isNew && "bg-destructive/8 hover:bg-destructive/12",
+        isNew && accent.bg,
+        isNew && accent.hoverBg,
       )}
     >
       {isNew ? (
         <span
           aria-hidden
-          className="absolute inset-y-0 left-0 w-1 bg-destructive"
+          className={cn("absolute inset-y-0 left-0 w-1", accent.bar)}
         />
       ) : null}
       <div className="min-w-0 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
           {isNew ? (
-            <span className="rounded-sm bg-destructive px-1.5 py-0.5 text-[0.6rem] font-bold uppercase tracking-widest text-destructive-foreground">
+            <span
+              className={cn(
+                "rounded-sm px-1.5 py-0.5 text-[0.6rem] font-bold uppercase tracking-widest",
+                accent.pill,
+              )}
+            >
               New
             </span>
           ) : null}
