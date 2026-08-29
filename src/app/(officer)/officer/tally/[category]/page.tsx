@@ -1,0 +1,101 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { UserRole } from "@prisma/client";
+import { requireMinRole } from "@/lib/auth";
+import { PageHeader } from "@/components/ui/container";
+import { TallyTable } from "@/components/regear/tally-table";
+import { TallyRangePicker } from "@/components/regear/tally-range-picker";
+import { categoryTotals } from "@/lib/aggregation";
+import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
+import { todayYmd } from "@/lib/date";
+import { env } from "@/lib/env";
+import { resolveTallyRange, tallyRangeQuery } from "@/lib/tally-range";
+
+export const dynamic = "force-dynamic";
+
+interface Params {
+  category: string;
+}
+
+interface SearchParams {
+  from?: string;
+  to?: string;
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<Params>;
+}): Promise<Metadata> {
+  const { category } = await params;
+  const row = await getCategoryBySlug(category);
+  return { title: row ? `${row.name} tally` : "Tally" };
+}
+
+export default async function CategoryTallyPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<Params>;
+  searchParams: Promise<SearchParams>;
+}) {
+  await requireMinRole(UserRole.OFFICER);
+
+  const { category: slug } = await params;
+  if (!isKnownCategorySlug(slug)) notFound();
+
+  const category = await getCategoryBySlug(slug);
+  if (!category) notFound();
+
+  const raw = await searchParams;
+  const range = resolveTallyRange(raw);
+  const todayIso = todayYmd(env.GUILD_TIMEZONE);
+  const qs = tallyRangeQuery(range.fromIso, range.toIso);
+  const basePath = `/officer/tally/${slug}`;
+
+  const aggregates = await categoryTotals(slug, {
+    from: range.from ?? undefined,
+    to: range.to ?? undefined,
+  });
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Officer • Tally"
+        title={`${category.name} tally`}
+        description={
+          range.from || range.to
+            ? `${range.label}${range.dayCount ? ` · ${range.dayCount} day${range.dayCount === 1 ? "" : "s"}` : ""} · APPROVED + DELIVERED.`
+            : "All-time APPROVED and DELIVERED submissions for this category."
+        }
+        actions={
+          <Link
+            href={`/officer/tally${qs}`}
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-surface/60 px-3 text-sm text-muted-foreground transition-colors hover:bg-surface-raised/70 hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            All categories
+          </Link>
+        }
+      />
+
+      <TallyRangePicker
+        today={todayIso}
+        current={{ from: range.fromIso, to: range.toIso }}
+        basePath={basePath}
+      />
+
+      <TallyTable
+        title={category.name}
+        aggregates={aggregates}
+        emptyLabel={
+          range.from || range.to
+            ? "No submissions in this category for the selected range."
+            : "No submissions in this category yet."
+        }
+      />
+    </div>
+  );
+}

@@ -27,6 +27,8 @@ export interface TallyRangePickerProps {
   today: string;
   /** Current effective range, echoed back from the server for display. */
   current: { from: string | null; to: string | null };
+  /** Path to rewrite when the range changes (default: /officer/tally). */
+  basePath?: string;
 }
 
 interface Preset {
@@ -72,7 +74,11 @@ const PRESETS: Preset[] = [
   { id: "all", label: "All time", compute: () => ({ from: null, to: null }) },
 ];
 
-export function TallyRangePicker({ today, current }: TallyRangePickerProps) {
+export function TallyRangePicker({
+  today,
+  current,
+  basePath = "/officer/tally",
+}: TallyRangePickerProps) {
   const router = useRouter();
   const params = useSearchParams();
   const [isPending, startTransition] = useTransition();
@@ -93,7 +99,7 @@ export function TallyRangePicker({ today, current }: TallyRangePickerProps) {
     else next.delete("to");
     const qs = next.toString();
     startTransition(() => {
-      router.replace(qs ? `/officer/tally?${qs}` : "/officer/tally");
+      router.replace(qs ? `${basePath}?${qs}` : basePath);
     });
   }
 

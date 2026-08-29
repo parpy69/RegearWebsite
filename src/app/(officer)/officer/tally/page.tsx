@@ -1,18 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { UserRole } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
 import { PageHeader } from "@/components/ui/container";
-import { TallyTable } from "@/components/regear/tally-table";
 import { TallyRangePicker } from "@/components/regear/tally-range-picker";
-import { categoryTotalsByCategoryId } from "@/lib/aggregation";
-import { listCategories } from "@/lib/categories";
-import {
-  formatDateLong,
-  parseDateOnly,
-  todayInTimezone,
-  todayYmd,
-} from "@/lib/date";
+import { categoryTotalsByCategoryId, summarize } from "@/lib/aggregation";
+import { listCategories, CATEGORY_SEEDS } from "@/lib/categories";
+import { todayYmd } from "@/lib/date";
 import { env } from "@/lib/env";
+import { resolveTallyRange, tallyRangeQuery } from "@/lib/tally-range";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Tally" };
 export const dynamic = "force-dynamic";
@@ -22,7 +20,7 @@ interface SearchParams {
   to?: string;
 }
 
-export default async function TallyPage({
+export default async function TallyIndexPage({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;
@@ -30,101 +28,122 @@ export default async function TallyPage({
   await requireMinRole(UserRole.OFFICER);
 
   const raw = await searchParams;
-  // Malformed date strings silently fall back to "no filter" rather than
-  // 404ing — the picker is designed to let officers freely edit both fields.
-  const fromDate = raw.from ? parseDateOnly(raw.from) : null;
-  const toDate = raw.to ? parseDateOnly(raw.to) : null;
-
-  // Auto-swap when from > to so a mis-click doesn't produce an empty set.
-  let effectiveFrom = fromDate;
-  let effectiveTo = toDate;
-  if (effectiveFrom && effectiveTo && effectiveFrom > effectiveTo) {
-    [effectiveFrom, effectiveTo] = [effectiveTo, effectiveFrom];
-  }
-
-  const today = todayInTimezone(env.GUILD_TIMEZONE);
+  const range = resolveTallyRange(raw);
   const todayIso = todayYmd(env.GUILD_TIMEZONE);
+  const qs = tallyRangeQuery(range.fromIso, range.toIso);
 
   const [categories, totalsByCategory] = await Promise.all([
     listCategories(),
     categoryTotalsByCategoryId({
-      from: effectiveFrom ?? undefined,
-      to: effectiveTo ?? undefined,
+      from: range.from ?? undefined,
+      to: range.to ?? undefined,
     }),
   ]);
-
-  const rangeLabel = formatRangeLabel(effectiveFrom, effectiveTo, today);
-  const dayCount =
-    effectiveFrom && effectiveTo
-      ? Math.round(
-          (effectiveTo.getTime() - effectiveFrom.getTime()) / 86_400_000,
-        ) + 1
-      : null;
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Officer • Tally"
-        title={effectiveFrom || effectiveTo ? "Tally" : "All-time tally"}
+        title={range.from || range.to ? "Tally" : "All-time tally"}
         description={
-          effectiveFrom || effectiveTo
-            ? `${rangeLabel}${dayCount ? ` · ${dayCount} day${dayCount === 1 ? "" : "s"}` : ""} · every APPROVED and REGEARED submission.`
-            : "Every APPROVED and REGEARED submission across every category."
+          range.from || range.to
+            ? `${range.label}${range.dayCount ? ` · ${range.dayCount} day${range.dayCount === 1 ? "" : "s"}` : ""} · pick a category.`
+            : "Pick a category to open its item tally. Date range applies to every category."
         }
       />
 
       <TallyRangePicker
         today={todayIso}
-        current={{
-          from: effectiveFrom ? isoOf(effectiveFrom) : null,
-          to: effectiveTo ? isoOf(effectiveTo) : null,
-        }}
+        current={{ from: range.fromIso, to: range.toIso }}
       />
 
       <section className="space-y-3">
         <div className="border-b border-border/60 pb-2">
           <h2 className="font-display text-lg font-semibold tracking-wide text-foreground">
-            Per category
+            Categories
           </h2>
+          <p className="text-sm text-muted-foreground">
+            Open a thread tally — Tank, DPS, Healer, and so on.
+          </p>
         </div>
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-          {categories.map((c) => (
-            <TallyTable
-              key={c.id}
-              title={c.name}
-              aggregates={totalsByCategory.get(c.id) ?? []}
-              emptyLabel={
-                effectiveFrom || effectiveTo
-                  ? "No submissions in this category for the selected range."
-                  : "No submissions in this category yet."
-              }
-            />
-          ))}
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {categories.map((c) => {
+            const aggregates = totalsByCategory.get(c.id) ?? [];
+            const summary = summarize(aggregates);
+            const seed = CATEGORY_SEEDS.find((s) => s.slug === c.slug);
+            const href = `/officer/tally/${c.slug}${qs}`;
+
+            return (
+              <Link
+                key={c.id}
+                href={href}
+                className="group surface-panel flex flex-col gap-4 border border-border/70 p-5 transition-colors hover:border-primary/50 hover:bg-surface-raised/40"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p
+                      className={cn(
+                        "text-[0.65rem] font-semibold uppercase tracking-[0.25em]",
+                        seed?.color ? "" : "text-muted-foreground",
+                      )}
+                      style={seed?.color ? { color: seed.color } : undefined}
+                    >
+                      Thread
+                    </p>
+                    <h3 className="mt-1 font-display text-2xl font-semibold tracking-wide text-foreground">
+                      {c.name}
+                    </h3>
+                  </div>
+                  <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                </div>
+
+                {summary.uniqueItems === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    No submissions in this range.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <MiniStat label="Items" value={summary.uniqueItems} />
+                    <MiniStat label="Requested" value={summary.totalRequested} />
+                    <MiniStat
+                      label="Approved"
+                      value={summary.totalApproved}
+                      emphasis
+                    />
+                  </div>
+                )}
+              </Link>
+            );
+          })}
         </div>
       </section>
     </div>
   );
 }
 
-function isoOf(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
-function formatRangeLabel(
-  from: Date | null,
-  to: Date | null,
-  today: Date,
-): string {
-  if (!from && !to) return "All time";
-  if (from && to) {
-    if (from.getTime() === to.getTime()) return formatDateLong(from);
-    return `${formatDateLong(from)} → ${formatDateLong(to)}`;
-  }
-  if (from && !to) {
-    return `${formatDateLong(from)} → ${formatDateLong(today)}`;
-  }
-  if (!from && to) {
-    return `Up to ${formatDateLong(to)}`;
-  }
-  return "";
+function MiniStat({
+  label,
+  value,
+  emphasis,
+}: {
+  label: string;
+  value: number;
+  emphasis?: boolean;
+}) {
+  return (
+    <div className="rounded-md border border-border/60 bg-surface/50 px-2 py-2">
+      <div className="text-[0.6rem] uppercase tracking-widest text-muted-foreground">
+        {label}
+      </div>
+      <div
+        className={cn(
+          "mt-0.5 font-mono text-lg tabular-nums text-foreground",
+          emphasis && value > 0 && "text-primary",
+        )}
+      >
+        {value}
+      </div>
+    </div>
+  );
 }
