@@ -9,7 +9,10 @@ import {
 } from "lucide-react";
 import { requireActiveSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { markDashboardSeen } from "@/lib/dashboard-notifications";
+import {
+  isUnseenDashboardReview,
+  markDashboardSeen,
+} from "@/lib/dashboard-notifications";
 import {
   formatReviewActionBy,
   formatSubmissionStatusLabel,
@@ -34,6 +37,18 @@ const STATUS_TONE: Record<
   REJECTED: "destructive",
 };
 
+function sortUnseenFirst(
+  rows: SubmissionWithRelations[],
+  seenAt: Date | null,
+): SubmissionWithRelations[] {
+  return [...rows].sort((a, b) => {
+    const aNew = isUnseenDashboardReview(a, seenAt) ? 1 : 0;
+    const bNew = isUnseenDashboardReview(b, seenAt) ? 1 : 0;
+    if (aNew !== bNew) return bNew - aNew;
+    return b.createdAt.getTime() - a.createdAt.getTime();
+  });
+}
+
 export default async function DashboardPage() {
   const { user } = await requireActiveSession();
 
@@ -44,8 +59,9 @@ export default async function DashboardPage() {
     take: 80,
   });
 
-  // Clear the nav badge after we've loaded the latest state for this visit.
-  await markDashboardSeen(user.id);
+  // Capture previous watermark first so we can flag which rows are new,
+  // then clear the nav badge for subsequent polls.
+  const previousSeenAt = await markDashboardSeen(user.id);
 
   const counts = {
     pending: 0,
@@ -60,11 +76,24 @@ export default async function DashboardPage() {
     else if (s.status === "REJECTED") counts.denied += 1;
   }
 
-  const inFlight = submissions.filter(
-    (s) => s.status === "PENDING" || s.status === "APPROVED",
+  const unseen = submissions.filter((s) =>
+    isUnseenDashboardReview(s, previousSeenAt),
   );
-  const delivered = submissions.filter((s) => s.status === "REGEARED");
-  const denied = submissions.filter((s) => s.status === "REJECTED");
+
+  const inFlight = sortUnseenFirst(
+    submissions.filter(
+      (s) => s.status === "PENDING" || s.status === "APPROVED",
+    ),
+    previousSeenAt,
+  );
+  const delivered = sortUnseenFirst(
+    submissions.filter((s) => s.status === "REGEARED"),
+    previousSeenAt,
+  );
+  const denied = sortUnseenFirst(
+    submissions.filter((s) => s.status === "REJECTED"),
+    previousSeenAt,
+  );
 
   return (
     <div className="space-y-8">
@@ -82,6 +111,51 @@ export default async function DashboardPage() {
           </Link>
         }
       />
+
+      {unseen.length > 0 ? (
+        <div className="surface-panel space-y-3 border border-destructive/40 bg-destructive/5 px-5 py-4">
+          <div>
+            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.25em] text-destructive">
+              New updates
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {unseen.length} regear
+              {unseen.length === 1 ? "" : "s"} changed since you last checked —
+              highlighted below.
+            </p>
+          </div>
+          <ul className="space-y-2">
+            {unseen.map((s) => {
+              const cat = s.regearThread.category.name;
+              const date = formatDateLong(s.regearThread.date);
+              const href = `/regear/${s.regearThread.category.slug}/${formatDateOnly(s.regearThread.date)}`;
+              return (
+                <li key={s.id}>
+                  <Link
+                    href={href}
+                    className="flex flex-wrap items-center gap-2 rounded-md border border-border/70 bg-surface/60 px-3 py-2 text-sm transition-colors hover:border-destructive/40 hover:bg-surface-raised/50"
+                  >
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-destructive" />
+                    <span className="font-medium text-foreground">
+                      {cat} · {date}
+                    </span>
+                    <Badge tone={STATUS_TONE[s.status] ?? "muted"}>
+                      {formatSubmissionStatusLabel(s.status)}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground">
+                      {s.items
+                        .slice(0, 2)
+                        .map((it) => `T${it.tier} ${it.item.name}`)
+                        .join(", ")}
+                      {s.items.length > 2 ? ` +${s.items.length - 2}` : ""}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat
@@ -116,7 +190,11 @@ export default async function DashboardPage() {
         subtitle="Pending officer review or approved and waiting to be delivered."
         empty="Nothing in flight — submit from a regear thread when you die."
         rows={inFlight.map((s) => (
-          <SubmissionRow key={s.id} submission={s} />
+          <SubmissionRow
+            key={s.id}
+            submission={s}
+            isNew={isUnseenDashboardReview(s, previousSeenAt)}
+          />
         ))}
       />
 
@@ -125,7 +203,11 @@ export default async function DashboardPage() {
         subtitle="Officers marked these as handed out."
         empty="No delivered regears yet."
         rows={delivered.map((s) => (
-          <SubmissionRow key={s.id} submission={s} />
+          <SubmissionRow
+            key={s.id}
+            submission={s}
+            isNew={isUnseenDashboardReview(s, previousSeenAt)}
+          />
         ))}
       />
 
@@ -134,7 +216,11 @@ export default async function DashboardPage() {
           title="Denied"
           subtitle="Rejected submissions — check the officer note if one was left."
           rows={denied.map((s) => (
-            <SubmissionRow key={s.id} submission={s} />
+            <SubmissionRow
+              key={s.id}
+              submission={s}
+              isNew={isUnseenDashboardReview(s, previousSeenAt)}
+            />
           ))}
         />
       ) : null}
@@ -214,7 +300,13 @@ function Section({
   );
 }
 
-function SubmissionRow({ submission }: { submission: SubmissionWithRelations }) {
+function SubmissionRow({
+  submission,
+  isNew = false,
+}: {
+  submission: SubmissionWithRelations;
+  isNew?: boolean;
+}) {
   const category = submission.regearThread.category;
   const dateIso = formatDateOnly(submission.regearThread.date);
   const href = `/regear/${category.slug}/${dateIso}`;
@@ -233,10 +325,24 @@ function SubmissionRow({ submission }: { submission: SubmissionWithRelations }) 
   return (
     <Link
       href={href}
-      className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-raised/40 sm:flex-row sm:items-center sm:justify-between"
+      className={cn(
+        "relative flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-raised/40 sm:flex-row sm:items-center sm:justify-between",
+        isNew && "bg-destructive/8 hover:bg-destructive/12",
+      )}
     >
+      {isNew ? (
+        <span
+          aria-hidden
+          className="absolute inset-y-0 left-0 w-1 bg-destructive"
+        />
+      ) : null}
       <div className="min-w-0 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
+          {isNew ? (
+            <span className="rounded-sm bg-destructive px-1.5 py-0.5 text-[0.6rem] font-bold uppercase tracking-widest text-destructive-foreground">
+              New
+            </span>
+          ) : null}
           <span className="font-semibold text-foreground">{category.name}</span>
           <span className="text-xs text-muted-foreground">
             {formatDateLong(submission.regearThread.date)}
