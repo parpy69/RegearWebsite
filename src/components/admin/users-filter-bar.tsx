@@ -2,18 +2,12 @@
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { UserStatus } from "@prisma/client";
+import {
+  DEFAULT_USER_SORT,
+  USER_SORT_OPTIONS,
+  type UserSortValue,
+} from "@/lib/users-filter";
 import { cn } from "@/lib/utils";
-
-export const USER_SORT_OPTIONS = [
-  { value: "name-asc", label: "A–Z" },
-  { value: "name-desc", label: "Z–A" },
-  { value: "created-desc", label: "Latest → Oldest" },
-  { value: "created-asc", label: "Oldest → Latest" },
-] as const;
-
-export type UserSortValue = (typeof USER_SORT_OPTIONS)[number]["value"];
-
-export const DEFAULT_USER_SORT: UserSortValue = "name-asc";
 
 const STATUS_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "all", label: "All statuses" },

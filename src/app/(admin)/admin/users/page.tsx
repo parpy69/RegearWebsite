@@ -21,12 +21,11 @@ import { UserIgnEdit } from "@/components/admin/user-ign-edit";
 import { UserKickButton } from "@/components/admin/user-kick-button";
 import { UserCategoryRoles } from "@/components/admin/user-category-roles";
 import { UserChestEdit } from "@/components/admin/user-chest-edit";
+import { UsersFilterBar } from "@/components/admin/users-filter-bar";
 import {
-  DEFAULT_USER_SORT,
-  USER_SORT_OPTIONS,
-  UsersFilterBar,
-  type UserSortValue,
-} from "@/components/admin/users-filter-bar";
+  orderByForUserSort,
+  resolveUserSort,
+} from "@/lib/users-filter";
 
 export const metadata: Metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
@@ -50,25 +49,6 @@ const toneByStatus: Record<
 };
 
 const STATUS_FILTERS = new Set<string>(Object.values(UserStatus));
-const SORT_VALUES = new Set<string>(USER_SORT_OPTIONS.map((o) => o.value));
-
-function resolveSort(raw: string | undefined): UserSortValue {
-  if (raw && SORT_VALUES.has(raw)) return raw as UserSortValue;
-  return DEFAULT_USER_SORT;
-}
-
-function orderByForSort(sort: UserSortValue) {
-  switch (sort) {
-    case "name-asc":
-      return [{ albionName: "asc" as const }];
-    case "name-desc":
-      return [{ albionName: "desc" as const }];
-    case "created-desc":
-      return [{ createdAt: "desc" as const }];
-    case "created-asc":
-      return [{ createdAt: "asc" as const }];
-  }
-}
 
 /**
  * Roster + thread-role assignment.
@@ -88,12 +68,12 @@ export default async function UsersPage({
     raw.status && STATUS_FILTERS.has(raw.status)
       ? (raw.status as UserStatus)
       : null;
-  const sort = resolveSort(raw.sort);
+  const sort = resolveUserSort(raw.sort);
 
   const [users, categories] = await Promise.all([
     prisma.user.findMany({
       where: statusFilter ? { status: statusFilter } : undefined,
-      orderBy: orderByForSort(sort),
+      orderBy: orderByForUserSort(sort),
       select: {
         id: true,
         albionName: true,
