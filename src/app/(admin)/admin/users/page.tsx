@@ -19,6 +19,7 @@ import { UserStatusSelect } from "@/components/admin/user-status-select";
 import { UserIgnEdit } from "@/components/admin/user-ign-edit";
 import { UserKickButton } from "@/components/admin/user-kick-button";
 import { UserCategoryRoles } from "@/components/admin/user-category-roles";
+import { UserChestEdit } from "@/components/admin/user-chest-edit";
 
 export const metadata: Metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
@@ -58,6 +59,7 @@ export default async function UsersPage() {
         albionName: true,
         role: true,
         status: true,
+        chestNumber: true,
         createdAt: true,
         updatedAt: true,
         lastLoginAt: true,
@@ -88,8 +90,8 @@ export default async function UsersPage() {
         title="Users"
         description={
           isAdminStaff
-            ? "Assign thread roles, promote officers, and manage the guild roster."
-            : "Assign which regear category threads each member can use."
+            ? "Assign thread roles, chest numbers, promote officers, and manage the guild roster."
+            : "Assign thread roles and chest numbers for each member."
         }
       />
 
@@ -127,10 +129,11 @@ export default async function UsersPage() {
       ) : null}
 
       <div className="surface-panel overflow-hidden">
-        <div className="hidden grid-cols-[minmax(0,1.6fr)_120px_120px_minmax(0,2.2fr)_88px] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
+        <div className="hidden grid-cols-[minmax(0,1.4fr)_110px_110px_88px_minmax(0,2fr)_88px] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
           <div>Albion IGN</div>
           <div>Guild role</div>
           <div>Status</div>
+          <div>Chest</div>
           <div>Thread roles</div>
           <div>Actions</div>
         </div>
@@ -167,7 +170,7 @@ export default async function UsersPage() {
                   nextStatus: "SUSPENDED",
                   selfId: actor.id,
                 })
-              : { ok: false as const, message: "Only admins can change status" };
+              : { ok: false, message: "Only admins can change status" };
 
             const selectedCategoryIds = u.categoryAccess.map((a) => a.categoryId);
             const categoriesLocked =
@@ -176,7 +179,7 @@ export default async function UsersPage() {
             return (
               <li
                 key={u.id}
-                className="grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,1.6fr)_120px_120px_minmax(0,2.2fr)_88px] md:items-start md:gap-4"
+                className="grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,1.4fr)_110px_110px_88px_minmax(0,2fr)_88px] md:items-start md:gap-4"
               >
                 <div className="min-w-0">
                   {isAdminStaff ? (
@@ -192,6 +195,9 @@ export default async function UsersPage() {
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 md:hidden">
                     <Badge tone={toneByRole[u.role]}>{u.role}</Badge>
                     <Badge tone={toneByStatus[u.status]}>{u.status}</Badge>
+                    {u.chestNumber != null ? (
+                      <Badge tone="muted">Chest {u.chestNumber}</Badge>
+                    ) : null}
                   </div>
                   <div className="mt-1 hidden text-[0.7rem] text-muted-foreground md:block">
                     Joined {formatDateTime(u.createdAt)}
@@ -214,6 +220,12 @@ export default async function UsersPage() {
                     disabled={!statusGate.ok}
                     disabledReason={!statusGate.ok ? statusGate.message : undefined}
                   />
+                </div>
+                <div>
+                  <div className="mb-1 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:hidden">
+                    Chest
+                  </div>
+                  <UserChestEdit userId={u.id} currentChest={u.chestNumber} />
                 </div>
                 <div>
                   <UserCategoryRoles

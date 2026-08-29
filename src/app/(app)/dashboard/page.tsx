@@ -93,12 +93,19 @@ function sortUnseenFirst(
 export default async function DashboardPage() {
   const { user } = await requireActiveSession();
 
-  const submissions = await prisma.regearSubmission.findMany({
-    where: { submitterId: user.id },
-    include: submissionInclude,
-    orderBy: { createdAt: "desc" },
-    take: 80,
-  });
+  const [submissions, me] = await Promise.all([
+    prisma.regearSubmission.findMany({
+      where: { submitterId: user.id },
+      include: submissionInclude,
+      orderBy: { createdAt: "desc" },
+      take: 80,
+    }),
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: { chestNumber: true },
+    }),
+  ]);
+  const chestNumber = me?.chestNumber ?? null;
 
   // Capture previous watermark first so we can flag which rows are new,
   // then clear the nav badge for subsequent polls.
@@ -189,6 +196,11 @@ export default async function DashboardPage() {
                     <Badge tone={STATUS_TONE[s.status] ?? "muted"}>
                       {formatSubmissionStatusLabel(s.status)}
                     </Badge>
+                    {s.status === "REGEARED" && chestNumber != null ? (
+                      <span className="rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[0.7rem] font-medium text-emerald-300">
+                        Chest {chestNumber}
+                      </span>
+                    ) : null}
                     <span className="text-xs text-muted-foreground">
                       {s.items
                         .slice(0, 2)
@@ -254,6 +266,7 @@ export default async function DashboardPage() {
             key={s.id}
             submission={s}
             isNew={isUnseenDashboardReview(s, previousSeenAt)}
+            chestNumber={chestNumber}
           />
         ))}
       />
@@ -350,9 +363,12 @@ function Section({
 function SubmissionRow({
   submission,
   isNew = false,
+  chestNumber = null,
 }: {
   submission: SubmissionWithRelations;
   isNew?: boolean;
+  /** Member's assigned bank chest — shown on delivered rows. */
+  chestNumber?: string | null;
 }) {
   const category = submission.regearThread.category;
   const dateIso = formatDateOnly(submission.regearThread.date);
@@ -369,6 +385,8 @@ function SubmissionRow({
     minute: "2-digit",
   });
   const accent = updateAccent(submission.status);
+  const showChest =
+    submission.status === "REGEARED" && chestNumber != null;
 
   return (
     <Link
@@ -404,7 +422,21 @@ function SubmissionRow({
           <Badge tone={STATUS_TONE[submission.status] ?? "muted"}>
             {formatSubmissionStatusLabel(submission.status)}
           </Badge>
+          {showChest ? (
+            <span className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[0.7rem] font-semibold text-emerald-300">
+              Chest {chestNumber}
+            </span>
+          ) : null}
         </div>
+        {showChest ? (
+          <p className="text-sm text-emerald-200/90">
+            Your regear is ready — pick it up from{" "}
+            <span className="font-semibold text-emerald-300">
+              chest {chestNumber}
+            </span>
+            .
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-1.5">
           {submission.items.slice(0, 4).map((it) => (
             <span

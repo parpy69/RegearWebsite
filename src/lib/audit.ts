@@ -70,6 +70,17 @@ export function renderAudit(row: {
         : "(none)";
       return `${actor} set ${target}'s thread roles to ${slugs}`;
     }
+    case "USER_CHEST_CHANGED": {
+      const from =
+        meta.from === null || meta.from === undefined || meta.from === ""
+          ? "none"
+          : String(meta.from);
+      const to =
+        meta.to === null || meta.to === undefined || meta.to === ""
+          ? "none"
+          : String(meta.to);
+      return `${actor} set ${target}'s chest ${from} → ${to}`;
+    }
     case "MEMBERSHIP_APPROVED":
       return `${actor} approved ${target} as ${meta.role ?? "MEMBER"}`;
     case "MEMBERSHIP_REJECTED":
