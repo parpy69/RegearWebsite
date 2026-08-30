@@ -54,7 +54,7 @@ const config: Config = {
         },
       },
       fontFamily: {
-        // One family site-wide — Inter for body, headings, and numbers.
+        // One family site-wide — Figtree for body, headings, and numbers.
         display: ["var(--font-sans)", "system-ui", "sans-serif"],
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
         mono: ["var(--font-sans)", "system-ui", "sans-serif"],
