@@ -121,14 +121,22 @@ export function TallyTable({
           <div className="overflow-x-auto">
             <table
               className={cn(
-                "w-full text-sm",
+                "w-full table-fixed text-sm",
                 showDropped ? "min-w-[520px]" : "min-w-[440px]",
               )}
             >
+              <colgroup>
+                <col className={showDropped ? "w-[34%]" : "w-[40%]"} />
+                <col className="w-[10%]" />
+                <col className="w-[14%]" />
+                <col className="w-[14%]" />
+                <col className="w-[14%]" />
+                {showDropped ? <col className="w-[14%]" /> : null}
+              </colgroup>
               <thead>
                 <tr className="text-[0.65rem] uppercase tracking-widest text-muted-foreground">
                   <th className="pb-1.5 pr-3 text-left font-medium">Item</th>
-                  <ColHead label="Tier" narrow />
+                  <ColHead label="Tier" />
                   <ColHead label="Requested" />
                   <ColHead label="Approved" emphasis />
                   <ColHead label="Delivered" delivered />
@@ -166,18 +174,15 @@ function ColHead({
   label,
   emphasis,
   delivered,
-  narrow,
 }: {
   label: string;
   emphasis?: boolean;
   delivered?: boolean;
-  narrow?: boolean;
 }) {
   return (
     <th
       className={cn(
         "px-2 pb-1.5 text-center font-medium tabular-nums",
-        narrow ? "w-14" : "w-[5.5rem]",
         emphasis && "text-primary",
         delivered && "text-emerald-800 dark:text-emerald-400/90",
       )}
@@ -212,7 +217,7 @@ function TallyRow({
   return (
     <tr className="border-t border-border/40">
       <td className="truncate py-1.5 pr-3 text-foreground">{row.item.name}</td>
-      <td className="w-14 px-2 py-1.5 text-center font-mono text-xs uppercase tracking-wider text-muted-foreground">
+      <td className="px-2 py-1.5 text-center font-mono text-xs uppercase tracking-wider text-muted-foreground">
         {tierLabel}
       </td>
       <NumCell value={row.requested} />
@@ -225,7 +230,7 @@ function TallyRow({
         className={cn(row.regeared > 0 && "font-semibold text-emerald-800 dark:text-emerald-400")}
       />
       {showDropped ? (
-        <td className="w-[5.5rem] px-2 py-1.5 text-center">
+        <td className="px-2 py-1.5 text-center">
           {canToggle ? (
             <label
               className={cn(
@@ -268,7 +273,7 @@ function NumCell({
   return (
     <td
       className={cn(
-        "w-[5.5rem] px-2 py-1.5 text-center font-mono tabular-nums text-foreground",
+        "px-2 py-1.5 text-center font-mono tabular-nums text-foreground",
         className,
       )}
     >
