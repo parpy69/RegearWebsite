@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SubmissionCard } from "@/components/regear/submission-card";
 import { ThreadSubmissionFocus } from "@/components/regear/thread-submission-focus";
+import { TicketMovedToast } from "@/components/regear/ticket-moved-toast";
 import { TallyTable } from "@/components/regear/tally-table";
 import { ThreadLockControl } from "@/components/regear/thread-lock-control";
 import { ThreadLockedBanner } from "@/components/regear/thread-locked-banner";
@@ -112,6 +113,7 @@ export default async function ThreadPage({
   return (
     <div className="space-y-8">
       {isOfficer ? <ThreadSubmissionFocus /> : null}
+      {isOfficer ? <TicketMovedToast /> : null}
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <Link
           href="/regear"

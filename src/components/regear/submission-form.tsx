@@ -21,6 +21,7 @@ import {
   blobUploadsEnabled,
   uploadMediaViaBlob,
 } from "@/lib/client-upload";
+import { storeTicketMovedNotice } from "@/lib/ticket-moved-notice";
 
 export interface SubmissionFormInitial {
   id?: string;
@@ -42,6 +43,8 @@ interface SubmissionFormProps {
   threadHref: string; // where to send the user after success
   /** Officers: keep `#sub-<id>` on save so the thread scrolls back to this card. */
   pinReturnToSubmission?: boolean;
+  /** Shown in the “ticket moved” toast when an officer changes CTA day. */
+  submitterName?: string;
   initial?: SubmissionFormInitial;
 }
 
@@ -52,6 +55,7 @@ export function SubmissionForm({
   date: initialDate,
   threadHref,
   pinReturnToSubmission = false,
+  submitterName,
   initial,
 }: SubmissionFormProps) {
   const router = useRouter();
@@ -178,6 +182,15 @@ export function SubmissionForm({
       if (isEdit) {
         const movedDay = date !== initialDate;
         if (pinReturnToSubmission) {
+          if (movedDay && submitterName) {
+            storeTicketMovedNotice({
+              submitterName,
+              fromIso: initialDate,
+              toIso: date,
+              categoryName,
+              createdAt: Date.now(),
+            });
+          }
           destHref = movedDay ? threadHref.split("#")[0]! : threadHref;
         } else {
           try {

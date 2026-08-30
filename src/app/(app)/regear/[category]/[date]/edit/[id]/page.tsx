@@ -116,6 +116,7 @@ export default async function EditSubmissionPage({
         date={dateIso}
         threadHref={threadHref}
         pinReturnToSubmission={isOfficer}
+        submitterName={submission.submitter.albionName}
         initial={{
           id: submission.id,
           items: submission.items.map((si) => ({
