@@ -30,6 +30,7 @@ import { ThreadSubmissionFocus } from "@/components/regear/thread-submission-foc
 import { TallyTable } from "@/components/regear/tally-table";
 import { ThreadLockControl } from "@/components/regear/thread-lock-control";
 import { ThreadLockedBanner } from "@/components/regear/thread-locked-banner";
+import { ThreadDateJump } from "@/components/regear/thread-date-jump";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -119,19 +120,28 @@ export default async function ThreadPage({
           <ArrowLeft className="h-4 w-4" />
           All categories
         </Link>
-        <div className="flex items-center gap-2">
-          <DateNavLink
-            href={`/regear/${categorySlug}/${formatDateOnly(prevDate)}`}
-            direction="prev"
-          />
-          <DateNavLink
-            href={
-              nextDisabled
-                ? undefined
-                : `/regear/${categorySlug}/${formatDateOnly(nextDate)}`
-            }
-            direction="next"
-          />
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex items-center gap-2">
+            <DateNavLink
+              href={`/regear/${categorySlug}/${formatDateOnly(prevDate)}`}
+              direction="prev"
+            />
+            <DateNavLink
+              href={
+                nextDisabled
+                  ? undefined
+                  : `/regear/${categorySlug}/${formatDateOnly(nextDate)}`
+              }
+              direction="next"
+            />
+          </div>
+          {isOfficer ? (
+            <ThreadDateJump
+              categorySlug={categorySlug}
+              dateIso={dateIso}
+              maxDateIso={formatDateOnly(today)}
+            />
+          ) : null}
         </div>
       </div>
 
