@@ -92,8 +92,11 @@ export default async function RegearHomePage() {
         title="Regear categories"
         description="Pick a category to open today's regear thread. Each thread is a fresh page every day."
         actions={
-          <Badge tone="primary" className="text-xs">
-            <CalendarDays className="h-3.5 w-3.5" />
+          <Badge
+            tone="primary"
+            className="gap-2 px-3.5 py-2 text-sm font-semibold tracking-wide sm:text-base"
+          >
+            <CalendarDays className="h-4 w-4 sm:h-5 sm:w-5" />
             {todayLong}
           </Badge>
         }

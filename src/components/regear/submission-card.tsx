@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
 import { OfficerReviewBar } from "@/components/regear/officer-review-bar";
+import { submissionDomId } from "@/lib/submission-focus";
 import {
   formatReviewActionBy,
   formatSubmissionStatusLabel,
@@ -63,8 +64,13 @@ export function SubmissionCard({
 
   return (
     <>
-      <Card className="overflow-hidden">
-        <CardContent className="py-4">
+      <Card
+        id={submissionDomId(submission.id)}
+        className={cn(
+          "scroll-mt-28 overflow-hidden transition-[box-shadow,background-color] duration-300",
+          "data-[submission-focus]:bg-primary/12 data-[submission-focus]:shadow-[inset_0_0_0_2px_hsl(var(--primary)/0.7)]",
+        )}
+      >        <CardContent className="py-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">

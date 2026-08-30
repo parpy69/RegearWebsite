@@ -21,6 +21,7 @@ import {
   blobUploadsEnabled,
   uploadMediaViaBlob,
 } from "@/lib/client-upload";
+import { withSubmissionFocusHash } from "@/lib/submission-focus";
 
 export interface SubmissionFormInitial {
   id?: string;
@@ -40,6 +41,8 @@ interface SubmissionFormProps {
   categoryName: string;
   date: string; // YYYY-MM-DD
   threadHref: string; // where to send the user after success
+  /** Officers: keep `#sub-<id>` on save so the thread scrolls back to this card. */
+  pinReturnToSubmission?: boolean;
   initial?: SubmissionFormInitial;
 }
 
@@ -49,6 +52,7 @@ export function SubmissionForm({
   categoryName,
   date: initialDate,
   threadHref,
+  pinReturnToSubmission = false,
   initial,
 }: SubmissionFormProps) {
   const router = useRouter();
@@ -175,6 +179,7 @@ export function SubmissionForm({
         try {
           const data = (await res.json()) as {
             submission?: {
+              id?: string;
               regearThread?: { date?: string; category?: { slug?: string } };
             };
           };
@@ -187,9 +192,16 @@ export function SubmissionForm({
           } else if (date !== initialDate) {
             destHref = `/regear/${categorySlug}/${date}`;
           }
+          const focusId = data.submission?.id ?? initial?.id;
+          if (pinReturnToSubmission && focusId) {
+            destHref = withSubmissionFocusHash(destHref, focusId);
+          }
         } catch {
           if (date !== initialDate) {
             destHref = `/regear/${categorySlug}/${date}`;
+          }
+          if (pinReturnToSubmission && initial?.id) {
+            destHref = withSubmissionFocusHash(destHref, initial.id);
           }
         }
       }

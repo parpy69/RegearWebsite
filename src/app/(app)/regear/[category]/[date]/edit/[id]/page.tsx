@@ -14,6 +14,7 @@ import {
 import { canModifySubmission, hasAtLeastRole } from "@/lib/permissions";
 import { PageHeader } from "@/components/ui/container";
 import { SubmissionForm } from "@/components/regear/submission-form";
+import { withSubmissionFocusHash } from "@/lib/submission-focus";
 
 export const dynamic = "force-dynamic";
 
@@ -86,7 +87,11 @@ export default async function EditSubmissionPage({
   if (!category) notFound();
 
   const dateIso = formatDateOnly(date);
-  const threadHref = `/regear/${categorySlug}/${dateIso}`;
+  const isOfficer = hasAtLeastRole(session.user.role, "OFFICER");
+  const threadBase = `/regear/${categorySlug}/${dateIso}`;
+  const threadHref = isOfficer
+    ? withSubmissionFocusHash(threadBase, submission.id)
+    : threadBase;
 
   return (
     <div className="space-y-8">
@@ -110,6 +115,7 @@ export default async function EditSubmissionPage({
         categoryName={category.name}
         date={dateIso}
         threadHref={threadHref}
+        pinReturnToSubmission={isOfficer}
         initial={{
           id: submission.id,
           items: submission.items.map((si) => ({
