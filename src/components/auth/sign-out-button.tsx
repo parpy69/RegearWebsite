@@ -28,7 +28,7 @@ export function SignOutButton({
   return (
     <Button variant={variant} size={size} onClick={signOut} loading={pending}>
       <LogOut className="h-4 w-4" />
-      {label}
+      <span className="hidden xl:inline">{label}</span>
     </Button>
   );
 }

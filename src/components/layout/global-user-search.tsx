@@ -151,7 +151,7 @@ export function GlobalUserSearch({
           autoComplete="off"
           spellCheck={false}
           className={cn(
-            "h-9 w-[11.5rem] rounded-md border border-border bg-surface/70 pl-8 pr-8 text-xs text-foreground lg:w-[14rem]",
+            "h-9 w-[9.5rem] rounded-md border border-border bg-surface/70 pl-8 pr-8 text-xs text-foreground xl:w-[12.5rem]",
             "placeholder:text-muted-foreground",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
           )}

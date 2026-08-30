@@ -107,9 +107,9 @@ export function NavLink({
       href={href}
       onClick={onClick}
       className={cn(
-        "group relative inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-        "text-muted-foreground hover:text-foreground hover:bg-surface-raised/60",
-        active && "text-foreground bg-surface-raised/70",
+        "group relative inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-2 text-sm font-medium transition-colors lg:gap-2 lg:px-2.5",
+        "text-muted-foreground hover:bg-surface-raised/60 hover:text-foreground",
+        active && "bg-surface-raised/70 text-foreground",
       )}
     >
       {icon ? (

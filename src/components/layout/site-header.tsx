@@ -51,50 +51,54 @@ export async function SiteHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur">
       <SessionSync enabled={!!session} />
-      <div className="mx-auto flex h-[4.25rem] max-w-7xl items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8">
-        <Brand />
+      <div className="mx-auto flex h-[4.25rem] w-full max-w-[96rem] items-center gap-3 px-3 sm:px-5 lg:px-8">
+        {/* Left: brand + nav — can shrink / scroll; never eats the account cluster */}
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+          <Brand />
 
-        <nav className="ml-2 hidden min-w-0 items-center gap-1 md:flex">
-          {primary.map((item) => (
-            <NavLink
-              key={item.href}
-              {...item}
-              siblings={allHrefs}
-              initialBadge={
-                item.href === DASHBOARD_HREF ? dashboardUnread : undefined
-              }
-              liveBadgeUrl={
-                item.href === DASHBOARD_HREF ? DASHBOARD_COUNT_URL : undefined
-              }
-            />
-          ))}
-          {officer.length > 0 ? (
-            <div className="mx-2 h-6 w-px bg-border" aria-hidden />
-          ) : null}
-          {officer.map((item) => (
-            <NavLink
-              key={item.href}
-              {...item}
-              siblings={allHrefs}
-              initialBadge={
-                item.href === REQUESTS_HREF ? pendingRequests : undefined
-              }
-              liveBadgeUrl={
-                item.href === REQUESTS_HREF && showRequestsBadge
-                  ? REQUESTS_COUNT_URL
-                  : undefined
-              }
-            />
-          ))}
-        </nav>
+          <nav className="hidden min-w-0 items-center gap-0.5 overflow-x-auto md:flex lg:gap-1">
+            {primary.map((item) => (
+              <NavLink
+                key={item.href}
+                {...item}
+                siblings={allHrefs}
+                initialBadge={
+                  item.href === DASHBOARD_HREF ? dashboardUnread : undefined
+                }
+                liveBadgeUrl={
+                  item.href === DASHBOARD_HREF ? DASHBOARD_COUNT_URL : undefined
+                }
+              />
+            ))}
+            {officer.length > 0 ? (
+              <div className="mx-1.5 h-6 w-px shrink-0 bg-border" aria-hidden />
+            ) : null}
+            {officer.map((item) => (
+              <NavLink
+                key={item.href}
+                {...item}
+                siblings={allHrefs}
+                initialBadge={
+                  item.href === REQUESTS_HREF ? pendingRequests : undefined
+                }
+                liveBadgeUrl={
+                  item.href === REQUESTS_HREF && showRequestsBadge
+                    ? REQUESTS_COUNT_URL
+                    : undefined
+                }
+              />
+            ))}
+          </nav>
+        </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        {/* Right: search + account — pinned, separated from Users */}
+        <div className="flex shrink-0 items-center gap-2 border-l border-border pl-3 sm:gap-2.5 sm:pl-4">
           {showMemberSearch ? (
             <GlobalUserSearch className="hidden md:block" />
           ) : null}
           <ThemeToggle />
           {session ? (
-            <div className="hidden items-center gap-3 md:flex">
+            <div className="hidden items-center gap-2 md:flex lg:gap-3">
               <Link
                 href={isActive ? "/dashboard" : "/verify"}
                 className="rounded-md px-2 py-1 text-right leading-tight transition-colors hover:bg-surface-raised/60"
