@@ -42,7 +42,7 @@ export function ThreadDateJump({
         className={cn(
           "min-w-[9.5rem] border-0 bg-transparent p-0 font-mono text-xs font-semibold text-foreground",
           "focus-visible:outline-none focus-visible:ring-0",
-          "[color-scheme:dark]",
+          "[color-scheme:light] dark:[color-scheme:dark]",
         )}
         aria-label="Jump to day"
       />

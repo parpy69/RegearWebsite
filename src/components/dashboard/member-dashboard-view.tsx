@@ -210,7 +210,7 @@ export function MemberDashboardView({
                       {formatSubmissionStatusLabel(s.status)}
                     </Badge>
                     {s.status === "REGEARED" && chestNumber != null ? (
-                      <span className="rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[0.7rem] font-medium text-emerald-300">
+                      <span className="rounded-md border border-emerald-600/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[0.7rem] font-medium text-emerald-800 dark:border-emerald-500/35 dark:text-emerald-300">
                         Chest {chestNumber}
                       </span>
                     ) : null}
@@ -341,12 +341,12 @@ function Stat({
 }) {
   const toneClass =
     tone === "warning"
-      ? "border-amber-500/35 text-amber-300"
+      ? "border-amber-600/40 text-amber-800 dark:border-amber-500/35 dark:text-amber-300"
       : tone === "success"
-        ? "border-emerald-500/35 text-emerald-300"
+        ? "border-emerald-600/40 text-emerald-800 dark:border-emerald-500/35 dark:text-emerald-300"
         : tone === "destructive"
-          ? "border-red-500/35 text-red-300"
-          : "border-sky-500/35 text-sky-300";
+          ? "border-red-600/40 text-red-700 dark:border-red-500/35 dark:text-red-300"
+          : "border-sky-600/40 text-sky-800 dark:border-sky-500/35 dark:text-sky-300";
 
   return (
     <div className={cn("surface-panel space-y-2 border px-4 py-4", toneClass)}>
@@ -463,17 +463,17 @@ function SubmissionRow({
             {formatSubmissionStatusLabel(submission.status)}
           </Badge>
           {showChest ? (
-            <span className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[0.7rem] font-semibold text-emerald-300">
+            <span className="rounded-md border border-emerald-600/45 bg-emerald-500/10 px-2 py-0.5 font-mono text-[0.7rem] font-semibold text-emerald-800 dark:border-emerald-500/40 dark:text-emerald-300">
               Chest {chestNumber}
             </span>
           ) : null}
         </div>
         {showChest ? (
-          <p className="text-sm text-emerald-200/90">
+          <p className="text-sm text-emerald-900/90 dark:text-emerald-200/90">
             {viewingAsOfficer ? (
               <>
                 Ready for pickup from{" "}
-                <span className="font-semibold text-emerald-300">
+                <span className="font-semibold text-emerald-800 dark:text-emerald-300">
                   chest {chestNumber}
                 </span>
                 {memberName ? ` (${memberName})` : ""}.
@@ -481,7 +481,7 @@ function SubmissionRow({
             ) : (
               <>
                 Your regear is ready — pick it up from{" "}
-                <span className="font-semibold text-emerald-300">
+                <span className="font-semibold text-emerald-800 dark:text-emerald-300">
                   chest {chestNumber}
                 </span>
                 .

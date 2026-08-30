@@ -164,7 +164,7 @@ function ColHead({
       className={cn(
         "pb-2 pl-3 font-medium tabular-nums",
         emphasis && "text-primary",
-        delivered && "text-emerald-400/90",
+        delivered && "text-emerald-800 dark:text-emerald-400/90",
       )}
     >
       {label}
@@ -206,7 +206,7 @@ function TallyRow({
       />
       <NumCell
         value={row.regeared}
-        className={cn(row.regeared > 0 && "font-semibold text-emerald-400")}
+        className={cn(row.regeared > 0 && "font-semibold text-emerald-800 dark:text-emerald-400")}
       />
       {showDropped ? (
         <td className="py-2 pl-3">
@@ -229,7 +229,7 @@ function TallyRow({
               </span>
             </label>
           ) : isDropped ? (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800 dark:text-emerald-400">
               <Check className="h-3.5 w-3.5" />
               Yes
             </span>

@@ -213,8 +213,8 @@ function BigStat({
     muted: "border-border bg-surface/40",
   }[tone];
   const valueTone = {
-    primary: "text-sky-300",
-    success: "text-emerald-300",
+    primary: "text-sky-800 dark:text-sky-300",
+    success: "text-emerald-800 dark:text-emerald-300",
     muted: "text-foreground",
   }[tone];
   return (

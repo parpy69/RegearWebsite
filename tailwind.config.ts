@@ -65,7 +65,7 @@ const config: Config = {
       },
       boxShadow: {
         glow: "0 0 0 1px hsl(var(--primary) / 0.4), 0 8px 32px -8px hsl(var(--primary) / 0.35)",
-        panel: "0 1px 0 hsl(var(--border)) inset, 0 20px 40px -24px rgb(0 0 0 / 0.6)",
+        panel: "var(--panel-shadow)",
       },
       backgroundImage: {
         "radial-fade":

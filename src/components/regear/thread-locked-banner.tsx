@@ -24,10 +24,12 @@ export function ThreadLockedBanner({
       role="status"
     >
       <div className="flex min-w-0 items-start gap-3">
-        <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden />
+        <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-800 dark:text-amber-300" aria-hidden />
         <div className="min-w-0 space-y-0.5">
-          <p className="text-sm font-semibold text-amber-100">Thread locked for this day</p>
-          <p className="text-xs text-amber-200/80">
+          <p className="text-sm font-semibold text-amber-950 dark:text-amber-100">
+            Thread locked for this day
+          </p>
+          <p className="text-xs text-amber-900/80 dark:text-amber-200/80">
             No new submissions can be posted. Existing entries can still be reviewed by
             officers.
           </p>

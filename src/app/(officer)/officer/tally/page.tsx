@@ -140,7 +140,7 @@ function MiniStat({
         className={cn(
           "mt-0.5 font-mono text-lg tabular-nums text-foreground",
           emphasis && value > 0 && "text-primary",
-          delivered && value > 0 && "text-emerald-400",
+          delivered && value > 0 && "text-emerald-800 dark:text-emerald-400",
         )}
       >
         {value}

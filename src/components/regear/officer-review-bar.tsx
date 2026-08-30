@@ -138,9 +138,9 @@ export function OfficerReviewBar({
         className={cn(
           "inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
           tone === "success" &&
-            "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20",
+            "border-emerald-600/45 bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/20 dark:border-emerald-500/40 dark:text-emerald-300",
           tone === "danger" &&
-            "border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20",
+            "border-red-600/45 bg-red-500/10 text-red-700 hover:bg-red-500/20 dark:border-red-500/40 dark:text-red-300",
           tone === "primary" &&
             "border-primary/40 bg-primary/10 text-primary hover:bg-primary/20",
           tone === "muted" &&
@@ -245,7 +245,7 @@ export function OfficerReviewBar({
                     setError(null);
                     setDeleteArmed(true);
                   }}
-                  className="inline-flex h-8 items-center gap-1 rounded-md border border-red-500/40 bg-red-500/5 px-2.5 text-xs text-red-300 transition-colors hover:bg-red-500/15 disabled:opacity-40"
+                  className="inline-flex h-8 items-center gap-1 rounded-md border border-red-600/45 bg-red-500/5 px-2.5 text-xs text-red-700 transition-colors hover:bg-red-500/15 disabled:opacity-40 dark:border-red-500/40 dark:text-red-300"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Delete
@@ -284,13 +284,13 @@ export function OfficerReviewBar({
           </p>
         ) : null}
         {deleteArmed && !deleting ? (
-          <p className="mt-2 text-xs text-red-300/90">
+          <p className="mt-2 text-xs text-red-700/90 dark:text-red-300/90">
             Permanently removes {submitterName ?? "this"} submission, media, and
             tally rows. Cannot be undone.
           </p>
         ) : null}
         {error ? (
-          <p className="mt-2 text-xs text-red-400">{error}</p>
+          <p className="mt-2 text-xs text-red-700 dark:text-red-400">{error}</p>
         ) : null}
       </div>
     </>

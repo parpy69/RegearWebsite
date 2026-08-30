@@ -41,26 +41,30 @@ const STATUS_META: Record<
   PENDING: {
     label: "Pending",
     ribbon: "bg-amber-500",
-    badge: "bg-amber-500/15 text-amber-300 border-amber-500/40",
-    dot: "bg-amber-400",
+    badge:
+      "bg-amber-500/15 text-amber-800 border-amber-600/40 dark:text-amber-300 dark:border-amber-500/40",
+    dot: "bg-amber-500 dark:bg-amber-400",
   },
   APPROVED: {
     label: "Approved",
     ribbon: "bg-emerald-500",
-    badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
-    dot: "bg-emerald-400",
+    badge:
+      "bg-emerald-500/15 text-emerald-800 border-emerald-600/40 dark:text-emerald-300 dark:border-emerald-500/40",
+    dot: "bg-emerald-500 dark:bg-emerald-400",
   },
   REJECTED: {
     label: "Denied",
     ribbon: "bg-red-500",
-    badge: "bg-red-500/15 text-red-300 border-red-500/40",
-    dot: "bg-red-400",
+    badge:
+      "bg-red-500/15 text-red-700 border-red-600/40 dark:text-red-300 dark:border-red-500/40",
+    dot: "bg-red-500 dark:bg-red-400",
   },
   REGEARED: {
     label: "Delivered",
     ribbon: "bg-sky-500",
-    badge: "bg-sky-500/15 text-sky-300 border-sky-500/40",
-    dot: "bg-sky-400",
+    badge:
+      "bg-sky-500/15 text-sky-800 border-sky-600/40 dark:text-sky-300 dark:border-sky-500/40",
+    dot: "bg-sky-500 dark:bg-sky-400",
   },
 };
 
@@ -194,11 +198,11 @@ export function OfficerSubmissionCard({
           "inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed",
           (active || lockedByDelivery) && "opacity-40",
           tone === "success" &&
-            "border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20",
-          tone === "danger" &&
-            "border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20",
-          tone === "primary" &&
-            "border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20",
+            "border-emerald-600/45 bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/20 dark:border-emerald-500/40 dark:text-emerald-300 dark:hover:bg-emerald-500/20",
+            tone === "danger" &&
+            "border-red-600/45 bg-red-500/10 text-red-700 hover:bg-red-500/20 dark:border-red-500/40 dark:text-red-300",
+            tone === "primary" &&
+            "border-sky-600/45 bg-sky-500/10 text-sky-800 hover:bg-sky-500/20 dark:border-sky-500/40 dark:text-sky-300 dark:hover:bg-sky-500/20",
           tone === "muted" &&
             "border-border bg-surface/60 text-muted-foreground hover:bg-surface-raised/70 hover:text-foreground",
         )}

@@ -42,38 +42,47 @@
 
     --warning: 40 90% 55%;
     --warning-foreground: 30 20% 8%;
+
+    --panel-shadow: 0 1px 0 hsl(var(--border)) inset,
+      0 20px 40px -24px rgb(0 0 0 / 0.6);
+    --body-glow: hsl(var(--primary) / 0.12);
   }
 
   .light {
     color-scheme: light;
-    --background: 40 28% 97%;
-    --foreground: 30 18% 10%;
+    /* Warm stone — not pure white (less glare), still clearly “light”. */
+    --background: 32 14% 88%;
+    --foreground: 28 18% 12%;
 
-    --surface: 40 24% 94%;
-    --surface-raised: 40 20% 90%;
+    --surface: 34 16% 94%;
+    --surface-raised: 36 18% 97%;
 
-    --border: 36 16% 82%;
-    --input: 36 16% 88%;
-    --ring: 42 85% 40%;
+    --border: 30 12% 74%;
+    --input: 32 14% 90%;
+    --ring: 42 78% 36%;
 
-    --muted: 40 14% 91%;
-    --muted-foreground: 36 10% 38%;
+    --muted: 32 12% 84%;
+    --muted-foreground: 28 12% 32%;
 
-    --primary: 42 85% 42%;
+    --primary: 40 78% 36%;
     --primary-foreground: 40 30% 98%;
-    --primary-muted: 42 40% 78%;
+    --primary-muted: 40 35% 72%;
 
-    --accent: 22 75% 46%;
+    --accent: 22 70% 40%;
     --accent-foreground: 40 30% 98%;
 
-    --destructive: 0 65% 48%;
+    --destructive: 0 68% 42%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 142 48% 36%;
+    --success: 142 48% 30%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 40 85% 40%;
-    --warning-foreground: 30 20% 8%;
+    --warning: 36 78% 34%;
+    --warning-foreground: 40 30% 98%;
+
+    --panel-shadow: 0 1px 0 hsl(40 20% 100% / 0.7) inset,
+      0 10px 28px -16px rgb(40 25 10 / 0.22);
+    --body-glow: hsl(var(--primary) / 0.07);
   }
 
   * {
@@ -86,7 +95,7 @@
     background-image:
       radial-gradient(
         ellipse 80% 60% at 50% -20%,
-        hsl(var(--primary) / 0.12),
+        var(--body-glow),
         transparent 70%
       ),
       linear-gradient(
@@ -95,20 +104,6 @@
         hsl(var(--background)) 100%
       );
     min-height: 100dvh;
-  }
-
-  .light body {
-    background-image:
-      radial-gradient(
-        ellipse 80% 60% at 50% -20%,
-        hsl(var(--primary) / 0.08),
-        transparent 70%
-      ),
-      linear-gradient(
-        to bottom,
-        hsl(var(--background)) 0%,
-        hsl(var(--background)) 100%
-      );
   }
 
   ::selection {
@@ -153,4 +148,66 @@
     background-clip: text;
     color: transparent;
   }
+
+  .light .text-gradient-gold {
+    background: linear-gradient(
+      135deg,
+      hsl(38 70% 38%) 0%,
+      hsl(42 78% 32%) 50%,
+      hsl(28 65% 28%) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Light mode: remap dark-UI pastel text → readable ink                        */
+/* (Keeps component classNames; dark mode unchanged.)                          */
+/* -------------------------------------------------------------------------- */
+
+html.light .text-emerald-100,
+html.light .text-emerald-200,
+html.light .text-emerald-200\/90,
+html.light .text-emerald-300,
+html.light .text-emerald-400,
+html.light .text-emerald-400\/90 {
+  color: hsl(142 48% 26%);
+}
+
+html.light .text-amber-100,
+html.light .text-amber-200,
+html.light .text-amber-200\/80,
+html.light .text-amber-300,
+html.light .text-amber-400 {
+  color: hsl(32 72% 28%);
+}
+
+html.light .text-red-300,
+html.light .text-red-300\/90,
+html.light .text-red-400 {
+  color: hsl(0 65% 38%);
+}
+
+html.light .text-sky-200,
+html.light .text-sky-300,
+html.light .text-sky-400 {
+  color: hsl(199 72% 30%);
+}
+
+html.light .text-orange-100,
+html.light .text-orange-200,
+html.light .text-orange-300,
+html.light .text-orange-400 {
+  color: hsl(24 78% 32%);
+}
+
+html.light .text-primary\/80 {
+  color: hsl(var(--primary) / 0.92);
+}
+
+html.light .text-muted-foreground\/60,
+html.light .text-muted-foreground\/80 {
+  color: hsl(var(--muted-foreground) / 0.85);
 }
