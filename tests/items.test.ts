@@ -114,4 +114,22 @@ describe("item search matching", () => {
     );
     expect(itemMatchesSearch(corpus, tokenizeSearchQuery("BMS"))).toBe(true);
   });
+
+  it("matches Simplified and Traditional Chinese aliases; display name stays English key", () => {
+    const hoj = itemSearchCorpus(normalizeItemName("HOJ"));
+    expect(itemMatchesSearch(hoj, tokenizeSearchQuery("正义之手大锤"))).toBe(true);
+    expect(itemMatchesSearch(hoj, tokenizeSearchQuery("正義之手"))).toBe(true);
+    expect(itemMatchesSearch(hoj, tokenizeSearchQuery("正义"))).toBe(true);
+
+    const bms = itemSearchCorpus(normalizeItemName("BMS"));
+    expect(itemMatchesSearch(bms, tokenizeSearchQuery("黑僧棍"))).toBe(true);
+
+    const stalker = itemSearchCorpus(normalizeItemName("Stalker Jacket"));
+    expect(itemMatchesSearch(stalker, tokenizeSearchQuery("尾行外套"))).toBe(
+      true,
+    );
+    expect(itemMatchesSearch(stalker, tokenizeSearchQuery("潛行者外套"))).toBe(
+      true,
+    );
+  });
 });

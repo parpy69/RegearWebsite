@@ -1,5 +1,6 @@
 import type { Item } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { ITEM_ZH_ALIASES } from "@/lib/item-aliases-zh";
 import { ITEM_SEEDS } from "@/lib/item-seeds";
 
 /**
@@ -45,18 +46,17 @@ export function isValidItemName(raw: string): boolean {
 }
 
 /**
- * normalizedName → alias phrases from seeds (e.g. hoj → ["hand of justice"]).
- * Search matches against name + aliases so Discord shorthand listings still
- * show up when someone types the full Albion name.
+ * normalizedName → search aliases (English long names + Simplified/Traditional
+ * Chinese). Display `Item.name` stays guild English/shorthand for officers.
  */
 const ITEM_ALIASES_BY_NAME: ReadonlyMap<string, readonly string[]> = (() => {
   const m = new Map<string, string[]>();
   for (const seed of ITEM_SEEDS) {
-    if (!seed.aliases?.length) continue;
     const key = normalizeItemName(seed.name);
-    const aliases = seed.aliases
+    const zh = ITEM_ZH_ALIASES[seed.name] ?? [];
+    const aliases = [...new Set([...(seed.aliases ?? []), ...zh])]
       .map(normalizeItemName)
-      .filter((a) => a.length >= 2);
+      .filter((a) => a.length >= 2 && a !== key);
     if (aliases.length === 0) continue;
     m.set(key, aliases);
   }
@@ -168,7 +168,8 @@ export function scoreItemSearch(normalizedName: string, tokens: string[]): numbe
   const phrase = tokens.join(" ");
   const words = normalizedName.split(/\s+/).filter(Boolean);
 
-  if (normalizedName === phrase) return 0;
+  // Exact name or exact alias phrase (Chinese aliases are single “words”).
+  if (normalizedName === phrase || words.includes(phrase)) return 0;
   if (normalizedName.startsWith(phrase)) return 1;
 
   // Query tokens align with name words in order (e.g. "merc jacket").
@@ -197,7 +198,8 @@ export function scoreItemSearch(normalizedName: string, tokens: string[]): numbe
 /**
  * Search item display names. Supports guild shorthand like "Merc Jacket" for
  * "Mercenary Jacket" by matching each query word as a prefix of a name word.
- * Seed aliases (e.g. "Hand of Justice" → HOJ) are included in matching.
+ * Seed / Chinese aliases (e.g. "Hand of Justice" / "正义之手大锤" → HOJ) are
+ * included in matching; result rows still use English display names.
  */
 export async function searchItems(
   rawQuery: string,
