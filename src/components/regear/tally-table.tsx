@@ -129,18 +129,18 @@ export function TallyTable({
                 <col className={showDropped ? "w-[22%]" : "w-[28%]"} />
                 <col className="w-[10%]" />
                 <col className={showDropped ? "w-[17%]" : "w-[18%]"} />
-                <col className={showDropped ? "w-[17%]" : "w-[18%]"} />
-                <col className={showDropped ? "w-[17%]" : "w-[18%]"} />
                 {showDropped ? <col className="w-[17%]" /> : null}
+                <col className={showDropped ? "w-[17%]" : "w-[18%]"} />
+                <col className={showDropped ? "w-[17%]" : "w-[18%]"} />
               </colgroup>
               <thead>
                 <tr className="text-[0.65rem] uppercase tracking-widest text-muted-foreground">
                   <th className="pb-1.5 pr-3 text-left font-medium">Item</th>
                   <ColHead label="Tier" />
-                  <ColHead label="Requested" />
                   <ColHead label="Approved" emphasis />
-                  <ColHead label="Delivered" delivered />
                   {showDropped ? <ColHead label="Dropped" /> : null}
+                  <ColHead label="Requested" />
+                  <ColHead label="Delivered" delivered />
                 </tr>
               </thead>
               <tbody>
@@ -220,14 +220,9 @@ function TallyRow({
       <td className="px-2 py-1.5 text-center font-mono text-xs uppercase tracking-wider text-muted-foreground">
         {tierLabel}
       </td>
-      <NumCell value={row.requested} />
       <NumCell
         value={row.approved}
         className={cn("font-semibold", row.approved > 0 && "text-primary")}
-      />
-      <NumCell
-        value={row.regeared}
-        className={cn(row.regeared > 0 && "font-semibold text-emerald-800 dark:text-emerald-400")}
       />
       {showDropped ? (
         <td className="px-2 py-1.5 text-center">
@@ -259,6 +254,11 @@ function TallyRow({
           )}
         </td>
       ) : null}
+      <NumCell value={row.requested} />
+      <NumCell
+        value={row.regeared}
+        className={cn(row.regeared > 0 && "font-semibold text-emerald-800 dark:text-emerald-400")}
+      />
     </tr>
   );
 }
