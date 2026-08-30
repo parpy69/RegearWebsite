@@ -85,7 +85,7 @@ export function TallyTable({
 
   return (
     <Card className={className}>
-      <CardContent className="space-y-4 py-4">
+      <CardContent className="space-y-3 py-4">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <div>
             {eyebrow ? (
@@ -115,8 +115,9 @@ export function TallyTable({
               )}
             >
               <thead>
-                <tr className="text-left text-[0.65rem] uppercase tracking-widest text-muted-foreground">
-                  <th className="pb-2 pr-3 font-medium">Item</th>
+                <tr className="text-[0.65rem] uppercase tracking-widest text-muted-foreground">
+                  <th className="pb-1.5 pr-3 text-left font-medium">Item</th>
+                  <ColHead label="Tier" narrow />
                   <ColHead label="Requested" />
                   <ColHead label="Approved" emphasis />
                   <ColHead label="Delivered" delivered />
@@ -154,15 +155,18 @@ function ColHead({
   label,
   emphasis,
   delivered,
+  narrow,
 }: {
   label: string;
   emphasis?: boolean;
   delivered?: boolean;
+  narrow?: boolean;
 }) {
   return (
     <th
       className={cn(
-        "pb-2 pl-3 font-medium tabular-nums",
+        "px-2 pb-1.5 text-center font-medium tabular-nums",
+        narrow ? "w-14" : "w-[5.5rem]",
         emphasis && "text-primary",
         delivered && "text-emerald-800 dark:text-emerald-400/90",
       )}
@@ -187,17 +191,18 @@ function TallyRow({
   busy: boolean;
   onToggle: (next: boolean) => void;
 }) {
+  const tierLabel = [
+    `T${row.tier}`,
+    row.item.enchantment ? `.${row.item.enchantment}` : null,
+  ]
+    .filter(Boolean)
+    .join("");
+
   return (
     <tr className="border-t border-border/40">
-      <td className="py-2 pr-3">
-        <div className="flex flex-col">
-          <span className="truncate text-foreground">{row.item.name}</span>
-          <span className="text-[0.65rem] font-mono uppercase tracking-widest text-muted-foreground/70">
-            {[`T${row.tier}`, row.item.enchantment ? `.${row.item.enchantment}` : null]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        </div>
+      <td className="truncate py-1.5 pr-3 text-foreground">{row.item.name}</td>
+      <td className="w-14 px-2 py-1.5 text-center font-mono text-xs uppercase tracking-wider text-muted-foreground">
+        {tierLabel}
       </td>
       <NumCell value={row.requested} />
       <NumCell
@@ -209,17 +214,17 @@ function TallyRow({
         className={cn(row.regeared > 0 && "font-semibold text-emerald-800 dark:text-emerald-400")}
       />
       {showDropped ? (
-        <td className="py-2 pl-3">
+        <td className="w-[5.5rem] px-2 py-1.5 text-center">
           {canToggle ? (
             <label
               className={cn(
-                "inline-flex cursor-pointer items-center gap-2 text-xs",
+                "inline-flex cursor-pointer items-center justify-center gap-1.5 text-xs",
                 busy && "opacity-50",
               )}
             >
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-primary"
+                className="h-3.5 w-3.5 accent-primary"
                 checked={isDropped}
                 disabled={busy}
                 onChange={(e) => onToggle(e.target.checked)}
@@ -229,7 +234,7 @@ function TallyRow({
               </span>
             </label>
           ) : isDropped ? (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800 dark:text-emerald-400">
+            <span className="inline-flex items-center justify-center gap-1 text-xs font-medium text-emerald-800 dark:text-emerald-400">
               <Check className="h-3.5 w-3.5" />
               Yes
             </span>
@@ -252,7 +257,7 @@ function NumCell({
   return (
     <td
       className={cn(
-        "py-2 pl-3 font-mono tabular-nums text-foreground",
+        "w-[5.5rem] px-2 py-1.5 text-center font-mono tabular-nums text-foreground",
         className,
       )}
     >

@@ -290,6 +290,7 @@ export default async function UsersPage({
                 <div>
                   <UserCategoryRoles
                     userId={u.id}
+                    albionName={u.albionName}
                     allCategories={categoryOptions}
                     selectedIds={selectedCategoryIds}
                     disabled={categoriesLocked}
