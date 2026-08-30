@@ -153,8 +153,3 @@ export function UsersIgnSearch({
     </form>
   );
 }
-
-/** Stable DOM id for roster rows — used by UsersIgnSearch scroll/highlight. */
-export function userRowDomId(userId: string): string {
-  return `user-row-${userId}`;
-}

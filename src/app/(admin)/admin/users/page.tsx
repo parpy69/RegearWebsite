@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { UserRole, UserStatus } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { formatDateTime } from "@/lib/utils";
 import { listCategories } from "@/lib/categories";
 import { hasAtLeastRole } from "@/lib/permissions";
 import {
@@ -22,15 +21,12 @@ import { UserKickButton } from "@/components/admin/user-kick-button";
 import { UserCategoryRoles } from "@/components/admin/user-category-roles";
 import { UserChestEdit } from "@/components/admin/user-chest-edit";
 import { UsersFilterBar } from "@/components/admin/users-filter-bar";
-import {
-  UsersIgnSearch,
-  userRowDomId,
-} from "@/components/admin/users-ign-search";
+import { UsersIgnSearch } from "@/components/admin/users-ign-search";
 import {
   orderByForUserSort,
   resolveUserSort,
 } from "@/lib/users-filter";
-import { cn } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
@@ -232,7 +228,7 @@ export default async function UsersPage({
             return (
               <li
                 key={u.id}
-                id={userRowDomId(u.id)}
+                id={`user-row-${u.id}`}
                 className={cn(
                   "grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,1.3fr)_110px_110px_minmax(7.5rem,9rem)_minmax(0,2fr)_88px] md:items-start md:gap-4",
                   "scroll-mt-24 transition-[background-color,box-shadow] duration-300",
