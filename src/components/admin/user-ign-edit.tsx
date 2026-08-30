@@ -59,7 +59,10 @@ export function UserIgnEdit({ userId, currentIgn, disabled, disabledReason }: Pr
   if (!editing) {
     return (
       <div className="flex items-center gap-2">
-        <span className="truncate font-mono text-sm font-medium text-foreground">
+        <span
+          data-user-ign
+          className="truncate font-mono text-sm font-medium text-foreground"
+        >
           {currentIgn}
         </span>
         {!disabled ? (

@@ -12,6 +12,7 @@ import {
   ocBreakClipsForDisplay,
   type SubmissionWithRelations,
 } from "@/lib/submissions";
+import { tierBadgeClassName } from "@/lib/item-chip-styles";
 import { cn } from "@/lib/utils";
 
 const STATUS_TONE: Record<
@@ -146,11 +147,18 @@ export function SubmissionCard({
                   "inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-surface/60 px-2 py-1 text-xs",
                 )}
               >
-                <span className="rounded-sm bg-surface-raised/80 px-1.5 py-0.5 font-mono text-[0.65rem] text-muted-foreground">
+                <span
+                  className={cn(
+                    "rounded-sm px-1.5 py-0.5 font-mono text-[0.7rem] font-semibold tabular-nums",
+                    tierBadgeClassName(si.tier),
+                  )}
+                >
                   T{si.tier}
                 </span>
                 <span className="font-medium text-foreground">{si.item.name}</span>
-                <span className="text-muted-foreground">×{si.quantity}</span>
+                <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
+                  ×{si.quantity}
+                </span>
               </li>
             ))}
           </ul>

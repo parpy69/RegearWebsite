@@ -23,9 +23,14 @@ import { UserCategoryRoles } from "@/components/admin/user-category-roles";
 import { UserChestEdit } from "@/components/admin/user-chest-edit";
 import { UsersFilterBar } from "@/components/admin/users-filter-bar";
 import {
+  UsersIgnSearch,
+  userRowDomId,
+} from "@/components/admin/users-ign-search";
+import {
   orderByForUserSort,
   resolveUserSort,
 } from "@/lib/users-filter";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
@@ -162,10 +167,19 @@ export default async function UsersPage({
               <UsersFilterBar status={filterValue} sort={sort} />
             </Suspense>
           </div>
-          <span className="text-xs text-muted-foreground">
-            {users.length} user{users.length === 1 ? "" : "s"}
-            {statusFilter ? ` · ${statusFilter}` : ""}
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <UsersIgnSearch
+              users={users.map((u) => ({
+                id: u.id,
+                albionName: u.albionName,
+              }))}
+              filtered={Boolean(statusFilter)}
+            />
+            <span className="text-xs text-muted-foreground">
+              {users.length} user{users.length === 1 ? "" : "s"}
+              {statusFilter ? ` · ${statusFilter}` : ""}
+            </span>
+          </div>
         </div>
 
         <div className="hidden grid-cols-[minmax(0,1.3fr)_110px_110px_minmax(7.5rem,9rem)_minmax(0,2fr)_88px] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
@@ -218,13 +232,24 @@ export default async function UsersPage({
             return (
               <li
                 key={u.id}
-                className="grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,1.3fr)_110px_110px_minmax(7.5rem,9rem)_minmax(0,2fr)_88px] md:items-start md:gap-4"
+                id={userRowDomId(u.id)}
+                className={cn(
+                  "grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,1.3fr)_110px_110px_minmax(7.5rem,9rem)_minmax(0,2fr)_88px] md:items-start md:gap-4",
+                  "scroll-mt-24 transition-[background-color,box-shadow] duration-300",
+                  "data-[user-highlight]:bg-primary/15 data-[user-highlight]:shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.55)]",
+                  "data-[user-highlight]:[&_[data-user-ign]]:text-primary data-[user-highlight]:[&_[data-user-ign]]:font-semibold",
+                )}
               >
                 <div className="min-w-0">
                   {isAdminStaff ? (
                     <UserIgnEdit userId={u.id} currentIgn={u.albionName} />
                   ) : (
-                    <span className="font-medium text-foreground">{u.albionName}</span>
+                    <span
+                      data-user-ign
+                      className="font-medium text-foreground"
+                    >
+                      {u.albionName}
+                    </span>
                   )}
                   {isSelf ? (
                     <span className="ml-2 font-sans text-[0.65rem] uppercase tracking-widest text-primary/80">
