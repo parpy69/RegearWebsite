@@ -105,6 +105,7 @@ export default async function CategoryTallyPage({
       />
 
       <TallyTable
+        key={rangeKey}
         title={category.name}
         aggregates={aggregates}
         emptyLabel={

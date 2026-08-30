@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Check } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +46,17 @@ export function TallyTable({
   const [error, setError] = useState<string | null>(null);
   const [pendingKey, setPendingKey] = useState<DropKey | null>(null);
   const [, startTransition] = useTransition();
+
+  // Soft nav (range change) reuses this client component — reset Dropped to
+  // whatever the server loaded for the *current* rangeKey, not the previous one.
+  const rangeKey = drop?.rangeKey ?? "";
+  const initialDroppedSig = (drop?.initialDropped ?? []).join("\0");
+  useEffect(() => {
+    setDropped(new Set(drop?.initialDropped ?? []));
+    setError(null);
+    setPendingKey(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sync on range / server drop set only
+  }, [rangeKey, initialDroppedSig]);
 
   async function toggleDrop(itemId: string, tier: number, next: boolean) {
     if (!drop?.canToggle) return;
