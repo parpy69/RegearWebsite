@@ -115,8 +115,8 @@ export default async function UsersPage({
         title="Users"
         description={
           isAdminStaff
-            ? "Assign thread roles, chest numbers, promote officers, and manage the guild roster."
-            : "Assign thread roles and chest numbers for each member."
+            ? "Assign combat roles, chest numbers, promote officers, and manage the guild roster."
+            : "Assign combat roles and chest numbers for each member."
         }
       />
 
@@ -183,7 +183,7 @@ export default async function UsersPage({
           <div>Guild role</div>
           <div>Status</div>
           <div>Chest</div>
-          <div>Thread roles</div>
+          <div>Combat roles</div>
           <div>Actions</div>
         </div>
 
@@ -295,7 +295,7 @@ export default async function UsersPage({
                     disabled={categoriesLocked}
                     disabledReason={
                       categoriesLocked
-                        ? "Owner thread roles are locked"
+                        ? "Owner combat roles are locked"
                         : undefined
                     }
                   />

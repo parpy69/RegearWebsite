@@ -1,6 +1,7 @@
 import type { Category, UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { ensureCategoriesSeeded, listCategories } from "@/lib/categories";
+import { ensureCategoriesSeeded, listThreadCategories } from "@/lib/categories";
+import { categoryHasThreads } from "@/lib/category-seeds";
 import { hasAtLeastRole, type Role } from "@/lib/permissions";
 
 /** Officers+ see every category thread regardless of assigned access. */
@@ -26,24 +27,26 @@ export async function getUserCategorySlugs(userId: string): Promise<string[]> {
 }
 
 /**
- * Categories visible on /regear for this actor.
- * OFFICER+ → all active categories. MEMBER → only assigned ones.
+ * Thread categories visible on /regear for this actor.
+ * OFFICER+ → all thread categories. MEMBER → only assigned thread ones.
+ * Roster-only flags (T10 regear) are never listed here.
  */
 export async function listCategoriesForUser(args: {
   userId: string;
   role: Role | UserRole;
 }): Promise<Category[]> {
   if (bypassesCategoryAccess(args.role)) {
-    return listCategories();
+    return listThreadCategories();
   }
   await ensureCategoriesSeeded();
-  return prisma.category.findMany({
+  const rows = await prisma.category.findMany({
     where: {
       isActive: true,
       userAccess: { some: { userId: args.userId } },
     },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
   });
+  return rows.filter((c) => categoryHasThreads(c.slug));
 }
 
 export async function userCanAccessCategory(args: {

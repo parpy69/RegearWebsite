@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { requireActiveSession } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
-import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
+import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
 import { userCanAccessCategorySlug } from "@/lib/category-access";
 import { findThread, getOrCreateThread, guildToday } from "@/lib/threads";
 import { PageHeader } from "@/components/ui/container";
@@ -36,7 +36,7 @@ export default async function SubmitPage({
   const session = await requireActiveSession();
 
   const { category: categorySlug, date: dateParam } = await params;
-  if (!isKnownCategorySlug(categorySlug)) notFound();
+  if (!isThreadCategorySlug(categorySlug)) notFound();
 
   const allowed = await userCanAccessCategorySlug({
     userId: session.user.id,

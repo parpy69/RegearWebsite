@@ -11,7 +11,7 @@ import {
   parseDateOnly,
 } from "@/lib/date";
 import { env } from "@/lib/env";
-import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
+import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
 import { userCanAccessCategorySlug } from "@/lib/category-access";
 import {
   findThread,
@@ -59,7 +59,7 @@ export default async function ThreadPage({
   const session = await requireActiveSession();
 
   const { category: categorySlug, date: dateParam } = await params;
-  if (!isKnownCategorySlug(categorySlug)) notFound();
+  if (!isThreadCategorySlug(categorySlug)) notFound();
 
   const allowed = await userCanAccessCategorySlug({
     userId: session.user.id,

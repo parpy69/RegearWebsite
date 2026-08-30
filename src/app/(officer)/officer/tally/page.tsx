@@ -6,7 +6,7 @@ import { requireMinRole } from "@/lib/auth";
 import { PageHeader } from "@/components/ui/container";
 import { TallyRangePicker } from "@/components/regear/tally-range-picker";
 import { categoryTotalsByCategoryId, summarize } from "@/lib/aggregation";
-import { listCategories } from "@/lib/categories";
+import { listThreadCategories } from "@/lib/categories";
 import { todayYmd } from "@/lib/date";
 import { env } from "@/lib/env";
 import { resolveTallyRange, tallyRangeQuery } from "@/lib/tally-range";
@@ -33,7 +33,7 @@ export default async function TallyIndexPage({
   const qs = tallyRangeQuery(range.fromIso, range.toIso);
 
   const [categories, totalsByCategory] = await Promise.all([
-    listCategories(),
+    listThreadCategories(),
     categoryTotalsByCategoryId({
       from: range.from ?? undefined,
       to: range.to ?? undefined,

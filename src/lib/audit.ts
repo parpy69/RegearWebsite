@@ -68,7 +68,7 @@ export function renderAudit(row: {
       const slugs = Array.isArray(meta.slugs)
         ? (meta.slugs as string[]).join(", ") || "(none)"
         : "(none)";
-      return `${actor} set ${target}'s thread roles to ${slugs}`;
+      return `${actor} set ${target}'s combat roles to ${slugs}`;
     }
     case "USER_CHEST_CHANGED": {
       const from =

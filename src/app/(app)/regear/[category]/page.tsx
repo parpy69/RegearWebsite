@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { isKnownCategorySlug } from "@/lib/categories";
+import { isThreadCategorySlug } from "@/lib/categories";
 import { guildToday } from "@/lib/threads";
 import { formatDateOnly } from "@/lib/date";
 
@@ -16,7 +16,7 @@ export default async function CategoryRedirect({
   params: Promise<{ category: string }>;
 }) {
   const { category } = await params;
-  if (!isKnownCategorySlug(category)) notFound();
+  if (!isThreadCategorySlug(category)) notFound();
   const todayIso = formatDateOnly(guildToday());
   redirect(`/regear/${category}/${todayIso}`);
 }

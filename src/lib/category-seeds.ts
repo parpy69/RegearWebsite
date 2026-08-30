@@ -15,6 +15,11 @@ export interface CategorySeed {
   accent: "primary" | "accent" | "success" | "warning" | "destructive";
   /** Optional hex override for the category card on /regear. */
   color?: string;
+  /**
+   * When false, this is a roster flag only (e.g. T10 regear approval) —
+   * no daily regear thread / tally / queue. Defaults to true.
+   */
+  hasThreads?: boolean;
 }
 
 export const CATEGORY_SEEDS: readonly CategorySeed[] = [
@@ -61,6 +66,14 @@ export const CATEGORY_SEEDS: readonly CategorySeed[] = [
     description: "Akorthus battle squad kit.",
     accent: "warning",
   },
+  {
+    slug: "t10-regear",
+    name: "T10 regear",
+    description:
+      "Approved for T10 regears. Roster flag only — no daily thread.",
+    accent: "primary",
+    hasThreads: false,
+  },
 ] as const;
 
 const BY_SLUG = new Map(CATEGORY_SEEDS.map((c) => [c.slug, c]));
@@ -72,3 +85,18 @@ export function getCategorySeed(slug: string): CategorySeed | undefined {
 export function isKnownCategorySlug(slug: string): boolean {
   return BY_SLUG.has(slug);
 }
+
+/** True when this category has daily regear threads (not roster-only flags). */
+export function categoryHasThreads(slug: string): boolean {
+  const seed = BY_SLUG.get(slug);
+  if (!seed) return false;
+  return seed.hasThreads !== false;
+}
+
+/** Known slug that is allowed on /regear/<slug>/… routes. */
+export function isThreadCategorySlug(slug: string): boolean {
+  return categoryHasThreads(slug);
+}
+
+export const THREAD_CATEGORY_SEEDS: readonly CategorySeed[] =
+  CATEGORY_SEEDS.filter((c) => c.hasThreads !== false);

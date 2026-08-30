@@ -1,11 +1,14 @@
 import { Prisma, type Category } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { CATEGORY_SEEDS } from "@/lib/category-seeds";
+import { CATEGORY_SEEDS, categoryHasThreads } from "@/lib/category-seeds";
 
 export {
   CATEGORY_SEEDS,
+  THREAD_CATEGORY_SEEDS,
   getCategorySeed,
   isKnownCategorySlug,
+  isThreadCategorySlug,
+  categoryHasThreads,
   type CategorySeed,
 } from "@/lib/category-seeds";
 
@@ -20,12 +23,15 @@ export {
 let seededOnce = false;
 
 /**
- * Ensure all 7 categories exist in the database. Idempotent — safe to call
- * from any server component or route handler. Uses upserts so re-runs after
- * a seed name/order change are picked up automatically.
+ * Ensure all catalog categories exist in the database. Idempotent — safe to
+ * call from any server component or route handler. Uses upserts so re-runs
+ * after a seed name/order change are picked up automatically.
  */
 export async function ensureCategoriesSeeded(): Promise<void> {
-  if (seededOnce) return;
+  if (seededOnce) {
+    const count = await prisma.category.count();
+    if (count >= CATEGORY_SEEDS.length) return;
+  }
   await prisma.$transaction(
     CATEGORY_SEEDS.map((c, idx) =>
       prisma.category.upsert({
@@ -72,6 +78,15 @@ export async function getCategoryBySlug(slug: string): Promise<Category | null> 
   if (!seed) return null;
   await ensureCategoriesSeeded();
   return prisma.category.findUnique({ where: { slug } });
+}
+
+/**
+ * Active categories that have daily regear threads (excludes roster-only flags
+ * like T10 regear).
+ */
+export async function listThreadCategories(): Promise<Category[]> {
+  const all = await listCategories();
+  return all.filter((c) => categoryHasThreads(c.slug));
 }
 
 /** Re-export Prisma error helper for callers that want to catch unique-violation. */

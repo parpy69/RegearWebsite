@@ -105,7 +105,7 @@ export default async function RegearHomePage() {
       {categories.length === 0 ? (
         <div className="surface-panel px-6 py-10 text-center">
           <p className="font-display text-lg font-semibold tracking-wide">
-            No thread roles assigned
+            No combat roles assigned
           </p>
           <p className="mt-2 text-sm text-muted-foreground">
             Ask an officer to give you one or more roles (Tank, DPS, Healer, …)

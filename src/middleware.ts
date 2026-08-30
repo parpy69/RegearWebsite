@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
-import { isKnownCategorySlug } from "@/lib/category-seeds";
+import { isThreadCategorySlug } from "@/lib/category-seeds";
 import { todayYmd } from "@/lib/date";
 
 /**
@@ -65,7 +65,7 @@ export async function middleware(req: NextRequest) {
   const dateless = /^\/regear\/([^/]+)\/?$/.exec(pathname);
   if (dateless) {
     const slug = dateless[1];
-    if (isKnownCategorySlug(slug)) {
+    if (isThreadCategorySlug(slug)) {
       const today = todayYmd(process.env.GUILD_TIMEZONE ?? "UTC");
       const url = req.nextUrl.clone();
       url.pathname = `/regear/${slug}/${today}`;

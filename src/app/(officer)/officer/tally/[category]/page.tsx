@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/ui/container";
 import { TallyTable } from "@/components/regear/tally-table";
 import { TallyRangePicker } from "@/components/regear/tally-range-picker";
 import { categoryTotals } from "@/lib/aggregation";
-import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
+import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
 import { todayYmd } from "@/lib/date";
 import { env } from "@/lib/env";
 import { dropKey } from "@/lib/tally-drop";
@@ -52,7 +52,7 @@ export default async function CategoryTallyPage({
   const canToggleDrop = hasAtLeastRole(user.role, UserRole.ADMIN);
 
   const { category: slug } = await params;
-  if (!isKnownCategorySlug(slug)) notFound();
+  if (!isThreadCategorySlug(slug)) notFound();
 
   const category = await getCategoryBySlug(slug);
   if (!category) notFound();

@@ -12,7 +12,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { parseDateOnly, todayInTimezone, formatDateOnly } from "@/lib/date";
-import { isKnownCategorySlug } from "@/lib/category-seeds";
+import { isThreadCategorySlug } from "@/lib/category-seeds";
 import { getCategoryBySlug } from "@/lib/categories";
 import { getOrCreateThread, findThread } from "@/lib/threads";
 import { getItemsByIds } from "@/lib/items";
@@ -100,7 +100,7 @@ export const submissionMetadataSchema = z.object({
   categorySlug: z
     .string()
     .min(1)
-    .refine(isKnownCategorySlug, "Unknown category"),
+    .refine(isThreadCategorySlug, "Unknown category"),
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD")

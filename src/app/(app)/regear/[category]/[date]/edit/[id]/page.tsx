@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requireActiveSession } from "@/lib/auth";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
-import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
+import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
 import { userCanAccessCategorySlug } from "@/lib/category-access";
 import {
   formatSubmissionStatusLabel,
@@ -41,7 +41,7 @@ export default async function EditSubmissionPage({
   const session = await requireActiveSession();
   const { category: categorySlug, date: dateParam, id } = await params;
 
-  if (!isKnownCategorySlug(categorySlug)) notFound();
+  if (!isThreadCategorySlug(categorySlug)) notFound();
 
   const allowed = await userCanAccessCategorySlug({
     userId: session.user.id,

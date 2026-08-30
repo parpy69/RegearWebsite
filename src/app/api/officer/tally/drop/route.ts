@@ -2,7 +2,7 @@ import { z } from "zod";
 import { UserRole } from "@prisma/client";
 import { jsonError, jsonOk, parseJson, withMinRole } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
-import { getCategoryBySlug, isKnownCategorySlug } from "@/lib/categories";
+import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ const bodySchema = z.object({
 export const PATCH = withMinRole(UserRole.ADMIN, async (req, { session }) => {
   const body = await parseJson(req, bodySchema);
 
-  if (!isKnownCategorySlug(body.categorySlug)) {
+  if (!isThreadCategorySlug(body.categorySlug)) {
     return jsonError(400, "Unknown category.");
   }
   const category = await getCategoryBySlug(body.categorySlug);

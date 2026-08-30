@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 type CategoryOption = { id: string; slug: string; name: string };
 
 /**
- * Multi-select chips for which regear category threads a user can open.
+ * Multi-select chips for combat roles (thread access + roster flags like T10).
  * Saves immediately on each toggle (full-set replace).
  */
 export function UserCategoryRoles({
@@ -47,7 +47,7 @@ export function UserCategoryRoles({
 
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body?.error?.message ?? "Failed to update thread roles");
+      setError(body?.error?.message ?? "Failed to update combat roles");
       setSelected(prev);
       return;
     }
@@ -58,7 +58,7 @@ export function UserCategoryRoles({
   return (
     <div title={disabled ? disabledReason : undefined}>
       <p className="mb-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:hidden">
-        Thread roles
+        Combat roles
       </p>
       <div className="flex flex-wrap gap-1.5">
         {allCategories.map((c) => {

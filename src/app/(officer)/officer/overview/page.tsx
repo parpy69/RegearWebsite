@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/ui/container";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { TallyTable } from "@/components/regear/tally-table";
-import { listCategories } from "@/lib/categories";
+import { listThreadCategories } from "@/lib/categories";
 import { addDays, formatDateLong, formatDateShort, todayInTimezone } from "@/lib/date";
 import { env } from "@/lib/env";
 import {
@@ -37,7 +37,7 @@ export default async function OfficerOverview() {
     totalsByCategory,
     pendingByCategory,
   ] = await Promise.all([
-    listCategories(),
+    listThreadCategories(),
     globalTotals({ from: today, to: today }),
     globalTotals({ from: weekAgo, to: today }),
     submissionStatusCounts({ regearThread: { date: today } }),

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { todayInTimezone } from "@/lib/date";
 import { getCategoryBySlug } from "@/lib/categories";
+import { categoryHasThreads } from "@/lib/category-seeds";
 import { hasAtLeastRole, type Role } from "@/lib/permissions";
 
 /**
@@ -30,6 +31,8 @@ export async function getOrCreateThread(
   categorySlug: string,
   date: Date,
 ): Promise<CategoryThread | null> {
+  if (!categoryHasThreads(categorySlug)) return null;
+
   const category = await getCategoryBySlug(categorySlug);
   if (!category) return null;
 

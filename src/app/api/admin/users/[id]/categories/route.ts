@@ -46,7 +46,7 @@ export const PATCH = withMinRole<Ctx>(UserRole.OFFICER, async (req, { session, p
   });
   if (!target) return jsonError(404, "User not found.");
   if (isOwnerRole(target.role) && target.id !== session.user.id) {
-    return jsonError(403, "Cannot change the owner's thread roles.");
+    return jsonError(403, "Cannot change the owner's combat roles.");
   }
 
   try {

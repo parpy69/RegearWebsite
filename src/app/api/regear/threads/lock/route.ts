@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { jsonError, jsonOk, parseJson, withMinRole } from "@/lib/api";
-import { isKnownCategorySlug } from "@/lib/category-seeds";
+import { isThreadCategorySlug } from "@/lib/category-seeds";
 import { parseDateOnly } from "@/lib/date";
 import { setThreadLocked, ThreadError } from "@/lib/threads";
 
@@ -11,7 +11,7 @@ const threadLockSchema = z.object({
   categorySlug: z
     .string()
     .min(1)
-    .refine(isKnownCategorySlug, "Unknown category"),
+    .refine(isThreadCategorySlug, "Unknown category"),
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD")
