@@ -7,9 +7,11 @@ import { primaryNav, officerNav, type NavItem } from "@/lib/nav";
 import { Brand } from "./brand";
 import { NavLink } from "./nav-link";
 import { MobileNav } from "./mobile-nav";
+import { GlobalUserSearch } from "./global-user-search";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { SessionSync } from "@/components/auth/session-sync";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { hasAtLeastRole } from "@/lib/permissions";
 
 function filterForRole(items: NavItem[], role: UserRole | null): NavItem[] {
   return items.filter((item) => {
@@ -35,6 +37,8 @@ export async function SiteHeader() {
 
   const showRequestsBadge =
     isActive && (role === UserRole.ADMIN || role === UserRole.OWNER);
+  const showMemberSearch =
+    isActive && role != null && hasAtLeastRole(role, "OFFICER");
   const pendingRequests = showRequestsBadge
     ? await prisma.guildMembershipRequest.count({
         where: { status: "PENDING" },
@@ -85,6 +89,9 @@ export async function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
+          {showMemberSearch ? (
+            <GlobalUserSearch className="hidden md:block" />
+          ) : null}
           <ThemeToggle />
           {session ? (
             <div className="hidden items-center gap-3 md:flex">
@@ -118,6 +125,7 @@ export async function SiteHeader() {
             pendingRequests={pendingRequests}
             showRequestsBadge={showRequestsBadge}
             dashboardUnread={dashboardUnread}
+            showMemberSearch={showMemberSearch}
           />
         </div>
       </div>

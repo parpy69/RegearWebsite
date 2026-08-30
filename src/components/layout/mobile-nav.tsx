@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import type { NavItem } from "@/lib/nav";
 import { NavLink } from "./nav-link";
+import { GlobalUserSearch } from "./global-user-search";
 import { cn } from "@/lib/utils";
 
 const REQUESTS_HREF = "/admin/requests";
@@ -17,12 +18,14 @@ export function MobileNav({
   pendingRequests = 0,
   showRequestsBadge = false,
   dashboardUnread = 0,
+  showMemberSearch = false,
 }: {
   primary: NavItem[];
   officer: NavItem[];
   pendingRequests?: number;
   showRequestsBadge?: boolean;
   dashboardUnread?: number;
+  showMemberSearch?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const allHrefs = [...primary, ...officer].map((n) => n.href);
@@ -56,10 +59,23 @@ export function MobileNav({
       <div
         className={cn(
           "fixed inset-x-0 top-[4.25rem] z-40 origin-top border-b border-border bg-background/95 backdrop-blur transition-all",
-          open ? "opacity-100 translate-y-0" : "pointer-events-none -translate-y-2 opacity-0",
+          open
+            ? "translate-y-0 opacity-100"
+            : "pointer-events-none -translate-y-2 opacity-0",
         )}
       >
         <nav className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4">
+          {showMemberSearch ? (
+            <div className="mb-3 px-1">
+              <p className="mb-1.5 px-2 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-primary/70">
+                Find member
+              </p>
+              <GlobalUserSearch
+                className="w-full [&_input]:w-full"
+                onNavigate={() => setOpen(false)}
+              />
+            </div>
+          ) : null}
           {primary.map((item) => (
             <NavLink
               key={item.href}
