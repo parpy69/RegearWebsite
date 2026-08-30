@@ -54,7 +54,7 @@ const config: Config = {
         },
       },
       fontFamily: {
-        // Headings + body both use Nunito (display alias kept for existing classes).
+        // One family site-wide — Inter for body, headings, and numbers.
         display: ["var(--font-sans)", "system-ui", "sans-serif"],
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
         mono: ["var(--font-sans)", "system-ui", "sans-serif"],
