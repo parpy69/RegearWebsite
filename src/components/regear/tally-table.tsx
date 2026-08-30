@@ -119,10 +119,15 @@ export function TallyTable({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-auto max-w-full border-collapse text-sm">
+            <table
+              className={cn(
+                "w-full text-sm",
+                showDropped ? "min-w-[520px]" : "min-w-[440px]",
+              )}
+            >
               <thead>
                 <tr className="text-[0.65rem] uppercase tracking-widest text-muted-foreground">
-                  <th className="pb-1.5 pr-6 text-left font-medium">Item</th>
+                  <th className="pb-1.5 pr-3 text-left font-medium">Item</th>
                   <ColHead label="Tier" narrow />
                   <ColHead label="Requested" />
                   <ColHead label="Approved" emphasis />
@@ -171,8 +176,8 @@ function ColHead({
   return (
     <th
       className={cn(
-        "whitespace-nowrap px-2.5 pb-1.5 text-center font-medium tabular-nums",
-        narrow ? "w-12" : "w-[4.75rem]",
+        "px-2 pb-1.5 text-center font-medium tabular-nums",
+        narrow ? "w-14" : "w-[5.5rem]",
         emphasis && "text-primary",
         delivered && "text-emerald-800 dark:text-emerald-400/90",
       )}
@@ -206,10 +211,8 @@ function TallyRow({
 
   return (
     <tr className="border-t border-border/40">
-      <td className="max-w-[16rem] truncate whitespace-nowrap py-1.5 pr-6 text-foreground">
-        {row.item.name}
-      </td>
-      <td className="w-12 px-2.5 py-1.5 text-center font-mono text-xs uppercase tracking-wider text-muted-foreground">
+      <td className="truncate py-1.5 pr-3 text-foreground">{row.item.name}</td>
+      <td className="w-14 px-2 py-1.5 text-center font-mono text-xs uppercase tracking-wider text-muted-foreground">
         {tierLabel}
       </td>
       <NumCell value={row.requested} />
@@ -222,7 +225,7 @@ function TallyRow({
         className={cn(row.regeared > 0 && "font-semibold text-emerald-800 dark:text-emerald-400")}
       />
       {showDropped ? (
-        <td className="whitespace-nowrap px-2.5 py-1.5 text-center">
+        <td className="w-[5.5rem] px-2 py-1.5 text-center">
           {canToggle ? (
             <label
               className={cn(
@@ -265,7 +268,7 @@ function NumCell({
   return (
     <td
       className={cn(
-        "w-[4.75rem] px-2.5 py-1.5 text-center font-mono tabular-nums text-foreground",
+        "w-[5.5rem] px-2 py-1.5 text-center font-mono tabular-nums text-foreground",
         className,
       )}
     >
