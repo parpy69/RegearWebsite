@@ -8,6 +8,8 @@
 
 export interface ItemSeed {
   name: string;
+  /** Full / alt names people type that should hit this guild listing. */
+  aliases?: string[];
   itemType?: "weapon" | "armor" | "cape" | "consumable" | "mount" | "accessory";
   slot?:
     | "head"
@@ -42,7 +44,7 @@ export const ITEM_SEEDS: readonly ItemSeed[] = [
   { name: "Earthrune", ...W },
   { name: "1H Hammer", ...W },
   { name: "Staff of Balance", ...W },
-  { name: "BMS", ...W },
+  { name: "BMS", aliases: ["Black Monk Staff"], ...W },
   { name: "Incubus Mace", ...W },
   { name: "1H Arcane", ...W },
   { name: "Dreadstorm", ...W },
@@ -52,7 +54,7 @@ export const ITEM_SEEDS: readonly ItemSeed[] = [
   { name: "Grovekeeper", ...W },
   { name: "TrueBolt Hammer", ...W },
   { name: "Great Hammer", ...W },
-  { name: "HOJ", ...W },
+  { name: "HOJ", aliases: ["Hand of Justice"], ...W },
   { name: "Forgehammer", ...W },
   { name: "Polehammer", ...W },
   { name: "Oathkeeper", ...W },

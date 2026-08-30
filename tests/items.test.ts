@@ -3,6 +3,7 @@ import {
   normalizeItemName,
   isValidItemName,
   itemMatchesSearch,
+  itemSearchCorpus,
   scoreItemSearch,
   tokenizeSearchQuery,
 } from "../src/lib/items";
@@ -90,5 +91,27 @@ describe("item search matching", () => {
 
   it("rejects unrelated queries", () => {
     expect(itemMatchesSearch(mercenaryJacket, ["royal", "boots"])).toBe(false);
+  });
+
+  it("HOJ matches Hand of Justice via seed alias", () => {
+    const corpus = itemSearchCorpus(normalizeItemName("HOJ"));
+    expect(corpus).toContain("hand of justice");
+    expect(
+      itemMatchesSearch(corpus, tokenizeSearchQuery("Hand of Justice")),
+    ).toBe(true);
+    expect(itemMatchesSearch(corpus, tokenizeSearchQuery("hand of"))).toBe(true);
+    expect(itemMatchesSearch(corpus, tokenizeSearchQuery("HOJ"))).toBe(true);
+  });
+
+  it("BMS matches Black Monk Staff via seed alias", () => {
+    const corpus = itemSearchCorpus(normalizeItemName("BMS"));
+    expect(corpus).toContain("black monk staff");
+    expect(
+      itemMatchesSearch(corpus, tokenizeSearchQuery("Black Monk Staff")),
+    ).toBe(true);
+    expect(itemMatchesSearch(corpus, tokenizeSearchQuery("black monk"))).toBe(
+      true,
+    );
+    expect(itemMatchesSearch(corpus, tokenizeSearchQuery("BMS"))).toBe(true);
   });
 });

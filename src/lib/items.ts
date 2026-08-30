@@ -44,6 +44,42 @@ export function isValidItemName(raw: string): boolean {
   return n.length >= 2 && n.length <= 120;
 }
 
+/**
+ * normalizedName → alias phrases from seeds (e.g. hoj → ["hand of justice"]).
+ * Search matches against name + aliases so Discord shorthand listings still
+ * show up when someone types the full Albion name.
+ */
+const ITEM_ALIASES_BY_NAME: ReadonlyMap<string, readonly string[]> = (() => {
+  const m = new Map<string, string[]>();
+  for (const seed of ITEM_SEEDS) {
+    if (!seed.aliases?.length) continue;
+    const key = normalizeItemName(seed.name);
+    const aliases = seed.aliases
+      .map(normalizeItemName)
+      .filter((a) => a.length >= 2);
+    if (aliases.length === 0) continue;
+    m.set(key, aliases);
+  }
+  return m;
+})();
+
+/** Name + aliases joined for match/score (aliases never replace display name). */
+export function itemSearchCorpus(normalizedName: string): string {
+  const aliases = ITEM_ALIASES_BY_NAME.get(normalizedName);
+  if (!aliases?.length) return normalizedName;
+  return `${normalizedName} ${aliases.join(" ")}`;
+}
+
+function normalizedNamesMatchingAliases(tokens: string[]): string[] {
+  const hits: string[] = [];
+  for (const [name, aliases] of ITEM_ALIASES_BY_NAME) {
+    if (aliases.some((alias) => itemMatchesSearch(alias, tokens))) {
+      hits.push(name);
+    }
+  }
+  return hits;
+}
+
 // -----------------------------------------------------------------------------
 // Seeding
 // -----------------------------------------------------------------------------
@@ -161,6 +197,7 @@ export function scoreItemSearch(normalizedName: string, tokens: string[]): numbe
 /**
  * Search item display names. Supports guild shorthand like "Merc Jacket" for
  * "Mercenary Jacket" by matching each query word as a prefix of a name word.
+ * Seed aliases (e.g. "Hand of Justice" → HOJ) are included in matching.
  */
 export async function searchItems(
   rawQuery: string,
@@ -170,6 +207,8 @@ export async function searchItems(
     const tokens = tokenizeSearchQuery(rawQuery);
     if (tokens.length < 1) return [];
 
+    const aliasHits = normalizedNamesMatchingAliases(tokens);
+
     // Pull candidates where any token appears in the name — keeps the DB scan
     // small while still finding abbreviated multi-word queries.
     // `mode: insensitive` is ASCII-oriented; tokens are already lowercased via
@@ -177,9 +216,12 @@ export async function searchItems(
     // rare Postgres ILIKE quirks on non-Latin scripts.
     const raw = await prisma.item.findMany({
       where: {
-        OR: tokens.map((token) => ({
-          normalizedName: { contains: token },
-        })),
+        OR: [
+          ...tokens.map((token) => ({
+            normalizedName: { contains: token },
+          })),
+          ...aliasHits.map((normalizedName) => ({ normalizedName })),
+        ],
       },
       orderBy: { name: "asc" },
       // Catalog is small (~150), but cap anyway so a future dump can't OOM.
@@ -187,11 +229,13 @@ export async function searchItems(
     });
 
     return raw
-      .filter((it) => itemMatchesSearch(it.normalizedName, tokens))
+      .filter((it) =>
+        itemMatchesSearch(itemSearchCorpus(it.normalizedName), tokens),
+      )
       .sort(
         (a, b) =>
-          scoreItemSearch(a.normalizedName, tokens) -
-            scoreItemSearch(b.normalizedName, tokens) ||
+          scoreItemSearch(itemSearchCorpus(a.normalizedName), tokens) -
+            scoreItemSearch(itemSearchCorpus(b.normalizedName), tokens) ||
           a.name.localeCompare(b.name),
       )
       .slice(0, limit);
