@@ -21,7 +21,6 @@ import {
   blobUploadsEnabled,
   uploadMediaViaBlob,
 } from "@/lib/client-upload";
-import { withSubmissionFocusHash } from "@/lib/submission-focus";
 
 export interface SubmissionFormInitial {
   id?: string;
@@ -173,35 +172,34 @@ export function SubmissionForm({
         return;
       }
 
-      // After a day move, land on the destination thread.
+      // After save: members follow the ticket if the CTA day moved.
+      // Officers stay on the thread they were working (don't yank them to Aug 24).
       let destHref = threadHref;
       if (isEdit) {
-        try {
-          const data = (await res.json()) as {
-            submission?: {
-              id?: string;
-              regearThread?: { date?: string; category?: { slug?: string } };
+        const movedDay = date !== initialDate;
+        if (pinReturnToSubmission) {
+          destHref = movedDay ? threadHref.split("#")[0]! : threadHref;
+        } else {
+          try {
+            const data = (await res.json()) as {
+              submission?: {
+                id?: string;
+                regearThread?: { date?: string; category?: { slug?: string } };
+              };
             };
-          };
-          const thread = data.submission?.regearThread;
-          const raw = thread?.date;
-          const slug = thread?.category?.slug ?? categorySlug;
-          if (typeof raw === "string" && slug) {
-            const iso = raw.slice(0, 10);
-            destHref = `/regear/${slug}/${iso}`;
-          } else if (date !== initialDate) {
-            destHref = `/regear/${categorySlug}/${date}`;
-          }
-          const focusId = data.submission?.id ?? initial?.id;
-          if (pinReturnToSubmission && focusId) {
-            destHref = withSubmissionFocusHash(destHref, focusId);
-          }
-        } catch {
-          if (date !== initialDate) {
-            destHref = `/regear/${categorySlug}/${date}`;
-          }
-          if (pinReturnToSubmission && initial?.id) {
-            destHref = withSubmissionFocusHash(destHref, initial.id);
+            const thread = data.submission?.regearThread;
+            const raw = thread?.date;
+            const slug = thread?.category?.slug ?? categorySlug;
+            if (typeof raw === "string" && slug) {
+              const iso = raw.slice(0, 10);
+              destHref = `/regear/${slug}/${iso}`;
+            } else if (movedDay) {
+              destHref = `/regear/${categorySlug}/${date}`;
+            }
+          } catch {
+            if (movedDay) {
+              destHref = `/regear/${categorySlug}/${date}`;
+            }
           }
         }
       }
@@ -239,8 +237,11 @@ export function SubmissionForm({
                 className="max-w-xs font-mono"
               />
               <p className="text-xs text-muted-foreground">
-                Wrong thread? Change the date — this ticket moves to that day&apos;s
-                {categoryName} thread.
+                Wrong thread? Change the date — this ticket moves to that day&apos;s{" "}
+                {categoryName} thread
+                {pinReturnToSubmission
+                  ? ". You’ll stay on this day’s thread after saving."
+                  : "."}
               </p>
             </div>
           ) : (
