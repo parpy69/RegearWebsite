@@ -126,12 +126,12 @@ export function TallyTable({
               )}
             >
               <colgroup>
-                <col className={showDropped ? "w-[34%]" : "w-[40%]"} />
+                <col className={showDropped ? "w-[22%]" : "w-[28%]"} />
                 <col className="w-[10%]" />
-                <col className="w-[14%]" />
-                <col className="w-[14%]" />
-                <col className="w-[14%]" />
-                {showDropped ? <col className="w-[14%]" /> : null}
+                <col className={showDropped ? "w-[17%]" : "w-[18%]"} />
+                <col className={showDropped ? "w-[17%]" : "w-[18%]"} />
+                <col className={showDropped ? "w-[17%]" : "w-[18%]"} />
+                {showDropped ? <col className="w-[17%]" /> : null}
               </colgroup>
               <thead>
                 <tr className="text-[0.65rem] uppercase tracking-widest text-muted-foreground">
