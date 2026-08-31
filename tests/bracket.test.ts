@@ -36,6 +36,30 @@ describe("bracket", () => {
     expect(
       matchWinner({ teamA: "Alpha", teamB: "Beta", scoreA: 1, scoreB: 1 }),
     ).toBeNull();
+    expect(
+      matchWinner(
+        { teamA: "Alpha", teamB: "Beta", scoreA: 1, scoreB: 0 },
+        2,
+      ),
+    ).toBeNull();
+    expect(
+      matchWinner(
+        { teamA: "Alpha", teamB: "Beta", scoreA: 2, scoreB: 1 },
+        2,
+      ),
+    ).toBe("A");
+    expect(
+      matchWinner(
+        { teamA: "Alpha", teamB: "Beta", scoreA: 2, scoreB: 0 },
+        3,
+      ),
+    ).toBeNull();
+    expect(
+      matchWinner(
+        { teamA: "Alpha", teamB: "Beta", scoreA: 3, scoreB: 1 },
+        3,
+      ),
+    ).toBe("A");
   });
 
   it("names the champion from the final", () => {
@@ -140,7 +164,7 @@ describe("bracket", () => {
       teamA: "C1",
       teamB: "D1",
       scoreA: 0,
-      scoreB: 1,
+      scoreB: 2,
     };
     const seeded = seedLosersBracket(b);
     expect(seeded.matches[loserMatchKey(1, 0)]).toMatchObject({
@@ -185,5 +209,30 @@ describe("bracket", () => {
       teamA: "Akorthus",
       teamB: "Nadal",
     });
+  });
+
+  it("does not advance a Bo3 after 1-0", () => {
+    const b = emptyBracket(8, "Test");
+    b.matches[matchKey(0, 0)] = {
+      teamA: "Rookie",
+      teamB: "Water",
+      scoreA: 1,
+      scoreB: 0,
+    };
+    b.matches[matchKey(0, 1)] = {
+      teamA: "1234",
+      teamB: "5432",
+      scoreA: 1,
+      scoreB: 0,
+    };
+    b.matches[matchKey(1, 0)] = {
+      teamA: "Rookie",
+      teamB: "1234",
+      scoreA: 1,
+      scoreB: 0,
+    };
+    const seeded = seedBracket(b);
+    expect(seeded.matches[matchKey(2, 0)]?.teamA).toBe("");
+    expect(seeded.matches[matchKey(2, 0)]?.teamB).toBe("");
   });
 });

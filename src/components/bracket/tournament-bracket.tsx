@@ -20,6 +20,7 @@ import {
   runnerUpName,
   seedBracket,
   thirdPlaceName,
+  winsNeededForKey,
   type BracketMatch,
   type BracketSize,
   type BracketState,
@@ -593,6 +594,7 @@ function MatchColumn({
                 seedRound={seedRound}
                 lockedNames={lockedNames}
                 tone={tone}
+                winsNeed={winsNeededForKey(state.size, key)}
                 onChange={(next) => onChange(key, next)}
               />
               {secondPlace !== undefined ? (
@@ -653,6 +655,7 @@ function MatchCard({
   seedRound,
   lockedNames = false,
   tone = "winners",
+  winsNeed = 1,
   onChange,
 }: {
   matchKey: string;
@@ -661,9 +664,10 @@ function MatchCard({
   seedRound: boolean;
   lockedNames?: boolean;
   tone?: "winners" | "losers";
+  winsNeed?: number;
   onChange: (next: Partial<BracketMatch>) => void;
 }) {
-  const winner = matchWinner(match);
+  const winner = matchWinner(match, winsNeed);
   const allowDrop = canEdit && !seedRound && !lockedNames;
   return (
     <div

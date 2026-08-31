@@ -143,32 +143,30 @@ export function normalizeBracket(raw: unknown): BracketState {
 
 export type Side = "A" | "B";
 
-export function matchWinner(m: BracketMatch): Side | null {
+export function matchWinner(m: BracketMatch, need = 1): Side | null {
   const a = m.teamA.trim();
   const b = m.teamB.trim();
   if (!a && !b) return null;
   if (m.scoreA == null || m.scoreB == null) return null;
   if (m.scoreA === m.scoreB) return null;
+  const high = Math.max(m.scoreA, m.scoreB);
+  if (high < need) return null;
   if (m.scoreA > m.scoreB) return a ? "A" : null;
   return b ? "B" : null;
 }
 
-export function winnerName(m: BracketMatch): string {
-  const w = matchWinner(m);
+export function winnerName(m: BracketMatch, need = 1): string {
+  const w = matchWinner(m, need);
   if (w === "A") return m.teamA.trim();
   if (w === "B") return m.teamB.trim();
   return "";
 }
 
-export function loserName(m: BracketMatch): string {
-  const w = matchWinner(m);
+export function loserName(m: BracketMatch, need = 1): string {
+  const w = matchWinner(m, need);
   if (w === "A") return m.teamB.trim();
   if (w === "B") return m.teamA.trim();
   return "";
-}
-
-function teamsIn(m: BracketMatch): string[] {
-  return [m.teamA.trim(), m.teamB.trim()].filter(Boolean);
 }
 
 function placeTeams(m: BracketMatch, teamA: string, teamB: string): BracketMatch {
@@ -182,16 +180,33 @@ function placeTeams(m: BracketMatch, teamA: string, teamB: string): BracketMatch
   };
 }
 
-function placeWinners(m: BracketMatch, teamA: string, teamB: string): BracketMatch {
-  const a = teamA.trim();
-  const b = teamB.trim();
-  const nextA = a || m.teamA.trim();
-  const nextB = b || m.teamB.trim();
+function slotFromFeeder(
+  current: string,
+  incoming: string,
+  feeder: BracketMatch,
+): string {
+  if (incoming) return incoming;
+  const cur = current.trim();
+  if (cur && (cur === feeder.teamA.trim() || cur === feeder.teamB.trim())) {
+    return "";
+  }
+  return cur;
+}
+
+function placeFromFeeders(
+  child: BracketMatch,
+  feedA: BracketMatch,
+  needA: number,
+  feedB: BracketMatch,
+  needB: number,
+): BracketMatch {
+  const nextA = slotFromFeeder(child.teamA, winnerName(feedA, needA), feedA);
+  const nextB = slotFromFeeder(child.teamB, winnerName(feedB, needB), feedB);
   return {
     teamA: nextA,
     teamB: nextB,
-    scoreA: m.teamA.trim() === nextA && nextA ? m.scoreA : null,
-    scoreB: m.teamB.trim() === nextB && nextB ? m.scoreB : null,
+    scoreA: child.teamA.trim() === nextA && nextA ? child.scoreA : null,
+    scoreB: child.teamB.trim() === nextB && nextB ? child.scoreB : null,
   };
 }
 
@@ -202,10 +217,14 @@ export function seedWinnersBracket(state: BracketState): BracketState {
     const n = matchesInRound(state.size, r);
     for (let s = 0; s < n; s += 2) {
       const childKey = matchKey(r + 1, s / 2);
-      m[childKey] = placeWinners(
+      const ka = matchKey(r, s);
+      const kb = matchKey(r, s + 1);
+      m[childKey] = placeFromFeeders(
         m[childKey] ?? emptyMatch(),
-        winnerName(m[matchKey(r, s)] ?? emptyMatch()),
-        winnerName(m[matchKey(r, s + 1)] ?? emptyMatch()),
+        m[ka] ?? emptyMatch(),
+        winsNeededForKey(state.size, ka),
+        m[kb] ?? emptyMatch(),
+        winsNeededForKey(state.size, kb),
       );
     }
   }
@@ -216,25 +235,15 @@ export function seedBracket(state: BracketState): BracketState {
   return seedLosersBracket(seedWinnersBracket(state));
 }
 
-/** Loser from scores, or the QF/SF team that didn't get dragged forward. */
+/** Loser only once the series is actually over. */
 export function resolvedLoser(
   state: BracketState,
   round: number,
   slot: number,
 ): string {
-  const m = state.matches[matchKey(round, slot)] ?? emptyMatch();
-  const byScore = loserName(m);
-  if (byScore) return byScore;
-  const child = state.matches[matchKey(round + 1, Math.floor(slot / 2))];
-  if (!child) return "";
-  const up = teamsIn(child);
-  const a = m.teamA.trim();
-  const b = m.teamB.trim();
-  if (a && b) {
-    if (up.includes(a) && !up.includes(b)) return b;
-    if (up.includes(b) && !up.includes(a)) return a;
-  }
-  return "";
+  const key = matchKey(round, slot);
+  const m = state.matches[key] ?? emptyMatch();
+  return loserName(m, winsNeededForKey(state.size, key));
 }
 
 export function seedLosersBracket(state: BracketState): BracketState {
@@ -292,17 +301,44 @@ export function roundFormat(size: BracketSize, round: number): string {
   return "1 Round";
 }
 
+/** Games needed to take the series. Bo1=1, Bo3=2, Bo5=3. */
+export function winsNeededForKey(size: BracketSize, key: string): number {
+  const wr = /^r(\d+)-/.exec(key);
+  if (wr) {
+    const round = Number(wr[1]);
+    const last = roundCount(size) - 1;
+    if (round === last) return 3;
+    if (round === last - 1) return 2;
+    return 1;
+  }
+  const lr = /^l(\d+)-/.exec(key);
+  if (lr && Number(lr[1]) === 2) return 2;
+  return 1;
+}
+
 export function championName(state: BracketState): string {
   const last = roundCount(state.size) - 1;
-  return winnerName(state.matches[matchKey(last, 0)] ?? emptyMatch());
+  const key = matchKey(last, 0);
+  return winnerName(
+    state.matches[key] ?? emptyMatch(),
+    winsNeededForKey(state.size, key),
+  );
 }
 
 export function runnerUpName(state: BracketState): string {
   const last = roundCount(state.size) - 1;
-  return loserName(state.matches[matchKey(last, 0)] ?? emptyMatch());
+  const key = matchKey(last, 0);
+  return loserName(
+    state.matches[key] ?? emptyMatch(),
+    winsNeededForKey(state.size, key),
+  );
 }
 
 export function thirdPlaceName(state: BracketState): string {
   if (!hasLosersBracket(state.size)) return "";
-  return winnerName(state.matches[loserMatchKey(2, 0)] ?? emptyMatch());
+  const key = loserMatchKey(2, 0);
+  return winnerName(
+    state.matches[key] ?? emptyMatch(),
+    winsNeededForKey(state.size, key),
+  );
 }
