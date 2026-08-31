@@ -1,15 +1,22 @@
 import { Prisma, type Category } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { CATEGORY_SEEDS, categoryHasThreads } from "@/lib/category-seeds";
+import {
+  CATEGORY_SEEDS,
+  categoryHasThreads,
+  isAssignableCategorySlug,
+} from "@/lib/category-seeds";
 
 export {
   CATEGORY_SEEDS,
   THREAD_CATEGORY_SEEDS,
   T10_REGEAR_SLUG,
+  GUCCI_REGEARS_SLUG,
   getCategorySeed,
   isKnownCategorySlug,
   isThreadCategorySlug,
   categoryHasThreads,
+  categoryIsOpenToAll,
+  isAssignableCategorySlug,
   type CategorySeed,
 } from "@/lib/category-seeds";
 
@@ -88,6 +95,12 @@ export async function getCategoryBySlug(slug: string): Promise<Category | null> 
 export async function listThreadCategories(): Promise<Category[]> {
   const all = await listCategories();
   return all.filter((c) => categoryHasThreads(c.slug));
+}
+
+/** Categories officers assign on Users (excludes open-to-all threads). */
+export async function listAssignableCategories(): Promise<Category[]> {
+  const all = await listCategories();
+  return all.filter((c) => isAssignableCategorySlug(c.slug));
 }
 
 /** Re-export Prisma error helper for callers that want to catch unique-violation. */

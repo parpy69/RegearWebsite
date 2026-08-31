@@ -20,10 +20,18 @@ export interface CategorySeed {
    * no daily regear thread / tally / queue. Defaults to true.
    */
   hasThreads?: boolean;
+  /**
+   * When true, every ACTIVE member can open and post — no combat-role
+   * assignment required. Hidden from the Users combat-role chips.
+   */
+  openToAll?: boolean;
 }
 
 /** Roster flag: approved for T10 regears. No daily thread. */
 export const T10_REGEAR_SLUG = "t10-regear";
+
+/** Open daily thread — no combat-role assignment required. */
+export const GUCCI_REGEARS_SLUG = "gucci-regears";
 
 export const CATEGORY_SEEDS: readonly CategorySeed[] = [
   {
@@ -70,6 +78,14 @@ export const CATEGORY_SEEDS: readonly CategorySeed[] = [
     accent: "warning",
   },
   {
+    slug: GUCCI_REGEARS_SLUG,
+    name: "Gucci Regears",
+    description: "Open thread — every member can post.",
+    accent: "success",
+    color: "#0f7a4a",
+    openToAll: true,
+  },
+  {
     slug: T10_REGEAR_SLUG,
     name: "T10 regear",
     description:
@@ -103,3 +119,12 @@ export function isThreadCategorySlug(slug: string): boolean {
 
 export const THREAD_CATEGORY_SEEDS: readonly CategorySeed[] =
   CATEGORY_SEEDS.filter((c) => c.hasThreads !== false);
+
+export function categoryIsOpenToAll(slug: string): boolean {
+  return getCategorySeed(slug)?.openToAll === true;
+}
+
+/** Combat-role / roster chips on Users — not open-to-all threads. */
+export function isAssignableCategorySlug(slug: string): boolean {
+  return isKnownCategorySlug(slug) && !categoryIsOpenToAll(slug);
+}

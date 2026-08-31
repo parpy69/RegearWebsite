@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { UserRole, UserStatus } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { listCategories } from "@/lib/categories";
+import { listAssignableCategories } from "@/lib/categories";
 import { hasAtLeastRole } from "@/lib/permissions";
 import {
   assignableRolesFor,
@@ -87,7 +87,7 @@ export default async function UsersPage({
         categoryAccess: { select: { categoryId: true } },
       },
     }),
-    listCategories(),
+    listAssignableCategories(),
   ]);
 
   const pendingRequestCount = isAdminStaff

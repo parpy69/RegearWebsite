@@ -5,7 +5,7 @@
  *   npm run test:regear    # in another
  *
  * Verifies:
- *   - Lazy seeding creates all 7 categories exactly once (idempotent).
+ *   - Lazy seeding creates the catalog exactly once (idempotent).
  *   - `getOrCreateThread` never produces duplicates for the same (cat, day).
  *   - Threads created on different days remain distinct.
  *   - `/regear/<slug>` redirects to today's canonical URL.
@@ -117,8 +117,8 @@ async function main() {
   {
     const rows = await prisma.category.findMany({ orderBy: { sortOrder: "asc" } });
     ok(
-      "exactly 7 categories seeded",
-      rows.length === 7,
+      `exactly ${CATEGORY_SEEDS.length} categories seeded`,
+      rows.length === CATEGORY_SEEDS.length,
       rows.map((r) => r.slug),
     );
     ok(
@@ -129,14 +129,14 @@ async function main() {
     );
   }
 
-  // 2. Re-seed = still 7 categories.
+  // 2. Re-seed = still the same catalog.
   console.log("idempotent re-seed");
   resetCategorySeedCache();
   await ensureCategoriesSeeded();
   await ensureCategoriesSeeded();
   {
     const count = await prisma.category.count();
-    ok("re-seed does not duplicate", count === 7, count);
+    ok("re-seed does not duplicate", count === CATEGORY_SEEDS.length, count);
   }
 
   // 3. `getOrCreateThread` — first call creates, second call returns the same row.
@@ -183,12 +183,43 @@ async function main() {
   {
     const r = await pageResult(jar, "/regear");
     ok("/regear returns 200", r.status === 200);
-    for (const seed of CATEGORY_SEEDS) {
-      ok(
-        `homepage renders "${seed.name}"`,
-        r.body.includes(seed.name),
-      );
-    }
+    ok(
+      "homepage renders open thread Gucci Regears",
+      r.body.includes("Gucci Regears"),
+    );
+    ok(
+      "homepage does not list T10 regear as a thread card",
+      !r.body.includes("T10 regear"),
+    );
+  }
+
+  {
+    const r = await pageResult(jar, "/regear/gucci-regears");
+    ok(
+      "/regear/gucci-regears redirects",
+      r.status === 307 || r.status === 308,
+      r,
+    );
+  }
+
+  {
+    const path = `/regear/gucci-regears/${formatDateOnly(today)}`;
+    const r = await pageResult(jar, path);
+    ok(`${path} → 200 without combat role`, r.status === 200);
+    ok(
+      "gucci thread shows the category name",
+      r.body.toUpperCase().includes("GUCCI"),
+    );
+  }
+
+  {
+    const dps = await prisma.category.findUniqueOrThrow({ where: { slug: "dps" } });
+    const smoker = await prisma.user.findUniqueOrThrow({
+      where: { normalizedIgn: reg.albionName.toLowerCase() },
+    });
+    await prisma.userCategoryAccess.create({
+      data: { userId: smoker.id, categoryId: dps.id },
+    });
   }
 
   {

@@ -179,7 +179,8 @@ model Item {
 
 /**
  * Fixed set of regear categories (Tank, DPS, Healer, Support, Runho BS, Rookie
- * BS, Akorthus BS). Seeded via `prisma/seed.ts` or lazily on first use.
+ * BS, Akorthus BS, Gucci Regears) plus roster flags (T10). Seeded via
+ * `prisma/seed.ts` or lazily on first use.
  * `slug` is the URL-safe identifier used in /regear/<slug>/<date>.
  */
 model Category {

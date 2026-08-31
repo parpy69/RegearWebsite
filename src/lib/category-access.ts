@@ -1,7 +1,7 @@
 import type { Category, UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ensureCategoriesSeeded, listThreadCategories } from "@/lib/categories";
-import { categoryHasThreads } from "@/lib/category-seeds";
+import { categoryIsOpenToAll, isAssignableCategorySlug } from "@/lib/category-seeds";
 import { hasAtLeastRole, type Role } from "@/lib/permissions";
 
 /** Officers+ see every category thread regardless of assigned access. */
@@ -28,25 +28,26 @@ export async function getUserCategorySlugs(userId: string): Promise<string[]> {
 
 /**
  * Thread categories visible on /regear for this actor.
- * OFFICER+ → all thread categories. MEMBER → only assigned thread ones.
+ * OFFICER+ → all thread categories.
+ * MEMBER → assigned thread ones + any open-to-all threads (Gucci).
  * Roster-only flags (T10 regear) are never listed here.
  */
 export async function listCategoriesForUser(args: {
   userId: string;
   role: Role | UserRole;
 }): Promise<Category[]> {
-  if (bypassesCategoryAccess(args.role)) {
-    return listThreadCategories();
-  }
-  await ensureCategoriesSeeded();
-  const rows = await prisma.category.findMany({
-    where: {
-      isActive: true,
-      userAccess: { some: { userId: args.userId } },
-    },
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  const threads = await listThreadCategories();
+  if (bypassesCategoryAccess(args.role)) return threads;
+
+  const assigned = await prisma.userCategoryAccess.findMany({
+    where: { userId: args.userId },
+    select: { categoryId: true },
   });
-  return rows.filter((c) => categoryHasThreads(c.slug));
+  const assignedIds = new Set(assigned.map((a) => a.categoryId));
+
+  return threads.filter(
+    (c) => assignedIds.has(c.id) || categoryIsOpenToAll(c.slug),
+  );
 }
 
 export async function userCanAccessCategory(args: {
@@ -55,6 +56,12 @@ export async function userCanAccessCategory(args: {
   categoryId: string;
 }): Promise<boolean> {
   if (bypassesCategoryAccess(args.role)) return true;
+  const category = await prisma.category.findUnique({
+    where: { id: args.categoryId },
+    select: { slug: true },
+  });
+  if (!category) return false;
+  if (categoryIsOpenToAll(category.slug)) return true;
   const row = await prisma.userCategoryAccess.findUnique({
     where: {
       userId_categoryId: {
@@ -73,6 +80,7 @@ export async function userCanAccessCategorySlug(args: {
   categorySlug: string;
 }): Promise<boolean> {
   if (bypassesCategoryAccess(args.role)) return true;
+  if (categoryIsOpenToAll(args.categorySlug)) return true;
   await ensureCategoriesSeeded();
   const category = await prisma.category.findUnique({
     where: { slug: args.categorySlug },
@@ -105,11 +113,13 @@ export async function setUserCategoryAccess(args: {
     throw new CategoryAccessError("One or more category ids are invalid");
   }
 
+  const assignable = valid.filter((c) => isAssignableCategorySlug(c.slug));
+
   await prisma.$transaction(async (tx) => {
     await tx.userCategoryAccess.deleteMany({ where: { userId: args.userId } });
-    if (valid.length > 0) {
+    if (assignable.length > 0) {
       await tx.userCategoryAccess.createMany({
-        data: valid.map((c) => ({
+        data: assignable.map((c) => ({
           userId: args.userId,
           categoryId: c.id,
         })),
@@ -118,8 +128,8 @@ export async function setUserCategoryAccess(args: {
   });
 
   return {
-    categoryIds: valid.map((c) => c.id),
-    slugs: valid.map((c) => c.slug),
+    categoryIds: assignable.map((c) => c.id),
+    slugs: assignable.map((c) => c.slug),
   };
 }
 

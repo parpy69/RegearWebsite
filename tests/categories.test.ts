@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   CATEGORY_SEEDS,
+  GUCCI_REGEARS_SLUG,
+  T10_REGEAR_SLUG,
+  categoryHasThreads,
+  categoryIsOpenToAll,
   getCategorySeed,
+  isAssignableCategorySlug,
   isKnownCategorySlug,
+  isThreadCategorySlug,
 } from "@/lib/categories";
 
 describe("category seeds", () => {
-  it("contains exactly the 7 required categories", () => {
+  it("contains the required categories in seed order", () => {
     const names = CATEGORY_SEEDS.map((c) => c.name);
     expect(names).toEqual([
       "Tank",
@@ -16,8 +22,9 @@ describe("category seeds", () => {
       "Runho BS",
       "Rookie BS",
       "Akorthus BS",
+      "Gucci Regears",
+      "T10 regear",
     ]);
-    expect(CATEGORY_SEEDS.length).toBe(7);
   });
 
   it("has URL-safe unique slugs", () => {
@@ -36,6 +43,18 @@ describe("category seeds", () => {
     expect(getCategorySeed("runho-bs")?.name).toBe("Runho BS");
     expect(getCategorySeed("rookie-bs")?.name).toBe("Rookie BS");
     expect(getCategorySeed("akorthus-bs")?.name).toBe("Akorthus BS");
+    expect(getCategorySeed(GUCCI_REGEARS_SLUG)?.name).toBe("Gucci Regears");
+    expect(getCategorySeed(T10_REGEAR_SLUG)?.name).toBe("T10 regear");
+  });
+
+  it("treats Gucci as an open thread, not a combat-role chip", () => {
+    expect(isThreadCategorySlug(GUCCI_REGEARS_SLUG)).toBe(true);
+    expect(categoryHasThreads(GUCCI_REGEARS_SLUG)).toBe(true);
+    expect(categoryIsOpenToAll(GUCCI_REGEARS_SLUG)).toBe(true);
+    expect(isAssignableCategorySlug(GUCCI_REGEARS_SLUG)).toBe(false);
+    expect(categoryIsOpenToAll("tank")).toBe(false);
+    expect(isAssignableCategorySlug("tank")).toBe(true);
+    expect(isThreadCategorySlug(T10_REGEAR_SLUG)).toBe(false);
   });
 
   it("rejects unknown slugs", () => {
