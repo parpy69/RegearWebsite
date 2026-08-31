@@ -2,7 +2,7 @@ import { z } from "zod";
 import { UserRole } from "@prisma/client";
 import { jsonOk, parseJson, withAuth, withMinRole } from "@/lib/api";
 import { BRACKET_SIZES } from "@/lib/bracket";
-import { getTournament, saveTournament } from "@/lib/tournament";
+import { getTournamentSnapshot, saveTournament } from "@/lib/tournament";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,8 +23,10 @@ const bodySchema = z.object({
 });
 
 export const GET = withAuth(async () => {
-  const bracket = await getTournament();
-  return jsonOk({ bracket });
+  const snap = await getTournamentSnapshot();
+  const res = jsonOk(snap);
+  res.headers.set("Cache-Control", "no-store, max-age=0");
+  return res;
 });
 
 export const PATCH = withMinRole(UserRole.ADMIN, async (req, { session }) => {
@@ -32,6 +34,8 @@ export const PATCH = withMinRole(UserRole.ADMIN, async (req, { session }) => {
   if (!BRACKET_SIZES.includes(body.size)) {
     body.size = 8;
   }
-  const bracket = await saveTournament(body, session.user.id);
-  return jsonOk({ bracket });
+  const snap = await saveTournament(body, session.user.id);
+  const res = jsonOk(snap);
+  res.headers.set("Cache-Control", "no-store, max-age=0");
+  return res;
 });

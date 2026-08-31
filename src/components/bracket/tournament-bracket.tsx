@@ -11,6 +11,7 @@ import {
   matchKey,
   matchWinner,
   matchesInRound,
+  normalizeBracket,
   roundCount,
   roundLabel,
   type BracketMatch,
@@ -20,6 +21,12 @@ import {
 } from "@/lib/bracket";
 
 const DRAG_MIME = "application/x-oc-team";
+const LIVE_MS = 1500;
+const LIVE_CH = "oc-bracket";
+
+function sameBracket(a: BracketState, b: BracketState): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
 
 interface Props {
   initial: BracketState;
@@ -33,15 +40,35 @@ export function TournamentBracket({ initial, canEdit }: Props) {
   );
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const skipFirst = useRef(true);
+  const skipPersist = useRef(true);
+  const dirty = useRef(false);
+  const editGen = useRef(0);
+  const stateRef = useRef(state);
+  const lastAt = useRef<string | null>(null);
+  stateRef.current = state;
+
+  const applyRemote = useCallback((next: BracketState, updatedAt?: string | null) => {
+    if (dirty.current) return;
+    if (updatedAt && lastAt.current && updatedAt < lastAt.current) return;
+    if (sameBracket(next, stateRef.current)) {
+      if (updatedAt) lastAt.current = updatedAt;
+      return;
+    }
+    if (updatedAt) lastAt.current = updatedAt;
+    skipPersist.current = true;
+    setState(next);
+  }, []);
 
   const persist = useCallback(async (next: BracketState) => {
+    const mine = editGen.current;
     setStatus("saving");
     setError(null);
     const res = await fetch("/api/bracket", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(next),
+      cache: "no-store",
+      credentials: "same-origin",
     });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
@@ -49,12 +76,28 @@ export function TournamentBracket({ initial, canEdit }: Props) {
       setStatus("error");
       return;
     }
+    const body = (await res.json().catch(() => ({}))) as {
+      bracket?: BracketState;
+      updatedAt?: string | null;
+    };
+    if (mine === editGen.current) dirty.current = false;
+    if (body.updatedAt) lastAt.current = body.updatedAt;
     setStatus("saved");
+    try {
+      const ch = new BroadcastChannel(LIVE_CH);
+      ch.postMessage({
+        bracket: body.bracket ?? next,
+        updatedAt: body.updatedAt ?? null,
+      });
+      ch.close();
+    } catch {
+      /* Safari private / unsupported */
+    }
   }, []);
 
   useEffect(() => {
-    if (skipFirst.current) {
-      skipFirst.current = false;
+    if (skipPersist.current) {
+      skipPersist.current = false;
       return;
     }
     if (!canEdit) return;
@@ -65,8 +108,66 @@ export function TournamentBracket({ initial, canEdit }: Props) {
     };
   }, [state, canEdit, persist]);
 
+  const pull = useCallback(async () => {
+    if (dirty.current) return;
+    try {
+      const res = await fetch("/api/bracket", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (!res.ok) return;
+      const body = (await res.json()) as {
+        bracket?: BracketState;
+        updatedAt?: string | null;
+        data?: { bracket?: BracketState; updatedAt?: string | null };
+      };
+      const raw = body.bracket ?? body.data?.bracket;
+      if (!raw) return;
+      applyRemote(
+        normalizeBracket(raw),
+        body.updatedAt ?? body.data?.updatedAt ?? null,
+      );
+    } catch {
+      /* ignore blips */
+    }
+  }, [applyRemote]);
+
+  useEffect(() => {
+    void pull();
+    const id = window.setInterval(() => void pull(), LIVE_MS);
+    const onVis = () => {
+      if (document.visibilityState === "visible") void pull();
+    };
+    window.addEventListener("focus", onVis);
+    document.addEventListener("visibilitychange", onVis);
+
+    let ch: BroadcastChannel | null = null;
+    try {
+      ch = new BroadcastChannel(LIVE_CH);
+      ch.onmessage = (e) => {
+        const msg = e.data as {
+          bracket?: BracketState;
+          updatedAt?: string | null;
+        } | null;
+        if (!msg?.bracket) return;
+        applyRemote(normalizeBracket(msg.bracket), msg.updatedAt);
+      };
+    } catch {
+      /* ignore */
+    }
+
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", onVis);
+      document.removeEventListener("visibilitychange", onVis);
+      ch?.close();
+    };
+  }, [pull, applyRemote]);
+
   function patch(updater: (prev: BracketState) => BracketState) {
     if (!canEdit) return;
+    editGen.current += 1;
+    dirty.current = true;
     setState(updater);
     setStatus("idle");
   }

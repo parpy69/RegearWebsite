@@ -3,30 +3,52 @@ import { prisma } from "@/lib/prisma";
 import {
   emptyBracket,
   normalizeBracket,
-  type BracketSize,
   type BracketState,
 } from "@/lib/bracket";
 
 const TOURNAMENT_ID = "current";
 
-export async function getTournament(): Promise<BracketState> {
+export type TournamentSnapshot = {
+  bracket: BracketState;
+  updatedAt: string | null;
+};
+
+function fromRow(row: {
+  title: string;
+  size: number;
+  matches: unknown;
+  prizePool: string;
+  rules: string;
+  updatedAt: Date;
+}): TournamentSnapshot {
+  return {
+    bracket: normalizeBracket({
+      title: row.title,
+      size: row.size,
+      matches: row.matches,
+      prizePool: row.prizePool,
+      rules: row.rules,
+    }),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export async function getTournamentSnapshot(): Promise<TournamentSnapshot> {
   const row = await prisma.tournament.findUnique({
     where: { id: TOURNAMENT_ID },
   });
-  if (!row) return emptyBracket();
-  return normalizeBracket({
-    title: row.title,
-    size: row.size,
-    matches: row.matches,
-    prizePool: row.prizePool,
-    rules: row.rules,
-  });
+  if (!row) return { bracket: emptyBracket(), updatedAt: null };
+  return fromRow(row);
+}
+
+export async function getTournament(): Promise<BracketState> {
+  return (await getTournamentSnapshot()).bracket;
 }
 
 export async function saveTournament(
   state: BracketState,
   updatedById: string,
-): Promise<BracketState> {
+): Promise<TournamentSnapshot> {
   const next = normalizeBracket(state);
   const matches = JSON.parse(JSON.stringify(next.matches)) as Prisma.InputJsonValue;
   const row = await prisma.tournament.upsert({
@@ -49,11 +71,5 @@ export async function saveTournament(
       updatedById,
     },
   });
-  return normalizeBracket({
-    title: row.title,
-    size: row.size as BracketSize,
-    matches: row.matches,
-    prizePool: row.prizePool,
-    rules: row.rules,
-  });
+  return fromRow(row);
 }
