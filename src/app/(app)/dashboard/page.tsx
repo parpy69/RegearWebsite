@@ -20,7 +20,14 @@ export default async function DashboardPage() {
     }),
     prisma.user.findUnique({
       where: { id: user.id },
-      select: { chestNumber: true },
+      select: {
+        chestNumber: true,
+        categoryAccess: {
+          select: {
+            category: { select: { slug: true, name: true, sortOrder: true } },
+          },
+        },
+      },
     }),
   ]);
 
@@ -31,6 +38,10 @@ export default async function DashboardPage() {
       member={{
         albionName: user.albionName,
         chestNumber: me?.chestNumber ?? null,
+        combatRoles: (me?.categoryAccess ?? [])
+          .slice()
+          .sort((a, b) => a.category.sortOrder - b.category.sortOrder)
+          .map((a) => ({ slug: a.category.slug, name: a.category.name })),
       }}
       submissions={submissions}
       previousSeenAt={previousSeenAt}

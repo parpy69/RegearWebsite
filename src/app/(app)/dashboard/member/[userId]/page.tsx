@@ -50,6 +50,11 @@ export default async function MemberDashboardPage({
       albionName: true,
       chestNumber: true,
       status: true,
+      categoryAccess: {
+        select: {
+          category: { select: { slug: true, name: true, sortOrder: true } },
+        },
+      },
     },
   });
   if (!member) notFound();
@@ -66,6 +71,10 @@ export default async function MemberDashboardPage({
       member={{
         albionName: member.albionName,
         chestNumber: member.chestNumber,
+        combatRoles: member.categoryAccess
+          .slice()
+          .sort((a, b) => a.category.sortOrder - b.category.sortOrder)
+          .map((a) => ({ slug: a.category.slug, name: a.category.name })),
       }}
       submissions={submissions}
       previousSeenAt={null}

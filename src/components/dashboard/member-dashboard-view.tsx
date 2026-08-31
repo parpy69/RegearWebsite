@@ -88,6 +88,7 @@ export interface MemberDashboardViewProps {
   member: {
     albionName: string;
     chestNumber: string | null;
+    combatRoles: Array<{ slug: string; name: string }>;
   };
   submissions: SubmissionWithRelations[];
   /** Own-dashboard watermark; officer peek passes null + trackUnseen false. */
@@ -159,6 +160,25 @@ export function MemberDashboardView({
               </span>
             )}
           </>
+        }
+        meta={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+              Combat roles
+            </span>
+            {member.combatRoles.length > 0 ? (
+              member.combatRoles.map((role) => (
+                <span
+                  key={role.slug}
+                  className="inline-flex h-7 items-center rounded-md border border-primary/60 bg-primary/15 px-2 text-[0.7rem] font-semibold uppercase tracking-wider text-primary"
+                >
+                  {role.name}
+                </span>
+              ))
+            ) : (
+              <span className="text-xs text-muted-foreground">None assigned</span>
+            )}
+          </div>
         }
         description={
           viewingAsOfficer

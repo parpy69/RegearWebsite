@@ -15,11 +15,13 @@ export function PageHeader({
   description,
   actions,
   eyebrow,
+  meta,
 }: {
   title: ReactNode;
   description?: string;
   actions?: ReactNode;
   eyebrow?: string;
+  meta?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-4 border-b border-border pb-6 md:flex-row md:items-end md:justify-between">
@@ -32,6 +34,7 @@ export function PageHeader({
         <h1 className="flex flex-wrap items-center gap-x-3 gap-y-2 font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           {title}
         </h1>
+        {meta ? <div className="pt-0.5">{meta}</div> : null}
         {description ? (
           <p className="max-w-2xl text-sm text-muted-foreground sm:text-base">
             {description}
