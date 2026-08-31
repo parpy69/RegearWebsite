@@ -6,7 +6,9 @@ import {
   matchKey,
   matchWinner,
   normalizeBracket,
+  rebuildBracket,
   roundCount,
+  seedBracket,
   seedLosersBracket,
   thirdPlaceName,
 } from "@/lib/bracket";
@@ -51,6 +53,22 @@ describe("bracket", () => {
     const b = normalizeBracket({ title: "  Clash  ", size: 99, matches: {} });
     expect(b.title).toBe("Clash");
     expect(b.size).toBe(8);
+  });
+
+  it("rebuild keeps prize pool and rules", () => {
+    const b = emptyBracket(8, "Test");
+    b.prizePool = "1st — 80m";
+    b.rules = "Custom rules stay";
+    const next = rebuildBracket(b, 16);
+    expect(next.size).toBe(16);
+    expect(next.prizePool).toBe("1st — 80m");
+    expect(next.rules).toBe("Custom rules stay");
+    expect(next.matches[matchKey(0, 0)]).toEqual({
+      teamA: "",
+      teamB: "",
+      scoreA: null,
+      scoreB: null,
+    });
   });
 
   it("keeps prize pool and rules", () => {
@@ -130,5 +148,42 @@ describe("bracket", () => {
       teamB: "C1",
     });
     expect(thirdPlaceName(seeded)).toBe("");
+  });
+
+  it("advances winners when scores are set", () => {
+    const b = emptyBracket(8, "Test");
+    b.matches[matchKey(0, 0)] = {
+      teamA: "Rookie",
+      teamB: "Gangpyo",
+      scoreA: 3,
+      scoreB: 0,
+    };
+    b.matches[matchKey(0, 1)] = {
+      teamA: "Akorthus",
+      teamB: "Waterdrip",
+      scoreA: 3,
+      scoreB: 0,
+    };
+    b.matches[matchKey(1, 0)] = {
+      teamA: "Rookie",
+      teamB: "Akorthus",
+      scoreA: 0,
+      scoreB: 3,
+    };
+    b.matches[matchKey(1, 1)] = {
+      teamA: "Weasked",
+      teamB: "Nadal",
+      scoreA: 0,
+      scoreB: 3,
+    };
+    const seeded = seedBracket(b);
+    expect(seeded.matches[matchKey(1, 0)]).toMatchObject({
+      teamA: "Rookie",
+      teamB: "Akorthus",
+    });
+    expect(seeded.matches[matchKey(2, 0)]).toMatchObject({
+      teamA: "Akorthus",
+      teamB: "Nadal",
+    });
   });
 });

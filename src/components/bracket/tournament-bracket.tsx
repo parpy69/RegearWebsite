@@ -7,16 +7,16 @@ import { cn } from "@/lib/utils";
 import {
   BRACKET_SIZES,
   championName,
-  emptyBracket,
   hasLosersBracket,
   loserMatchKey,
   matchKey,
   matchWinner,
   matchesInRound,
   normalizeBracket,
+  rebuildBracket,
   roundCount,
   roundLabel,
-  seedLosersBracket,
+  seedBracket,
   thirdPlaceName,
   type BracketMatch,
   type BracketSize,
@@ -54,13 +54,19 @@ export function TournamentBracket({ initial, canEdit }: Props) {
   const applyRemote = useCallback((next: BracketState, updatedAt?: string | null) => {
     if (dirty.current) return;
     if (updatedAt && lastAt.current && updatedAt < lastAt.current) return;
-    if (sameBracket(next, stateRef.current)) {
+    const local = stateRef.current;
+    const merged: BracketState = {
+      ...next,
+      prizePool: local.prizePool,
+      rules: local.rules,
+    };
+    if (sameBracket(merged, local)) {
       if (updatedAt) lastAt.current = updatedAt;
       return;
     }
     if (updatedAt) lastAt.current = updatedAt;
     skipPersist.current = true;
-    setState(next);
+    setState(merged);
   }, []);
 
   const persist = useCallback(async (next: BracketState) => {
@@ -70,7 +76,13 @@ export function TournamentBracket({ initial, canEdit }: Props) {
     const res = await fetch("/api/bracket", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(next),
+      body: JSON.stringify({
+        title: next.title,
+        size: next.size,
+        matches: next.matches,
+        prizePool: next.prizePool,
+        rules: next.rules,
+      }),
       cache: "no-store",
       credentials: "same-origin",
     });
@@ -178,7 +190,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
 
   function setMatch(key: string, next: Partial<BracketMatch>) {
     patch((prev) =>
-      seedLosersBracket({
+      seedBracket({
         ...prev,
         matches: {
           ...prev.matches,
@@ -189,11 +201,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
   }
 
   function onSize(size: BracketSize) {
-    patch((prev) => ({
-      ...emptyBracket(size, prev.title),
-      prizePool: prev.prizePool,
-      rules: prev.rules,
-    }));
+    patch((prev) => rebuildBracket(prev, size));
   }
 
   const rounds = roundCount(state.size);
@@ -239,13 +247,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
                 </label>
                 <button
                   type="button"
-                  onClick={() =>
-                    patch((p) => ({
-                      ...emptyBracket(p.size, p.title),
-                      prizePool: p.prizePool,
-                      rules: p.rules,
-                    }))
-                  }
+                  onClick={() => patch((p) => rebuildBracket(p))}
                   className="inline-flex h-9 items-center rounded-md border border-border bg-surface/70 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
                 >
                   Reset
@@ -368,7 +370,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
               onChange={setMatch}
             />
             <MatchColumn
-              label="3rd place"
+              label="Losers finals"
               keys={[loserMatchKey(2, 0)]}
               state={state}
               canEdit={canEdit}
@@ -378,7 +380,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
             />
             <div className="flex w-56 shrink-0 flex-col">
               <p className="mb-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-amber-200/70">
-                3rd
+                3rd place
               </p>
               <div className="flex flex-1 flex-col justify-around">
                 <div className="relative">

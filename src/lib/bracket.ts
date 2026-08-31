@@ -96,6 +96,18 @@ export function emptyBracket(
   };
 }
 
+/** Wipe matches / change size. Title, prize pool, and rules stay. */
+export function rebuildBracket(
+  prev: BracketState,
+  size: BracketSize = prev.size,
+): BracketState {
+  return {
+    ...emptyBracket(size, prev.title),
+    prizePool: prev.prizePool,
+    rules: prev.rules,
+  };
+}
+
 export function normalizeBracket(raw: unknown): BracketState {
   const fallback = emptyBracket();
   if (!raw || typeof raw !== "object") return fallback;
@@ -126,7 +138,7 @@ export function normalizeBracket(raw: unknown): BracketState {
       };
     }
   }
-  return seedLosersBracket(base);
+  return seedBracket(base);
 }
 
 export type Side = "A" | "B";
@@ -168,6 +180,40 @@ function placeTeams(m: BracketMatch, teamA: string, teamB: string): BracketMatch
     scoreA: m.teamA.trim() === a && a ? m.scoreA : null,
     scoreB: m.teamB.trim() === b && b ? m.scoreB : null,
   };
+}
+
+function placeWinners(m: BracketMatch, teamA: string, teamB: string): BracketMatch {
+  const a = teamA.trim();
+  const b = teamB.trim();
+  const nextA = a || m.teamA.trim();
+  const nextB = b || m.teamB.trim();
+  return {
+    teamA: nextA,
+    teamB: nextB,
+    scoreA: m.teamA.trim() === nextA && nextA ? m.scoreA : null,
+    scoreB: m.teamB.trim() === nextB && nextB ? m.scoreB : null,
+  };
+}
+
+export function seedWinnersBracket(state: BracketState): BracketState {
+  const rounds = roundCount(state.size);
+  const m = { ...state.matches };
+  for (let r = 0; r < rounds - 1; r++) {
+    const n = matchesInRound(state.size, r);
+    for (let s = 0; s < n; s += 2) {
+      const childKey = matchKey(r + 1, s / 2);
+      m[childKey] = placeWinners(
+        m[childKey] ?? emptyMatch(),
+        winnerName(m[matchKey(r, s)] ?? emptyMatch()),
+        winnerName(m[matchKey(r, s + 1)] ?? emptyMatch()),
+      );
+    }
+  }
+  return { ...state, matches: m };
+}
+
+export function seedBracket(state: BracketState): BracketState {
+  return seedLosersBracket(seedWinnersBracket(state));
 }
 
 /** Loser from scores, or the QF/SF team that didn't get dragged forward. */
