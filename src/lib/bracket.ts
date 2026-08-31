@@ -285,6 +285,13 @@ export function roundLabel(size: BracketSize, round: number): string {
   return `Round of ${matchesInRound(size, round) * 2}`;
 }
 
+export function roundFormat(size: BracketSize, round: number): string {
+  const last = roundCount(size) - 1;
+  if (round === last) return "Best of 5";
+  if (round === last - 1) return "Best of 3";
+  return "1 Round";
+}
+
 export function championName(state: BracketState): string {
   const last = roundCount(state.size) - 1;
   return winnerName(state.matches[matchKey(last, 0)] ?? emptyMatch());

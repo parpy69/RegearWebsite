@@ -15,6 +15,7 @@ import {
   normalizeBracket,
   rebuildBracket,
   roundCount,
+  roundFormat,
   roundLabel,
   runnerUpName,
   seedBracket,
@@ -297,9 +298,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
           ))}
 
           <div className="flex w-56 shrink-0 flex-col">
-            <p className="mb-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-              Champion
-            </p>
+            <ColumnHead label="Champion" />
             <div className="flex flex-1 flex-col justify-around">
               <div className="relative">
                 <div
@@ -356,6 +355,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
           >
             <MatchColumn
               label="QF losers"
+              note="1 Round"
               keys={[loserMatchKey(0, 0), loserMatchKey(0, 1)]}
               state={state}
               canEdit={canEdit}
@@ -365,6 +365,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
             />
             <MatchColumn
               label="SF drop-in"
+              note="1 Round"
               keys={[loserMatchKey(1, 0), loserMatchKey(1, 1)]}
               state={state}
               canEdit={canEdit}
@@ -374,6 +375,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
             />
             <MatchColumn
               label="Losers finals"
+              note="Best of 3"
               keys={[loserMatchKey(2, 0)]}
               state={state}
               canEdit={canEdit}
@@ -382,9 +384,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
               onChange={setMatch}
             />
             <div className="flex w-56 shrink-0 flex-col">
-              <p className="mb-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-amber-200/70">
-                3rd place
-              </p>
+              <ColumnHead label="3rd place" tone="losers" />
               <div className="flex flex-1 flex-col justify-around">
                 <div className="relative">
                   <div
@@ -511,6 +511,7 @@ function RoundColumn({
   return (
     <MatchColumn
       label={label}
+      note={roundFormat(size, round)}
       keys={keys}
       state={state}
       canEdit={canEdit}
@@ -521,8 +522,41 @@ function RoundColumn({
   );
 }
 
+function ColumnHead({
+  label,
+  note,
+  tone = "winners",
+}: {
+  label: string;
+  note?: string;
+  tone?: "winners" | "losers";
+}) {
+  return (
+    <div className="mb-3">
+      <p
+        className={cn(
+          "text-[0.65rem] font-semibold uppercase tracking-[0.2em]",
+          tone === "losers" ? "text-amber-200/70" : "text-muted-foreground",
+        )}
+      >
+        {label}
+      </p>
+      <p
+        className={cn(
+          "mt-0.5 text-[0.6rem] font-medium uppercase tracking-[0.16em]",
+          tone === "losers" ? "text-amber-200/45" : "text-muted-foreground/65",
+          !note && "invisible",
+        )}
+      >
+        {note || "1 Round"}
+      </p>
+    </div>
+  );
+}
+
 function MatchColumn({
   label,
+  note,
   keys,
   state,
   canEdit,
@@ -533,6 +567,7 @@ function MatchColumn({
   onChange,
 }: {
   label: string;
+  note?: string;
   keys: string[];
   state: BracketState;
   canEdit: boolean;
@@ -544,14 +579,7 @@ function MatchColumn({
 }) {
   return (
     <div className="flex w-56 shrink-0 flex-col">
-      <p
-        className={cn(
-          "mb-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em]",
-          tone === "losers" ? "text-amber-200/70" : "text-muted-foreground",
-        )}
-      >
-        {label}
-      </p>
+      <ColumnHead label={label} note={note} tone={tone} />
       <div className="flex flex-1 flex-col justify-around gap-6">
         {keys.map((key) => {
           const match = state.matches[key];
