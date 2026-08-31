@@ -28,6 +28,7 @@ import {
   type SubmissionWithRelations,
 } from "@/lib/submissions";
 import { T10RegearBadge } from "@/components/regear/t10-regear-badge";
+import { ChestBadge } from "@/components/regear/chest-badge";
 
 type Status = "PENDING" | "APPROVED" | "REJECTED" | "REGEARED";
 
@@ -233,6 +234,7 @@ export function OfficerSubmissionCard({
                   <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                   <span className="truncate">{submission.submitter.albionName}</span>
                 </div>
+                <ChestBadge chestNumber={submission.submitter.chestNumber} />
                 {submitterHasT10Regear(submission.submitter) ? <T10RegearBadge /> : null}
                 <span
                   className={cn(

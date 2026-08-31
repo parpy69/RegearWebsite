@@ -15,6 +15,7 @@ import { isUnseenDashboardReview } from "@/lib/dashboard-notifications";
 import { formatDateLong, formatDateOnly } from "@/lib/date";
 import { PageHeader } from "@/components/ui/container";
 import { Badge } from "@/components/ui/badge";
+import { ChestBadge } from "@/components/regear/chest-badge";
 import { cn } from "@/lib/utils";
 
 const STATUS_TONE: Record<
@@ -144,9 +145,20 @@ export function MemberDashboardView({
       <PageHeader
         eyebrow={viewingAsOfficer ? "Member regears" : "Your regears"}
         title={
-          viewingAsOfficer
-            ? `${member.albionName}'s dashboard`
-            : `Hey, ${member.albionName}`
+          <>
+            <span>
+              {viewingAsOfficer
+                ? `${member.albionName}'s dashboard`
+                : `Hey, ${member.albionName}`}
+            </span>
+            {chestNumber ? (
+              <ChestBadge chestNumber={chestNumber} className="text-xs" />
+            ) : (
+              <span className="rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                No chest assigned
+              </span>
+            )}
+          </>
         }
         description={
           viewingAsOfficer

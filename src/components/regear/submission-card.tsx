@@ -15,6 +15,7 @@ import {
   type SubmissionWithRelations,
 } from "@/lib/submissions";
 import { T10RegearBadge } from "@/components/regear/t10-regear-badge";
+import { ChestBadge } from "@/components/regear/chest-badge";
 import { tierBadgeClassName } from "@/lib/item-chip-styles";
 import { cn } from "@/lib/utils";
 
@@ -80,6 +81,7 @@ export function SubmissionCard({
                   <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                   {submission.submitter.albionName}
                 </div>
+                <ChestBadge chestNumber={submission.submitter.chestNumber} />
                 {submitterHasT10Regear(submission.submitter) ? <T10RegearBadge /> : null}
                 <Badge tone={tone}>
                   {formatSubmissionStatusLabel(submission.status)}

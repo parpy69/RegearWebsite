@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export function Container({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -16,9 +16,9 @@ export function PageHeader({
   actions,
   eyebrow,
 }: {
-  title: string;
+  title: ReactNode;
   description?: string;
-  actions?: React.ReactNode;
+  actions?: ReactNode;
   eyebrow?: string;
 }) {
   return (
@@ -29,7 +29,7 @@ export function PageHeader({
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+        <h1 className="flex flex-wrap items-center gap-x-3 gap-y-2 font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           {title}
         </h1>
         {description ? (

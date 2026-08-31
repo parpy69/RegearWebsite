@@ -299,6 +299,7 @@ export const submissionInclude = {
       albionName: true,
       role: true,
       avatarUrl: true,
+      chestNumber: true,
       categoryAccess: {
         where: { category: { slug: T10_REGEAR_SLUG } },
         select: { id: true },
