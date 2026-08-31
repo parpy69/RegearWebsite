@@ -1,4 +1,5 @@
 import {
+  addDays,
   formatDateLong,
   parseDateOnly,
   todayInTimezone,
@@ -61,6 +62,45 @@ export function tallyRangeQuery(fromIso: string | null, toIso: string | null): s
 export function tallyRangeKey(fromIso: string | null, toIso: string | null): string {
   if (!fromIso && !toIso) return "all";
   return `${fromIso ?? ""}:${toIso ?? ""}`;
+}
+
+function dayOrdinal(day: number): string {
+  const j = day % 10;
+  const k = day % 100;
+  if (k !== 11 && j === 1) return `${day}st`;
+  if (k !== 12 && j === 2) return `${day}nd`;
+  if (k !== 13 && j === 3) return `${day}rd`;
+  return `${day}th`;
+}
+
+/**
+ * Officer-facing range copy for the drop board, e.g. "26th, 27th and 28th".
+ * Longer spans stay as "August 26, 2026 → August 28, 2026".
+ */
+export function formatDroppedRangeLabel(
+  fromIso: string | null,
+  toIso: string | null,
+): string {
+  if (!fromIso && !toIso) return "All time";
+  const from = fromIso ? parseDateOnly(fromIso) : null;
+  const to = toIso ? parseDateOnly(toIso) : null;
+  if (from && to) {
+    if (from.getTime() === to.getTime()) return `${dayOrdinal(from.getUTCDate())}`;
+    const span =
+      Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1;
+    if (span >= 2 && span <= 5) {
+      const ords: string[] = [];
+      for (let d = from; d.getTime() <= to.getTime(); d = addDays(d, 1)) {
+        ords.push(dayOrdinal(d.getUTCDate()));
+      }
+      if (ords.length === 2) return `${ords[0]} and ${ords[1]}`;
+      return `${ords.slice(0, -1).join(", ")} and ${ords[ords.length - 1]}`;
+    }
+    return `${formatDateLong(from)} → ${formatDateLong(to)}`;
+  }
+  if (from) return `${formatDateLong(from)} onward`;
+  if (to) return `Up to ${formatDateLong(to)}`;
+  return "All time";
 }
 
 function formatRangeLabel(

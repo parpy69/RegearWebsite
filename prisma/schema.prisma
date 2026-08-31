@@ -119,6 +119,8 @@ model User {
   lockedThreads             RegearThread[]           @relation("ThreadLocker")
   categoryAccess            UserCategoryAccess[]
   tallyDrops                CategoryTallyDrop[]
+  tallyDropNoticesPosted    TallyDropNotice[] @relation("TallyDropNoticePoster")
+  tallyDropNoticesCleared   TallyDropNotice[] @relation("TallyDropNoticeClearer")
 
   @@index([role])
   @@index([status])
@@ -190,9 +192,10 @@ model Category {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  threads     RegearThread[]
-  userAccess  UserCategoryAccess[]
-  tallyDrops  CategoryTallyDrop[]
+  threads         RegearThread[]
+  userAccess      UserCategoryAccess[]
+  tallyDrops      CategoryTallyDrop[]
+  tallyDropNotices TallyDropNotice[]
 
   @@index([sortOrder])
 }
@@ -216,6 +219,30 @@ model CategoryTallyDrop {
 
   @@unique([categoryId, itemId, tier, rangeKey])
   @@index([categoryId, rangeKey])
+}
+
+/**
+ * Admin-published "this range is ready" card on the officer drop board.
+ * Unique per category + range so re-sending updates the existing card.
+ */
+model TallyDropNotice {
+  id          String    @id @default(cuid())
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId  String
+  rangeKey    String
+  fromIso     String?
+  toIso       String?
+  rangeLabel  String
+  itemCount   Int
+  postedAt    DateTime  @default(now())
+  postedBy    User      @relation("TallyDropNoticePoster", fields: [postedById], references: [id], onDelete: Cascade)
+  postedById  String
+  clearedAt   DateTime?
+  clearedBy   User?     @relation("TallyDropNoticeClearer", fields: [clearedById], references: [id], onDelete: SetNull)
+  clearedById String?
+
+  @@unique([categoryId, rangeKey])
+  @@index([clearedAt, postedAt])
 }
 
 /**

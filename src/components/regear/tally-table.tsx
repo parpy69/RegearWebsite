@@ -10,7 +10,7 @@ import type {
   AggregateSummary,
 } from "@/lib/aggregation";
 import { summarize } from "@/lib/aggregation";
-import { dropKey, type DropKey } from "@/lib/tally-drop";
+import { dropKey, TALLY_DROP_BOARD_REFRESH, type DropKey } from "@/lib/tally-drop";
 
 interface Props {
   title: string;
@@ -22,6 +22,8 @@ interface Props {
   drop?: {
     categorySlug: string;
     rangeKey: string;
+    fromIso: string | null;
+    toIso: string | null;
     /** Initial dropped item#tier keys for this range. */
     initialDropped: DropKey[];
     /** Admins get checkboxes; officers only see Yes / —. */
@@ -44,7 +46,9 @@ export function TallyTable({
   const summary = summarize(aggregates);
   const [dropped, setDropped] = useState(() => new Set(drop?.initialDropped ?? []));
   const [error, setError] = useState<string | null>(null);
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [pendingKey, setPendingKey] = useState<DropKey | null>(null);
+  const [dispatching, setDispatching] = useState(false);
   const [, startTransition] = useTransition();
 
   // Soft nav (range change) reuses this client component — reset Dropped to
@@ -54,6 +58,7 @@ export function TallyTable({
   useEffect(() => {
     setDropped(new Set(drop?.initialDropped ?? []));
     setError(null);
+    setNoticeMsg(null);
     setPendingKey(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sync on range / server drop set only
   }, [rangeKey, initialDroppedSig]);
@@ -92,6 +97,31 @@ export function TallyTable({
     });
   }
 
+  async function sendToDropBoard() {
+    if (!drop?.canToggle) return;
+    setError(null);
+    setNoticeMsg(null);
+    setDispatching(true);
+    const res = await fetch("/api/officer/tally/notice", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        categorySlug: drop.categorySlug,
+        rangeKey: drop.rangeKey,
+        fromIso: drop.fromIso,
+        toIso: drop.toIso,
+      }),
+    });
+    setDispatching(false);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setError(body?.error?.message ?? "Failed to send to drop board.");
+      return;
+    }
+    setNoticeMsg("Sent to the drop board — officers can see this range.");
+    window.dispatchEvent(new Event(TALLY_DROP_BOARD_REFRESH));
+  }
+
   const showDropped = Boolean(drop);
 
   return (
@@ -106,11 +136,35 @@ export function TallyTable({
             ) : null}
             <div className="text-sm font-semibold text-foreground">{title}</div>
           </div>
-          <SummaryStrip summary={summary} />
+          <div className="flex flex-wrap items-center gap-2">
+            {drop?.canToggle ? (
+              <button
+                type="button"
+                onClick={() => void sendToDropBoard()}
+                disabled={dispatching || dropped.size === 0}
+                title={
+                  dropped.size === 0
+                    ? "Tick Dropped on items first"
+                    : "Post this range to the officer drop board"
+                }
+                className={cn(
+                  "inline-flex h-8 items-center rounded-md border px-3 text-xs font-semibold uppercase tracking-wider transition-colors",
+                  "border-primary/50 bg-primary/15 text-primary hover:bg-primary/25",
+                  "disabled:cursor-not-allowed disabled:opacity-40",
+                )}
+              >
+                {dispatching ? "Sending…" : "Send to drop board"}
+              </button>
+            ) : null}
+            <SummaryStrip summary={summary} />
+          </div>
         </header>
 
         {error ? (
           <p className="text-xs text-destructive">{error}</p>
+        ) : null}
+        {noticeMsg ? (
+          <p className="text-xs text-primary">{noticeMsg}</p>
         ) : null}
 
         {aggregates.length === 0 ? (

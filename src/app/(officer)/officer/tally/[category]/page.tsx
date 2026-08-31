@@ -116,6 +116,8 @@ export default async function CategoryTallyPage({
         drop={{
           categorySlug: slug,
           rangeKey,
+          fromIso: range.fromIso,
+          toIso: range.toIso,
           initialDropped,
           canToggle: canToggleDrop,
         }}
