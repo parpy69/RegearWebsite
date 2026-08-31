@@ -82,7 +82,7 @@ export const CATEGORY_SEEDS: readonly CategorySeed[] = [
     name: "Gucci Regears",
     description: "Open thread — every member can post.",
     accent: "success",
-    color: "#0f7a4a",
+    color: "#8b5cf6",
     openToAll: true,
   },
   {
