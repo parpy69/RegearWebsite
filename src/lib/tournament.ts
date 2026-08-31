@@ -26,7 +26,7 @@ export async function saveTournament(
   updatedById: string,
 ): Promise<BracketState> {
   const next = normalizeBracket(state);
-  const matches = next.matches as Prisma.InputJsonValue;
+  const matches = JSON.parse(JSON.stringify(next.matches)) as Prisma.InputJsonValue;
   const row = await prisma.tournament.upsert({
     where: { id: TOURNAMENT_ID },
     create: {
