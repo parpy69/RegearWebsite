@@ -2,17 +2,20 @@ import { describe, expect, it } from "vitest";
 import {
   championName,
   emptyBracket,
+  loserMatchKey,
   matchKey,
   matchWinner,
   normalizeBracket,
   roundCount,
+  seedLosersBracket,
+  thirdPlaceName,
 } from "@/lib/bracket";
 
 describe("bracket", () => {
   it("builds an 8-team tree", () => {
     const b = emptyBracket(8);
     expect(roundCount(8)).toBe(3);
-    expect(Object.keys(b.matches)).toHaveLength(7);
+    expect(Object.keys(b.matches)).toHaveLength(12);
     expect(b.matches[matchKey(0, 0)]).toEqual({
       teamA: "",
       teamB: "",
@@ -60,5 +63,72 @@ describe("bracket", () => {
     });
     expect(b.prizePool).toBe("1st — 50m");
     expect(b.rules).toBe("Bo3 finals");
+  });
+
+  it("drops QF losers into the losers bracket", () => {
+    const b = emptyBracket(8, "Test");
+    b.matches[matchKey(0, 0)] = {
+      teamA: "Rookie",
+      teamB: "Low HP",
+      scoreA: 2,
+      scoreB: 1,
+    };
+    b.matches[matchKey(0, 1)] = {
+      teamA: "Nadal",
+      teamB: "Gangpyo",
+      scoreA: 0,
+      scoreB: 1,
+    };
+    const seeded = seedLosersBracket(b);
+    expect(seeded.matches[loserMatchKey(0, 0)]).toMatchObject({
+      teamA: "Low HP",
+      teamB: "Nadal",
+    });
+  });
+
+  it("drops the opposite SF loser into losers semis", () => {
+    const b = emptyBracket(8, "Test");
+    b.matches[matchKey(0, 0)] = {
+      teamA: "A1",
+      teamB: "A2",
+      scoreA: 1,
+      scoreB: 0,
+    };
+    b.matches[matchKey(0, 1)] = {
+      teamA: "B1",
+      teamB: "B2",
+      scoreA: 1,
+      scoreB: 0,
+    };
+    b.matches[matchKey(0, 2)] = {
+      teamA: "C1",
+      teamB: "C2",
+      scoreA: 1,
+      scoreB: 0,
+    };
+    b.matches[matchKey(0, 3)] = {
+      teamA: "D1",
+      teamB: "D2",
+      scoreA: 1,
+      scoreB: 0,
+    };
+    b.matches[loserMatchKey(0, 0)] = {
+      teamA: "A2",
+      teamB: "B2",
+      scoreA: 1,
+      scoreB: 0,
+    };
+    b.matches[matchKey(1, 1)] = {
+      teamA: "C1",
+      teamB: "D1",
+      scoreA: 0,
+      scoreB: 1,
+    };
+    const seeded = seedLosersBracket(b);
+    expect(seeded.matches[loserMatchKey(1, 0)]).toMatchObject({
+      teamA: "A2",
+      teamB: "C1",
+    });
+    expect(thirdPlaceName(seeded)).toBe("");
   });
 });

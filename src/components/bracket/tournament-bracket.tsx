@@ -1,19 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Gift, ScrollText, Trophy } from "lucide-react";
+import { Gift, Medal, ScrollText, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/ui/container";
 import { cn } from "@/lib/utils";
 import {
   BRACKET_SIZES,
   championName,
   emptyBracket,
+  hasLosersBracket,
+  loserMatchKey,
   matchKey,
   matchWinner,
   matchesInRound,
   normalizeBracket,
   roundCount,
   roundLabel,
+  seedLosersBracket,
+  thirdPlaceName,
   type BracketMatch,
   type BracketSize,
   type BracketState,
@@ -173,13 +177,15 @@ export function TournamentBracket({ initial, canEdit }: Props) {
   }
 
   function setMatch(key: string, next: Partial<BracketMatch>) {
-    patch((prev) => ({
-      ...prev,
-      matches: {
-        ...prev.matches,
-        [key]: { ...prev.matches[key], ...next },
-      },
-    }));
+    patch((prev) =>
+      seedLosersBracket({
+        ...prev,
+        matches: {
+          ...prev.matches,
+          [key]: { ...prev.matches[key], ...next },
+        },
+      }),
+    );
   }
 
   function onSize(size: BracketSize) {
@@ -192,6 +198,8 @@ export function TournamentBracket({ initial, canEdit }: Props) {
 
   const rounds = roundCount(state.size);
   const champ = championName(state);
+  const third = thirdPlaceName(state);
+  const showLosers = hasLosersBracket(state.size);
 
   return (
     <div className="space-y-6">
@@ -262,7 +270,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
       <div className="relative overflow-x-auto pb-14">
         <div className="mb-4 flex items-end justify-end gap-2 pr-1">
           <p className="font-display text-lg font-bold uppercase tracking-[0.2em] text-foreground">
-            Tournament bracket
+            Winners bracket
           </p>
           <span className="mb-0.5 h-8 w-1.5 bg-primary" aria-hidden />
         </div>
@@ -324,6 +332,92 @@ export function TournamentBracket({ initial, canEdit }: Props) {
           </div>
         </div>
       </div>
+
+      {showLosers ? (
+        <div className="relative overflow-x-auto rounded-md border border-amber-500/30 bg-amber-500/[0.06] px-4 py-5 pb-14">
+          <div className="mb-1 flex items-end justify-end gap-2 pr-1">
+            <p className="font-display text-lg font-bold uppercase tracking-[0.2em] text-amber-200">
+              Losers bracket
+            </p>
+            <span className="mb-0.5 h-8 w-1.5 bg-amber-400" aria-hidden />
+          </div>
+          <p className="mb-5 text-right text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-amber-200/55">
+            QF + SF losers · winner takes 3rd
+          </p>
+
+          <div
+            className="flex min-w-max items-stretch gap-8 md:gap-12"
+            style={{ minHeight: 280 }}
+          >
+            <MatchColumn
+              label="QF losers"
+              keys={[loserMatchKey(0, 0), loserMatchKey(0, 1)]}
+              state={state}
+              canEdit={canEdit}
+              lockedNames
+              tone="losers"
+              onChange={setMatch}
+            />
+            <MatchColumn
+              label="SF drop-in"
+              keys={[loserMatchKey(1, 0), loserMatchKey(1, 1)]}
+              state={state}
+              canEdit={canEdit}
+              lockedNames
+              tone="losers"
+              onChange={setMatch}
+            />
+            <MatchColumn
+              label="3rd place"
+              keys={[loserMatchKey(2, 0)]}
+              state={state}
+              canEdit={canEdit}
+              lockedNames
+              tone="losers"
+              onChange={setMatch}
+            />
+            <div className="flex w-56 shrink-0 flex-col">
+              <p className="mb-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-amber-200/70">
+                3rd
+              </p>
+              <div className="flex flex-1 flex-col justify-around">
+                <div className="relative">
+                  <div
+                    className={cn(
+                      "flex min-h-[4.5rem] items-center rounded-md border bg-surface/40 px-3",
+                      third ? "border-amber-400/60" : "border-border/70",
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "flex items-center gap-2",
+                        third ? "text-foreground" : "text-muted-foreground",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "h-8 w-1 shrink-0 rounded-sm",
+                          third ? "bg-amber-400" : "bg-border",
+                        )}
+                      />
+                      <span className="font-display text-sm font-bold uppercase tracking-wider">
+                        {third || "TBD"}
+                      </span>
+                    </div>
+                  </div>
+                  <Medal
+                    className={cn(
+                      "pointer-events-none absolute left-1/2 top-full mt-4 h-8 w-8 -translate-x-1/2",
+                      third ? "text-amber-400" : "text-muted-foreground/40",
+                    )}
+                    aria-hidden
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <InfoCard
@@ -406,14 +500,50 @@ function RoundColumn({
   onChange: (key: string, next: Partial<BracketMatch>) => void;
 }) {
   const n = matchesInRound(size, round);
+  const keys = Array.from({ length: n }, (_, slot) => matchKey(round, slot));
+  return (
+    <MatchColumn
+      label={label}
+      keys={keys}
+      state={state}
+      canEdit={canEdit}
+      seedRound={round === 0}
+      onChange={onChange}
+    />
+  );
+}
+
+function MatchColumn({
+  label,
+  keys,
+  state,
+  canEdit,
+  seedRound = false,
+  lockedNames = false,
+  tone = "winners",
+  onChange,
+}: {
+  label: string;
+  keys: string[];
+  state: BracketState;
+  canEdit: boolean;
+  seedRound?: boolean;
+  lockedNames?: boolean;
+  tone?: "winners" | "losers";
+  onChange: (key: string, next: Partial<BracketMatch>) => void;
+}) {
   return (
     <div className="flex w-56 shrink-0 flex-col">
-      <p className="mb-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+      <p
+        className={cn(
+          "mb-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em]",
+          tone === "losers" ? "text-amber-200/70" : "text-muted-foreground",
+        )}
+      >
         {label}
       </p>
       <div className="flex flex-1 flex-col justify-around gap-6">
-        {Array.from({ length: n }, (_, slot) => {
-          const key = matchKey(round, slot);
+        {keys.map((key) => {
           const match = state.matches[key];
           if (!match) return null;
           return (
@@ -422,7 +552,9 @@ function RoundColumn({
               matchKey={key}
               match={match}
               canEdit={canEdit}
-              seedRound={round === 0}
+              seedRound={seedRound}
+              lockedNames={lockedNames}
+              tone={tone}
               onChange={(next) => onChange(key, next)}
             />
           );
@@ -437,17 +569,27 @@ function MatchCard({
   match,
   canEdit,
   seedRound,
+  lockedNames = false,
+  tone = "winners",
   onChange,
 }: {
   matchKey: string;
   match: BracketMatch;
   canEdit: boolean;
   seedRound: boolean;
+  lockedNames?: boolean;
+  tone?: "winners" | "losers";
   onChange: (next: Partial<BracketMatch>) => void;
 }) {
   const winner = matchWinner(match);
+  const allowDrop = canEdit && !seedRound && !lockedNames;
   return (
-    <div className="relative rounded-md border border-border/70 bg-surface/40 p-1">
+    <div
+      className={cn(
+        "relative rounded-md border bg-surface/40 p-1",
+        tone === "losers" ? "border-amber-500/25" : "border-border/70",
+      )}
+    >
       <TeamRow
         side="A"
         name={match.teamA}
@@ -455,14 +597,11 @@ function MatchCard({
         won={winner === "A"}
         lost={winner === "B"}
         canEdit={canEdit}
-        nameEditable={canEdit && seedRound}
+        nameEditable={canEdit && seedRound && !lockedNames}
+        tone={tone}
         onName={(teamA) => onChange({ teamA })}
         onScore={(scoreA) => onChange({ scoreA })}
-        onDropName={
-          canEdit && !seedRound
-            ? (teamA) => onChange({ teamA })
-            : undefined
-        }
+        onDropName={allowDrop ? (teamA) => onChange({ teamA }) : undefined}
       />
       <TeamRow
         side="B"
@@ -471,14 +610,11 @@ function MatchCard({
         won={winner === "B"}
         lost={winner === "A"}
         canEdit={canEdit}
-        nameEditable={canEdit && seedRound}
+        nameEditable={canEdit && seedRound && !lockedNames}
+        tone={tone}
         onName={(teamB) => onChange({ teamB })}
         onScore={(scoreB) => onChange({ scoreB })}
-        onDropName={
-          canEdit && !seedRound
-            ? (teamB) => onChange({ teamB })
-            : undefined
-        }
+        onDropName={allowDrop ? (teamB) => onChange({ teamB }) : undefined}
       />
       <span className="sr-only">{key}</span>
     </div>
@@ -492,6 +628,7 @@ function TeamRow({
   lost,
   canEdit,
   nameEditable,
+  tone = "winners",
   onName,
   onScore,
   onDropName,
@@ -503,18 +640,21 @@ function TeamRow({
   lost: boolean;
   canEdit: boolean;
   nameEditable: boolean;
+  tone?: "winners" | "losers";
   onName: (v: string) => void;
   onScore: (v: number | null) => void;
   onDropName?: (v: string) => void;
 }) {
   const [over, setOver] = useState(false);
   const label = name.trim() || "TBD";
+  const winBar = tone === "losers" ? "bg-amber-400" : "bg-emerald-500";
+  const winBg = tone === "losers" ? "bg-amber-400/10" : "bg-emerald-500/10";
 
   return (
     <div
       className={cn(
         "flex items-stretch overflow-hidden rounded-sm",
-        over && "ring-1 ring-primary",
+        over && (tone === "losers" ? "ring-1 ring-amber-400" : "ring-1 ring-primary"),
       )}
       onDragOver={
         onDropName
@@ -539,10 +679,7 @@ function TeamRow({
       }
     >
       <span
-        className={cn(
-          "w-1 shrink-0",
-          won ? "bg-emerald-500" : "bg-foreground/80",
-        )}
+        className={cn("w-1 shrink-0", won ? winBar : "bg-foreground/80")}
         aria-hidden
       />
       <div
@@ -558,7 +695,7 @@ function TeamRow({
         }
         className={cn(
           "flex min-w-0 flex-1 items-center px-2 py-1.5",
-          won && "bg-emerald-500/10",
+          won && winBg,
           lost && "opacity-50",
           canEdit && name.trim() && "cursor-grab active:cursor-grabbing",
         )}

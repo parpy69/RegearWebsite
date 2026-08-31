@@ -24,7 +24,9 @@ export const DEFAULT_PRIZE_POOL = `1st — TBD
 2nd — TBD
 3rd — TBD`;
 
-export const DEFAULT_RULES = `• 20v20 single elimination
+export const DEFAULT_RULES = `• 8-team 20v20
+• Winners bracket is single elimination
+• QF + SF losers drop into the losers bracket for 3rd
 • Best of 1 unless called otherwise
 • No-show = forfeit
 • Admin call is final`;
@@ -32,6 +34,23 @@ export const DEFAULT_RULES = `• 20v20 single elimination
 export function matchKey(round: number, slot: number): string {
   return `r${round}-${slot}`;
 }
+
+export function loserMatchKey(round: number, slot: number): string {
+  return `l${round}-${slot}`;
+}
+
+export function hasLosersBracket(size: BracketSize): boolean {
+  return size === 8;
+}
+
+/** 8-team consolation: QF losers → SF drop-in → 3rd place. */
+export const LOSER_MATCH_KEYS = [
+  loserMatchKey(0, 0),
+  loserMatchKey(0, 1),
+  loserMatchKey(1, 0),
+  loserMatchKey(1, 1),
+  loserMatchKey(2, 0),
+] as const;
 
 export function parseMatchKey(key: string): { round: number; slot: number } | null {
   const m = /^r(\d+)-(\d+)$/.exec(key);
@@ -61,6 +80,11 @@ export function emptyBracket(
     const n = matchesInRound(size, r);
     for (let s = 0; s < n; s++) {
       matches[matchKey(r, s)] = emptyMatch();
+    }
+  }
+  if (hasLosersBracket(size)) {
+    for (const key of LOSER_MATCH_KEYS) {
+      matches[key] = emptyMatch();
     }
   }
   return {
@@ -102,7 +126,7 @@ export function normalizeBracket(raw: unknown): BracketState {
       };
     }
   }
-  return base;
+  return seedLosersBracket(base);
 }
 
 export type Side = "A" | "B";
@@ -124,6 +148,89 @@ export function winnerName(m: BracketMatch): string {
   return "";
 }
 
+export function loserName(m: BracketMatch): string {
+  const w = matchWinner(m);
+  if (w === "A") return m.teamB.trim();
+  if (w === "B") return m.teamA.trim();
+  return "";
+}
+
+function teamsIn(m: BracketMatch): string[] {
+  return [m.teamA.trim(), m.teamB.trim()].filter(Boolean);
+}
+
+function placeTeams(m: BracketMatch, teamA: string, teamB: string): BracketMatch {
+  const a = teamA.trim();
+  const b = teamB.trim();
+  return {
+    teamA: a,
+    teamB: b,
+    scoreA: m.teamA.trim() === a && a ? m.scoreA : null,
+    scoreB: m.teamB.trim() === b && b ? m.scoreB : null,
+  };
+}
+
+/** Loser from scores, or the QF/SF team that didn't get dragged forward. */
+export function resolvedLoser(
+  state: BracketState,
+  round: number,
+  slot: number,
+): string {
+  const m = state.matches[matchKey(round, slot)] ?? emptyMatch();
+  const byScore = loserName(m);
+  if (byScore) return byScore;
+  const child = state.matches[matchKey(round + 1, Math.floor(slot / 2))];
+  if (!child) return "";
+  const up = teamsIn(child);
+  const a = m.teamA.trim();
+  const b = m.teamB.trim();
+  if (a && b) {
+    if (up.includes(a) && !up.includes(b)) return b;
+    if (up.includes(b) && !up.includes(a)) return a;
+  }
+  return "";
+}
+
+export function seedLosersBracket(state: BracketState): BracketState {
+  if (!hasLosersBracket(state.size)) return state;
+  const m = { ...state.matches };
+  const take = (key: string) => m[key] ?? emptyMatch();
+
+  const l00 = placeTeams(
+    take(loserMatchKey(0, 0)),
+    resolvedLoser(state, 0, 0),
+    resolvedLoser(state, 0, 1),
+  );
+  const l01 = placeTeams(
+    take(loserMatchKey(0, 1)),
+    resolvedLoser(state, 0, 2),
+    resolvedLoser(state, 0, 3),
+  );
+  m[loserMatchKey(0, 0)] = l00;
+  m[loserMatchKey(0, 1)] = l01;
+
+  const l10 = placeTeams(
+    take(loserMatchKey(1, 0)),
+    winnerName(l00),
+    resolvedLoser(state, 1, 1),
+  );
+  const l11 = placeTeams(
+    take(loserMatchKey(1, 1)),
+    winnerName(l01),
+    resolvedLoser(state, 1, 0),
+  );
+  m[loserMatchKey(1, 0)] = l10;
+  m[loserMatchKey(1, 1)] = l11;
+
+  m[loserMatchKey(2, 0)] = placeTeams(
+    take(loserMatchKey(2, 0)),
+    winnerName(l10),
+    winnerName(l11),
+  );
+
+  return { ...state, matches: m };
+}
+
 export function roundLabel(size: BracketSize, round: number): string {
   const last = roundCount(size) - 1;
   if (round === last) return "Final";
@@ -135,4 +242,9 @@ export function roundLabel(size: BracketSize, round: number): string {
 export function championName(state: BracketState): string {
   const last = roundCount(state.size) - 1;
   return winnerName(state.matches[matchKey(last, 0)] ?? emptyMatch());
+}
+
+export function thirdPlaceName(state: BracketState): string {
+  if (!hasLosersBracket(state.size)) return "";
+  return winnerName(state.matches[loserMatchKey(2, 0)] ?? emptyMatch());
 }
