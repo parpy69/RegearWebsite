@@ -170,27 +170,14 @@ export function loserName(m: BracketMatch, need = 1): string {
 }
 
 function placeTeams(m: BracketMatch, teamA: string, teamB: string): BracketMatch {
-  const a = teamA.trim();
-  const b = teamB.trim();
+  const a = teamA.trim() || m.teamA.trim();
+  const b = teamB.trim() || m.teamB.trim();
   return {
     teamA: a,
     teamB: b,
     scoreA: m.teamA.trim() === a && a ? m.scoreA : null,
     scoreB: m.teamB.trim() === b && b ? m.scoreB : null,
   };
-}
-
-function slotFromFeeder(
-  current: string,
-  incoming: string,
-  feeder: BracketMatch,
-): string {
-  if (incoming) return incoming;
-  const cur = current.trim();
-  if (cur && (cur === feeder.teamA.trim() || cur === feeder.teamB.trim())) {
-    return "";
-  }
-  return cur;
 }
 
 function placeFromFeeders(
@@ -200,8 +187,8 @@ function placeFromFeeders(
   feedB: BracketMatch,
   needB: number,
 ): BracketMatch {
-  const nextA = slotFromFeeder(child.teamA, winnerName(feedA, needA), feedA);
-  const nextB = slotFromFeeder(child.teamB, winnerName(feedB, needB), feedB);
+  const nextA = winnerName(feedA, needA) || child.teamA.trim();
+  const nextB = winnerName(feedB, needB) || child.teamB.trim();
   return {
     teamA: nextA,
     teamB: nextB,

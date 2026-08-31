@@ -668,7 +668,7 @@ function MatchCard({
   onChange: (next: Partial<BracketMatch>) => void;
 }) {
   const winner = matchWinner(match, winsNeed);
-  const allowDrop = canEdit && !seedRound && !lockedNames;
+  const allowDrop = canEdit && !seedRound;
   return (
     <div
       className={cn(

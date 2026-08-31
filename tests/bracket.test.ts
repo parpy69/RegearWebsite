@@ -235,4 +235,35 @@ describe("bracket", () => {
     expect(seeded.matches[matchKey(2, 0)]?.teamA).toBe("");
     expect(seeded.matches[matchKey(2, 0)]?.teamB).toBe("");
   });
+
+  it("keeps a dragged team if the series is not over", () => {
+    const b = emptyBracket(8, "Test");
+    b.matches[matchKey(1, 0)] = {
+      teamA: "Rookie",
+      teamB: "1234",
+      scoreA: 1,
+      scoreB: 0,
+    };
+    b.matches[matchKey(2, 0)] = {
+      teamA: "Rookie",
+      teamB: "",
+      scoreA: null,
+      scoreB: null,
+    };
+    b.matches[loserMatchKey(1, 0)] = {
+      teamA: "Akorthus",
+      teamB: "Nadal",
+      scoreA: 0,
+      scoreB: 0,
+    };
+    b.matches[loserMatchKey(2, 0)] = {
+      teamA: "Akorthus",
+      teamB: "",
+      scoreA: null,
+      scoreB: null,
+    };
+    const seeded = seedBracket(b);
+    expect(seeded.matches[matchKey(2, 0)]?.teamA).toBe("Rookie");
+    expect(seeded.matches[loserMatchKey(2, 0)]?.teamA).toBe("Akorthus");
+  });
 });
