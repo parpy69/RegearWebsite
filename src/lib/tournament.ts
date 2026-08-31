@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   emptyBracket,
@@ -25,19 +26,20 @@ export async function saveTournament(
   updatedById: string,
 ): Promise<BracketState> {
   const next = normalizeBracket(state);
+  const matches = next.matches as Prisma.InputJsonValue;
   const row = await prisma.tournament.upsert({
     where: { id: TOURNAMENT_ID },
     create: {
       id: TOURNAMENT_ID,
       title: next.title,
       size: next.size,
-      matches: next.matches,
+      matches,
       updatedById,
     },
     update: {
       title: next.title,
       size: next.size,
-      matches: next.matches,
+      matches,
       updatedById,
     },
   });
