@@ -22,7 +22,7 @@ describe("category seeds", () => {
       "Runho BS",
       "Rookie BS",
       "Akorthus BS",
-      "Gucci Regears",
+      "Gucci Return",
       "T10 regear",
     ]);
   });
@@ -43,7 +43,7 @@ describe("category seeds", () => {
     expect(getCategorySeed("runho-bs")?.name).toBe("Runho BS");
     expect(getCategorySeed("rookie-bs")?.name).toBe("Rookie BS");
     expect(getCategorySeed("akorthus-bs")?.name).toBe("Akorthus BS");
-    expect(getCategorySeed(GUCCI_REGEARS_SLUG)?.name).toBe("Gucci Regears");
+    expect(getCategorySeed(GUCCI_REGEARS_SLUG)?.name).toBe("Gucci Return");
     expect(getCategorySeed(T10_REGEAR_SLUG)?.name).toBe("T10 regear");
   });
 

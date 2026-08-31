@@ -79,7 +79,7 @@ export const CATEGORY_SEEDS: readonly CategorySeed[] = [
   },
   {
     slug: GUCCI_REGEARS_SLUG,
-    name: "Gucci Regears",
+    name: "Gucci Return",
     description: "Open thread — every member can post.",
     accent: "success",
     color: "#8b5cf6",

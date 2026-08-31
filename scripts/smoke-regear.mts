@@ -184,8 +184,8 @@ async function main() {
     const r = await pageResult(jar, "/regear");
     ok("/regear returns 200", r.status === 200);
     ok(
-      "homepage renders open thread Gucci Regears",
-      r.body.includes("Gucci Regears"),
+      "homepage renders open thread Gucci Return",
+      r.body.includes("Gucci Return"),
     );
     ok(
       "homepage does not list T10 regear as a thread card",
