@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Gift, Medal, ScrollText, Trophy } from "lucide-react";
+import { Gift, ScrollText, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/ui/container";
 import { cn } from "@/lib/utils";
 import {
@@ -16,6 +16,7 @@ import {
   rebuildBracket,
   roundCount,
   roundLabel,
+  runnerUpName,
   seedBracket,
   thirdPlaceName,
   type BracketMatch,
@@ -206,6 +207,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
 
   const rounds = roundCount(state.size);
   const champ = championName(state);
+  const runner = runnerUpName(state);
   const third = thirdPlaceName(state);
   const showLosers = hasLosersBracket(state.size);
 
@@ -289,6 +291,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
               round={round}
               state={state}
               canEdit={canEdit}
+              secondPlace={round === rounds - 1 ? runner : undefined}
               onChange={setMatch}
             />
           ))}
@@ -387,7 +390,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
                   <div
                     className={cn(
                       "flex min-h-[4.5rem] items-center rounded-md border bg-surface/40 px-3",
-                      third ? "border-amber-400/60" : "border-border/70",
+                      third ? "border-[#cd7f32]/70" : "border-border/70",
                     )}
                   >
                     <div
@@ -399,7 +402,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
                       <span
                         className={cn(
                           "h-8 w-1 shrink-0 rounded-sm",
-                          third ? "bg-amber-400" : "bg-border",
+                          third ? "bg-[#cd7f32]" : "bg-border",
                         )}
                       />
                       <span className="font-display text-sm font-bold uppercase tracking-wider">
@@ -407,10 +410,10 @@ export function TournamentBracket({ initial, canEdit }: Props) {
                       </span>
                     </div>
                   </div>
-                  <Medal
+                  <Trophy
                     className={cn(
                       "pointer-events-none absolute left-1/2 top-full mt-4 h-8 w-8 -translate-x-1/2",
-                      third ? "text-amber-400" : "text-muted-foreground/40",
+                      third ? "text-[#cd7f32]" : "text-muted-foreground/40",
                     )}
                     aria-hidden
                   />
@@ -492,6 +495,7 @@ function RoundColumn({
   round,
   state,
   canEdit,
+  secondPlace,
   onChange,
 }: {
   label: string;
@@ -499,6 +503,7 @@ function RoundColumn({
   round: number;
   state: BracketState;
   canEdit: boolean;
+  secondPlace?: string;
   onChange: (key: string, next: Partial<BracketMatch>) => void;
 }) {
   const n = matchesInRound(size, round);
@@ -510,6 +515,7 @@ function RoundColumn({
       state={state}
       canEdit={canEdit}
       seedRound={round === 0}
+      secondPlace={secondPlace}
       onChange={onChange}
     />
   );
@@ -523,6 +529,7 @@ function MatchColumn({
   seedRound = false,
   lockedNames = false,
   tone = "winners",
+  secondPlace,
   onChange,
 }: {
   label: string;
@@ -532,6 +539,7 @@ function MatchColumn({
   seedRound?: boolean;
   lockedNames?: boolean;
   tone?: "winners" | "losers";
+  secondPlace?: string;
   onChange: (key: string, next: Partial<BracketMatch>) => void;
 }) {
   return (
@@ -549,16 +557,60 @@ function MatchColumn({
           const match = state.matches[key];
           if (!match) return null;
           return (
-            <MatchCard
-              key={key}
-              matchKey={key}
-              match={match}
-              canEdit={canEdit}
-              seedRound={seedRound}
-              lockedNames={lockedNames}
-              tone={tone}
-              onChange={(next) => onChange(key, next)}
-            />
+            <div key={key} className="relative">
+              <MatchCard
+                matchKey={key}
+                match={match}
+                canEdit={canEdit}
+                seedRound={seedRound}
+                lockedNames={lockedNames}
+                tone={tone}
+                onChange={(next) => onChange(key, next)}
+              />
+              {secondPlace !== undefined ? (
+                <div className="pointer-events-none absolute left-0 right-0 top-full mt-5 flex flex-col items-center">
+                  <p className="mb-2 text-[0.6rem] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                    2nd place
+                  </p>
+                  <div
+                    className={cn(
+                      "flex w-full min-h-[3.25rem] items-center rounded-md border bg-surface/40 px-3",
+                      secondPlace
+                        ? "border-slate-400/50"
+                        : "border-border/70",
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "flex items-center gap-2",
+                        secondPlace
+                          ? "text-foreground"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "h-7 w-1 shrink-0 rounded-sm",
+                          secondPlace ? "bg-slate-300" : "bg-border",
+                        )}
+                      />
+                      <span className="font-display text-sm font-bold uppercase tracking-wider">
+                        {secondPlace || "TBD"}
+                      </span>
+                    </div>
+                  </div>
+                  <Trophy
+                    className={cn(
+                      "mt-3 h-8 w-8",
+                      secondPlace
+                        ? "text-slate-300"
+                        : "text-muted-foreground/40",
+                    )}
+                    aria-hidden
+                  />
+                </div>
+              ) : null}
+            </div>
           );
         })}
       </div>

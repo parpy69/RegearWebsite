@@ -290,6 +290,11 @@ export function championName(state: BracketState): string {
   return winnerName(state.matches[matchKey(last, 0)] ?? emptyMatch());
 }
 
+export function runnerUpName(state: BracketState): string {
+  const last = roundCount(state.size) - 1;
+  return loserName(state.matches[matchKey(last, 0)] ?? emptyMatch());
+}
+
 export function thirdPlaceName(state: BracketState): string {
   if (!hasLosersBracket(state.size)) return "";
   return winnerName(state.matches[loserMatchKey(2, 0)] ?? emptyMatch());
