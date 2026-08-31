@@ -49,4 +49,16 @@ describe("bracket", () => {
     expect(b.title).toBe("Clash");
     expect(b.size).toBe(8);
   });
+
+  it("keeps prize pool and rules", () => {
+    const b = normalizeBracket({
+      title: "Clash",
+      size: 8,
+      matches: {},
+      prizePool: "1st — 50m",
+      rules: "Bo3 finals",
+    });
+    expect(b.prizePool).toBe("1st — 50m");
+    expect(b.rules).toBe("Bo3 finals");
+  });
 });

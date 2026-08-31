@@ -18,6 +18,8 @@ export async function getTournament(): Promise<BracketState> {
     title: row.title,
     size: row.size,
     matches: row.matches,
+    prizePool: row.prizePool,
+    rules: row.rules,
   });
 }
 
@@ -34,12 +36,16 @@ export async function saveTournament(
       title: next.title,
       size: next.size,
       matches,
+      prizePool: next.prizePool,
+      rules: next.rules,
       updatedById,
     },
     update: {
       title: next.title,
       size: next.size,
       matches,
+      prizePool: next.prizePool,
+      rules: next.rules,
       updatedById,
     },
   });
@@ -47,5 +53,7 @@ export async function saveTournament(
     title: row.title,
     size: row.size as BracketSize,
     matches: row.matches,
+    prizePool: row.prizePool,
+    rules: row.rules,
   });
 }

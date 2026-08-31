@@ -14,7 +14,20 @@ export interface BracketState {
   title: string;
   size: BracketSize;
   matches: Record<string, BracketMatch>;
+  prizePool: string;
+  rules: string;
 }
+
+export const DEFAULT_TITLE = "500m 20v20 TOURNAMENT";
+
+export const DEFAULT_PRIZE_POOL = `1st — TBD
+2nd — TBD
+3rd — TBD`;
+
+export const DEFAULT_RULES = `• 20v20 single elimination
+• Best of 1 unless called otherwise
+• No-show = forfeit
+• Admin call is final`;
 
 export function matchKey(round: number, slot: number): string {
   return `r${round}-${slot}`;
@@ -40,7 +53,7 @@ export function emptyMatch(): BracketMatch {
 
 export function emptyBracket(
   size: BracketSize = 8,
-  title = "20v20 Tournament",
+  title = DEFAULT_TITLE,
 ): BracketState {
   const matches: Record<string, BracketMatch> = {};
   const rounds = roundCount(size);
@@ -50,7 +63,13 @@ export function emptyBracket(
       matches[matchKey(r, s)] = emptyMatch();
     }
   }
-  return { title, size, matches };
+  return {
+    title,
+    size,
+    matches,
+    prizePool: DEFAULT_PRIZE_POOL,
+    rules: DEFAULT_RULES,
+  };
 }
 
 export function normalizeBracket(raw: unknown): BracketState {
@@ -60,9 +79,17 @@ export function normalizeBracket(raw: unknown): BracketState {
   const size = BRACKET_SIZES.includes(o.size as BracketSize)
     ? (o.size as BracketSize)
     : 8;
-  const base = emptyBracket(size, typeof o.title === "string" && o.title.trim()
-    ? o.title.trim()
-    : "20v20 Tournament");
+  const rawTitle = typeof o.title === "string" ? o.title.trim() : "";
+  const base = emptyBracket(
+    size,
+    !rawTitle || rawTitle === "20v20 Tournament" ? DEFAULT_TITLE : rawTitle,
+  );
+  if (typeof o.prizePool === "string" && o.prizePool.trim()) {
+    base.prizePool = o.prizePool;
+  }
+  if (typeof o.rules === "string" && o.rules.trim()) {
+    base.rules = o.rules;
+  }
   if (o.matches && typeof o.matches === "object") {
     for (const key of Object.keys(base.matches)) {
       const m = (o.matches as Record<string, Partial<BracketMatch>>)[key];

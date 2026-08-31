@@ -18,6 +18,8 @@ const bodySchema = z.object({
   title: z.string().trim().min(1).max(80),
   size: z.union([z.literal(4), z.literal(8), z.literal(16)]),
   matches: z.record(z.string(), matchSchema),
+  prizePool: z.string().max(2000).optional().default(""),
+  rules: z.string().max(4000).optional().default(""),
 });
 
 export const GET = withAuth(async () => {

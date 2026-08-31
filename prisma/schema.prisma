@@ -446,9 +446,11 @@ model SubmissionItem {
  */
 model Tournament {
   id        String   @id @default("current")
-  title     String   @default("20v20 Tournament")
+  title     String   @default("500m 20v20 TOURNAMENT")
   size      Int      @default(8)
   matches   Json
+  prizePool String   @default("")
+  rules     String   @default("")
   updatedAt DateTime @updatedAt
   updatedById String?
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Trophy } from "lucide-react";
+import { Gift, ScrollText, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/ui/container";
 import { cn } from "@/lib/utils";
 import {
@@ -82,7 +82,11 @@ export function TournamentBracket({ initial, canEdit }: Props) {
   }
 
   function onSize(size: BracketSize) {
-    patch((prev) => emptyBracket(size, prev.title));
+    patch((prev) => ({
+      ...emptyBracket(size, prev.title),
+      prizePool: prev.prizePool,
+      rules: prev.rules,
+    }));
   }
 
   const rounds = roundCount(state.size);
@@ -106,7 +110,6 @@ export function TournamentBracket({ initial, canEdit }: Props) {
             state.title
           )
         }
-        description="20v20 single elimination. Admins set teams, scores, and drag winners forward."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canEdit ? (
@@ -127,7 +130,13 @@ export function TournamentBracket({ initial, canEdit }: Props) {
                 </label>
                 <button
                   type="button"
-                  onClick={() => patch((p) => emptyBracket(p.size, p.title))}
+                  onClick={() =>
+                    patch((p) => ({
+                      ...emptyBracket(p.size, p.title),
+                      prizePool: p.prizePool,
+                      rules: p.rules,
+                    }))
+                  }
                   className="inline-flex h-9 items-center rounded-md border border-border bg-surface/70 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
                 >
                   Reset
@@ -149,7 +158,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
         }
       />
 
-      <div className="relative overflow-x-auto pb-4">
+      <div className="relative overflow-x-auto pb-14">
         <div className="mb-4 flex items-end justify-end gap-2 pr-1">
           <p className="font-display text-lg font-bold uppercase tracking-[0.2em] text-foreground">
             Tournament bracket
@@ -173,46 +182,110 @@ export function TournamentBracket({ initial, canEdit }: Props) {
             />
           ))}
 
-          <div className="flex w-52 flex-col justify-center">
+          <div className="flex w-56 shrink-0 flex-col">
             <p className="mb-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
               Champion
             </p>
-            <div
-              className={cn(
-                "rounded-md border bg-surface/60 px-3 py-3",
-                champ
-                  ? "border-emerald-500/50"
-                  : "border-border/70",
-              )}
-            >
-              <div
-                className={cn(
-                  "flex items-center gap-2",
-                  champ ? "text-foreground" : "text-muted-foreground",
-                )}
-              >
-                <span
+            <div className="flex flex-1 flex-col justify-around">
+              <div className="relative">
+                <div
                   className={cn(
-                    "h-8 w-1 shrink-0 rounded-sm",
-                    champ ? "bg-emerald-500" : "bg-border",
+                    "flex min-h-[4.5rem] items-center rounded-md border bg-surface/40 px-3",
+                    champ ? "border-emerald-500/50" : "border-border/70",
                   )}
+                >
+                  <div
+                    className={cn(
+                      "flex items-center gap-2",
+                      champ ? "text-foreground" : "text-muted-foreground",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "h-8 w-1 shrink-0 rounded-sm",
+                        champ ? "bg-emerald-500" : "bg-border",
+                      )}
+                    />
+                    <span className="font-display text-sm font-bold uppercase tracking-wider">
+                      {champ || "TBD"}
+                    </span>
+                  </div>
+                </div>
+                <Trophy
+                  className={cn(
+                    "pointer-events-none absolute left-1/2 top-full mt-4 h-8 w-8 -translate-x-1/2",
+                    champ ? "text-primary" : "text-muted-foreground/40",
+                  )}
+                  aria-hidden
                 />
-                <span className="font-display text-sm font-bold uppercase tracking-wider">
-                  {champ || "TBD"}
-                </span>
               </div>
             </div>
-            <Trophy
-              className={cn(
-                "mt-4 h-8 w-8",
-                champ ? "text-primary" : "text-muted-foreground/40",
-              )}
-              aria-hidden
-            />
           </div>
         </div>
       </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <InfoCard
+          icon={Gift}
+          title="Prize pool"
+          value={state.prizePool}
+          canEdit={canEdit}
+          placeholder={"1st — …\n2nd — …\n3rd — …"}
+          onChange={(prizePool) => patch((p) => ({ ...p, prizePool }))}
+        />
+        <InfoCard
+          icon={ScrollText}
+          title="Rules"
+          value={state.rules}
+          canEdit={canEdit}
+          placeholder="Match format, no-shows, disputes…"
+          onChange={(rules) => patch((p) => ({ ...p, rules }))}
+        />
+      </div>
     </div>
+  );
+}
+
+function InfoCard({
+  icon: Icon,
+  title,
+  value,
+  canEdit,
+  placeholder,
+  onChange,
+}: {
+  icon: typeof Gift;
+  title: string;
+  value: string;
+  canEdit: boolean;
+  placeholder: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <section className="rounded-md border border-border/70 bg-surface/40 p-5">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <Icon className="h-4 w-4 text-primary" aria-hidden />
+          <h2 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-foreground">
+            {title}
+          </h2>
+        </div>
+        <span className="h-5 w-1 bg-primary" aria-hidden />
+      </div>
+      {canEdit ? (
+        <textarea
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          rows={6}
+          className="w-full resize-y rounded-md border border-border/60 bg-background/40 px-3 py-2.5 font-mono text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-primary/50"
+        />
+      ) : (
+        <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+          {value.trim() || "TBD"}
+        </p>
+      )}
+    </section>
   );
 }
 
