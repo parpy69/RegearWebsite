@@ -22,6 +22,12 @@ export const primaryNav: NavItem[] = [
     icon: "swords",
     roles: ["MEMBER", "OFFICER", "ADMIN", "OWNER"],
   },
+  {
+    href: "/bracket",
+    label: "Bracket",
+    icon: "trophy",
+    roles: ["MEMBER", "OFFICER", "ADMIN", "OWNER"],
+  },
 ];
 
 export const officerNav: NavItem[] = [

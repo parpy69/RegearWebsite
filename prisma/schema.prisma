@@ -439,3 +439,16 @@ model SubmissionItem {
   @@index([itemId])
   @@index([itemId, tier])
 }
+
+/**
+ * Single live tournament bracket (20v20 etc.). `matches` is JSON keyed by
+ * `r{round}-{slot}` — see `src/lib/bracket.ts`. One row; upserted in place.
+ */
+model Tournament {
+  id        String   @id @default("current")
+  title     String   @default("20v20 Tournament")
+  size      Int      @default(8)
+  matches   Json
+  updatedAt DateTime @updatedAt
+  updatedById String?
+}

@@ -1,0 +1,426 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Trophy } from "lucide-react";
+import { PageHeader } from "@/components/ui/container";
+import { cn } from "@/lib/utils";
+import {
+  BRACKET_SIZES,
+  championName,
+  emptyBracket,
+  matchKey,
+  matchWinner,
+  matchesInRound,
+  roundCount,
+  roundLabel,
+  type BracketMatch,
+  type BracketSize,
+  type BracketState,
+  type Side,
+} from "@/lib/bracket";
+
+const DRAG_MIME = "application/x-oc-team";
+
+interface Props {
+  initial: BracketState;
+  canEdit: boolean;
+}
+
+export function TournamentBracket({ initial, canEdit }: Props) {
+  const [state, setState] = useState<BracketState>(initial);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(
+    "idle",
+  );
+  const [error, setError] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const skipFirst = useRef(true);
+
+  const persist = useCallback(async (next: BracketState) => {
+    setStatus("saving");
+    setError(null);
+    const res = await fetch("/api/bracket", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(next),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setError(body?.error?.message ?? "Could not save bracket.");
+      setStatus("error");
+      return;
+    }
+    setStatus("saved");
+  }, []);
+
+  useEffect(() => {
+    if (skipFirst.current) {
+      skipFirst.current = false;
+      return;
+    }
+    if (!canEdit) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void persist(state), 450);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [state, canEdit, persist]);
+
+  function patch(updater: (prev: BracketState) => BracketState) {
+    if (!canEdit) return;
+    setState(updater);
+    setStatus("idle");
+  }
+
+  function setMatch(key: string, next: Partial<BracketMatch>) {
+    patch((prev) => ({
+      ...prev,
+      matches: {
+        ...prev.matches,
+        [key]: { ...prev.matches[key], ...next },
+      },
+    }));
+  }
+
+  function onSize(size: BracketSize) {
+    patch((prev) => emptyBracket(size, prev.title));
+  }
+
+  const rounds = roundCount(state.size);
+  const champ = championName(state);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Tournament"
+        title={
+          canEdit ? (
+            <input
+              value={state.title}
+              onChange={(e) =>
+                patch((p) => ({ ...p, title: e.target.value }))
+              }
+              className="w-full max-w-xl bg-transparent font-display text-3xl font-bold tracking-tight text-foreground outline-none focus:border-b focus:border-primary sm:text-4xl"
+              maxLength={80}
+            />
+          ) : (
+            state.title
+          )
+        }
+        description="20v20 single elimination. Admins set teams, scores, and drag winners forward."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {canEdit ? (
+              <>
+                <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                  Size
+                  <select
+                    value={state.size}
+                    onChange={(e) => onSize(Number(e.target.value) as BracketSize)}
+                    className="h-9 rounded-md border border-border bg-surface/70 px-2 text-xs font-semibold uppercase tracking-wider text-foreground"
+                  >
+                    {BRACKET_SIZES.map((n) => (
+                      <option key={n} value={n}>
+                        {n} teams
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => patch((p) => emptyBracket(p.size, p.title))}
+                  className="inline-flex h-9 items-center rounded-md border border-border bg-surface/70 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
+                >
+                  Reset
+                </button>
+              </>
+            ) : null}
+            <span className="text-xs text-muted-foreground">
+              {canEdit
+                ? status === "saving"
+                  ? "Saving…"
+                  : status === "saved"
+                    ? "Saved"
+                    : status === "error"
+                      ? error
+                      : "Admin edit"
+                : "View only"}
+            </span>
+          </div>
+        }
+      />
+
+      <div className="relative overflow-x-auto pb-4">
+        <div className="mb-4 flex items-end justify-end gap-2 pr-1">
+          <p className="font-display text-lg font-bold uppercase tracking-[0.2em] text-foreground">
+            Tournament bracket
+          </p>
+          <span className="mb-0.5 h-8 w-1.5 bg-primary" aria-hidden />
+        </div>
+
+        <div
+          className="flex min-w-max items-stretch gap-8 md:gap-12"
+          style={{ minHeight: state.size >= 16 ? 720 : state.size >= 8 ? 520 : 280 }}
+        >
+          {Array.from({ length: rounds }, (_, round) => (
+            <RoundColumn
+              key={round}
+              label={roundLabel(state.size, round)}
+              size={state.size}
+              round={round}
+              state={state}
+              canEdit={canEdit}
+              onChange={setMatch}
+            />
+          ))}
+
+          <div className="flex w-52 flex-col justify-center">
+            <p className="mb-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+              Champion
+            </p>
+            <div
+              className={cn(
+                "rounded-md border bg-surface/60 px-3 py-3",
+                champ
+                  ? "border-emerald-500/50"
+                  : "border-border/70",
+              )}
+            >
+              <div
+                className={cn(
+                  "flex items-center gap-2",
+                  champ ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
+                <span
+                  className={cn(
+                    "h-8 w-1 shrink-0 rounded-sm",
+                    champ ? "bg-emerald-500" : "bg-border",
+                  )}
+                />
+                <span className="font-display text-sm font-bold uppercase tracking-wider">
+                  {champ || "TBD"}
+                </span>
+              </div>
+            </div>
+            <Trophy
+              className={cn(
+                "mt-4 h-8 w-8",
+                champ ? "text-primary" : "text-muted-foreground/40",
+              )}
+              aria-hidden
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RoundColumn({
+  label,
+  size,
+  round,
+  state,
+  canEdit,
+  onChange,
+}: {
+  label: string;
+  size: BracketSize;
+  round: number;
+  state: BracketState;
+  canEdit: boolean;
+  onChange: (key: string, next: Partial<BracketMatch>) => void;
+}) {
+  const n = matchesInRound(size, round);
+  return (
+    <div className="flex w-56 shrink-0 flex-col">
+      <p className="mb-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+        {label}
+      </p>
+      <div className="flex flex-1 flex-col justify-around gap-6">
+        {Array.from({ length: n }, (_, slot) => {
+          const key = matchKey(round, slot);
+          const match = state.matches[key];
+          if (!match) return null;
+          return (
+            <MatchCard
+              key={key}
+              matchKey={key}
+              match={match}
+              canEdit={canEdit}
+              seedRound={round === 0}
+              onChange={(next) => onChange(key, next)}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function MatchCard({
+  matchKey: key,
+  match,
+  canEdit,
+  seedRound,
+  onChange,
+}: {
+  matchKey: string;
+  match: BracketMatch;
+  canEdit: boolean;
+  seedRound: boolean;
+  onChange: (next: Partial<BracketMatch>) => void;
+}) {
+  const winner = matchWinner(match);
+  return (
+    <div className="relative rounded-md border border-border/70 bg-surface/40 p-1">
+      <TeamRow
+        side="A"
+        name={match.teamA}
+        score={match.scoreA}
+        won={winner === "A"}
+        lost={winner === "B"}
+        canEdit={canEdit}
+        nameEditable={canEdit && seedRound}
+        onName={(teamA) => onChange({ teamA })}
+        onScore={(scoreA) => onChange({ scoreA })}
+        onDropName={
+          canEdit && !seedRound
+            ? (teamA) => onChange({ teamA })
+            : undefined
+        }
+      />
+      <TeamRow
+        side="B"
+        name={match.teamB}
+        score={match.scoreB}
+        won={winner === "B"}
+        lost={winner === "A"}
+        canEdit={canEdit}
+        nameEditable={canEdit && seedRound}
+        onName={(teamB) => onChange({ teamB })}
+        onScore={(scoreB) => onChange({ scoreB })}
+        onDropName={
+          canEdit && !seedRound
+            ? (teamB) => onChange({ teamB })
+            : undefined
+        }
+      />
+      <span className="sr-only">{key}</span>
+    </div>
+  );
+}
+
+function TeamRow({
+  name,
+  score,
+  won,
+  lost,
+  canEdit,
+  nameEditable,
+  onName,
+  onScore,
+  onDropName,
+}: {
+  side: Side;
+  name: string;
+  score: number | null;
+  won: boolean;
+  lost: boolean;
+  canEdit: boolean;
+  nameEditable: boolean;
+  onName: (v: string) => void;
+  onScore: (v: number | null) => void;
+  onDropName?: (v: string) => void;
+}) {
+  const [over, setOver] = useState(false);
+  const label = name.trim() || "TBD";
+
+  return (
+    <div
+      className={cn(
+        "flex items-stretch overflow-hidden rounded-sm",
+        over && "ring-1 ring-primary",
+      )}
+      onDragOver={
+        onDropName
+          ? (e) => {
+              e.preventDefault();
+              setOver(true);
+            }
+          : undefined
+      }
+      onDragLeave={() => setOver(false)}
+      onDrop={
+        onDropName
+          ? (e) => {
+              e.preventDefault();
+              setOver(false);
+              const raw =
+                e.dataTransfer.getData(DRAG_MIME) ||
+                e.dataTransfer.getData("text/plain");
+              if (raw.trim()) onDropName(raw.trim());
+            }
+          : undefined
+      }
+    >
+      <span
+        className={cn(
+          "w-1 shrink-0",
+          won ? "bg-emerald-500" : "bg-foreground/80",
+        )}
+        aria-hidden
+      />
+      <div
+        draggable={canEdit && Boolean(name.trim())}
+        onDragStart={
+          canEdit && name.trim()
+            ? (e) => {
+                e.dataTransfer.setData(DRAG_MIME, name.trim());
+                e.dataTransfer.setData("text/plain", name.trim());
+                e.dataTransfer.effectAllowed = "copy";
+              }
+            : undefined
+        }
+        className={cn(
+          "flex min-w-0 flex-1 items-center px-2 py-1.5",
+          won && "bg-emerald-500/10",
+          lost && "opacity-50",
+          canEdit && name.trim() && "cursor-grab active:cursor-grabbing",
+        )}
+      >
+        {nameEditable ? (
+          <input
+            value={name}
+            onChange={(e) => onName(e.target.value)}
+            placeholder="Team name"
+            className="w-full bg-transparent text-xs font-semibold uppercase tracking-wider text-foreground outline-none placeholder:text-muted-foreground/50"
+            maxLength={48}
+          />
+        ) : (
+          <span className="truncate text-xs font-semibold uppercase tracking-wider text-foreground">
+            {label}
+          </span>
+        )}
+      </div>
+      {canEdit ? (
+        <input
+          type="number"
+          min={0}
+          max={99}
+          value={score ?? ""}
+          onChange={(e) => {
+            const v = e.target.value;
+            onScore(v === "" ? null : Math.min(99, Math.max(0, Number(v))));
+          }}
+          className="w-9 shrink-0 border-l border-border/60 bg-background/40 text-center font-mono text-xs tabular-nums text-foreground outline-none"
+          aria-label="Score"
+        />
+      ) : (
+        <span className="flex w-9 shrink-0 items-center justify-center border-l border-border/60 font-mono text-xs tabular-nums text-muted-foreground">
+          {score ?? "–"}
+        </span>
+      )}
+    </div>
+  );
+}

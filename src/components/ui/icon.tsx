@@ -9,6 +9,7 @@ import {
   Send,
   ShieldCheck,
   Swords,
+  Trophy,
   UserCheck,
   Users,
   type LucideIcon,
@@ -28,6 +29,7 @@ const registry = {
   "user-check": UserCheck,
   "shield-check": ShieldCheck,
   swords: Swords,
+  trophy: Trophy,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof registry;
