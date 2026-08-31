@@ -66,7 +66,7 @@ export default async function UsersPage({
 
   const raw = await searchParams;
   const statusFilter =
-    raw.status && STATUS_FILTERS.has(raw.status)
+    raw.status && raw.status !== "all" && STATUS_FILTERS.has(raw.status)
       ? (raw.status as UserStatus)
       : null;
   const sort = resolveUserSort(raw.sort);
@@ -153,7 +153,7 @@ export default async function UsersPage({
         </div>
       ) : null}
 
-      <div className="surface-panel overflow-hidden">
+      <div className="surface-panel overflow-visible">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">

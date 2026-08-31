@@ -22,6 +22,9 @@ export interface CategorySeed {
   hasThreads?: boolean;
 }
 
+/** Roster flag: approved for T10 regears. No daily thread. */
+export const T10_REGEAR_SLUG = "t10-regear";
+
 export const CATEGORY_SEEDS: readonly CategorySeed[] = [
   {
     slug: "tank",
@@ -67,7 +70,7 @@ export const CATEGORY_SEEDS: readonly CategorySeed[] = [
     accent: "warning",
   },
   {
-    slug: "t10-regear",
+    slug: T10_REGEAR_SLUG,
     name: "T10 regear",
     description:
       "Approved for T10 regears. Roster flag only — no daily thread.",

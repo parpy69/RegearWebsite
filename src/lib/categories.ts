@@ -5,6 +5,7 @@ import { CATEGORY_SEEDS, categoryHasThreads } from "@/lib/category-seeds";
 export {
   CATEGORY_SEEDS,
   THREAD_CATEGORY_SEEDS,
+  T10_REGEAR_SLUG,
   getCategorySeed,
   isKnownCategorySlug,
   isThreadCategorySlug,

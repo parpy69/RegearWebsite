@@ -12,7 +12,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { parseDateOnly, todayInTimezone, formatDateOnly } from "@/lib/date";
-import { isThreadCategorySlug } from "@/lib/category-seeds";
+import { isThreadCategorySlug, T10_REGEAR_SLUG } from "@/lib/category-seeds";
 import { getCategoryBySlug } from "@/lib/categories";
 import { getOrCreateThread, findThread } from "@/lib/threads";
 import { getItemsByIds } from "@/lib/items";
@@ -294,7 +294,17 @@ export async function createSubmission(
 
 export const submissionInclude = {
   submitter: {
-    select: { id: true, albionName: true, role: true, avatarUrl: true },
+    select: {
+      id: true,
+      albionName: true,
+      role: true,
+      avatarUrl: true,
+      categoryAccess: {
+        where: { category: { slug: T10_REGEAR_SLUG } },
+        select: { id: true },
+        take: 1,
+      },
+    },
   },
   reviewedBy: {
     select: { id: true, albionName: true },
@@ -331,6 +341,12 @@ export const submissionInclude = {
 export type SubmissionWithRelations = Prisma.RegearSubmissionGetPayload<{
   include: typeof submissionInclude;
 }>;
+
+export function submitterHasT10Regear(
+  submitter: Pick<SubmissionWithRelations["submitter"], "categoryAccess">,
+): boolean {
+  return submitter.categoryAccess.length > 0;
+}
 
 /** Prefer clip rows; fall back to legacy single `ocBreakVideoUrl`. */
 export function ocBreakClipsForDisplay(
