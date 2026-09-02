@@ -68,9 +68,13 @@ export const GET = withSession<Ctx>(async (_req, { session, params }) => {
       select: { id: true, submitterId: true },
     });
     if (!submission) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
-    }
-    if (
+      // Staff-chat pictures (and in-flight screenshot uploads) aren't tied to
+      // a regear submission. Officers already see every submission; they may
+      // fetch unattached screenshot/video keys. Members still 404.
+      if (!hasAtLeastRole(session.user.role, "OFFICER")) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+    } else if (
       !canViewSubmission(
         { id: session.user.id, role: session.user.role },
         { submitterId: submission.submitterId },

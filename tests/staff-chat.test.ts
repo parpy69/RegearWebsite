@@ -5,6 +5,7 @@ import {
   parseMentionedUserIds,
   parseMentions,
   splitMentionBody,
+  isStaffChatImageUrl,
 } from "@/lib/staff-chat-types";
 
 describe("staff chat mentions", () => {
@@ -61,5 +62,15 @@ describe("staff chat mentions", () => {
       { text: "@Low HP", mention: true },
       { text: " go", mention: false },
     ]);
+  });
+
+  it("accepts screenshot ACL urls for chat images", () => {
+    expect(isStaffChatImageUrl("/api/uploads/screenshots/abcdef0123456789.png")).toBe(
+      true,
+    );
+    expect(isStaffChatImageUrl("https://evil.com/x.png")).toBe(false);
+    expect(isStaffChatImageUrl("/api/uploads/videos/abcdef0123456789.mp4")).toBe(
+      false,
+    );
   });
 });

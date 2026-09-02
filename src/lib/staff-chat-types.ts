@@ -1,6 +1,14 @@
 export const STAFF_CHAT_LIMIT = 80;
 export const STAFF_CHAT_MAX_LEN = 400;
 
+/** ACL URLs produced by `uploadMediaViaBlob(..., "screenshots")` / `saveScreenshot`. */
+export const STAFF_CHAT_IMAGE_URL_RE =
+  /^\/api\/uploads\/screenshots\/[A-Za-z0-9._-]+$/;
+
+export function isStaffChatImageUrl(url: string): boolean {
+  return STAFF_CHAT_IMAGE_URL_RE.test(url);
+}
+
 export type StaffMentionKey = "OFFICER" | "ADMIN" | "OWNER" | "EVERYONE";
 
 export type StaffPerson = {
@@ -18,6 +26,8 @@ export type StaffChatMessageDto = {
   authorRole: string;
   mentions: StaffMentionKey[];
   mentionedUserIds: string[];
+  imageUrl: string | null;
+  editedAt: string | null;
 };
 
 export const STAFF_MENTION_OPTIONS: {

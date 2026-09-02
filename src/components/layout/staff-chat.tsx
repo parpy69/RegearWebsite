@@ -1,12 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MessageSquare, Send, X } from "lucide-react";
+import {
+  ImagePlus,
+  MessageSquare,
+  Pencil,
+  Send,
+  Trash2,
+  X,
+} from "lucide-react";
+import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
+import { blobUploadsEnabled, uploadMediaViaBlob } from "@/lib/client-upload";
+import { hasAtLeastRole, type Role } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import {
   mentionHighlightTokens,
   messagePingsYou,
   splitMentionBody,
+  STAFF_CHAT_MAX_LEN,
   STAFF_MENTION_OPTIONS,
   type StaffChatMessageDto,
   type StaffPerson,
@@ -16,10 +27,35 @@ const POLL_OPEN_MS = 2000;
 const POLL_CLOSED_MS = 4000;
 const STORAGE_OPEN = "staff-chat-open";
 const STORAGE_SEEN = "staff-chat-seen";
+const ACCEPTED = ["image/png", "image/jpeg", "image/webp"] as const;
+const MAX_BYTES = 10 * 1024 * 1024;
 
 function timeLabel(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function clipboardImageToFile(raw: File): File {
+  const type = (ACCEPTED as readonly string[]).includes(raw.type)
+    ? raw.type
+    : "image/png";
+  const ext =
+    type === "image/jpeg" ? "jpg" : type === "image/webp" ? "webp" : "png";
+  const name =
+    raw.name && raw.name !== "image.png" && raw.name.includes(".")
+      ? raw.name
+      : `paste-${Date.now()}.${ext}`;
+  if (raw.name === name && raw.type === type) return raw;
+  return new File([raw], name, { type, lastModified: Date.now() });
+}
+
+function validateImage(f: File): string | null {
+  if (!(ACCEPTED as readonly string[]).includes(f.type)) {
+    return "Only PNG, JPEG or WEBP.";
+  }
+  if (f.size > MAX_BYTES) return "Image too large (max 10 MB).";
+  if (f.size <= 0) return "Image is empty.";
+  return null;
 }
 
 function activeMention(text: string, caret: number): { start: number; query: string } | null {
@@ -84,10 +120,28 @@ export function StaffChat({
   const [pings, setPings] = useState(0);
   const [picker, setPicker] = useState(0);
   const [caret, setCaret] = useState(0);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const scroller = useRef<HTMLDivElement | null>(null);
   const input = useRef<HTMLTextAreaElement | null>(null);
+  const fileInput = useRef<HTMLInputElement | null>(null);
   const seenId = useRef<string | null>(null);
   const stick = useRef(true);
+  const lightbox = useMediaLightbox();
+  const canModerate = hasAtLeastRole(selfRole as Role, "ADMIN");
+
+  const pendingPreview = useMemo(
+    () => (pendingFile ? URL.createObjectURL(pendingFile) : null),
+    [pendingFile],
+  );
+  useEffect(() => {
+    return () => {
+      if (pendingPreview) URL.revokeObjectURL(pendingPreview);
+    };
+  }, [pendingPreview]);
 
   const mention = activeMention(draft, caret);
   const highlightTokens = useMemo(() => mentionHighlightTokens(staff), [staff]);
@@ -220,36 +274,137 @@ export function StaffChat({
     });
   }
 
+  function attachFile(raw: File) {
+    const file = clipboardImageToFile(raw);
+    const err = validateImage(file);
+    if (err) {
+      setError(err);
+      return;
+    }
+    setError(null);
+    setPendingFile(file);
+  }
+
   async function send() {
     const body = draft.trim();
-    if (!body || sending) return;
+    if ((!body && !pendingFile) || sending) return;
     setSending(true);
+    setError(null);
     setDraft("");
-    const res = await fetch("/api/staff-chat", {
-      method: "POST",
+    const file = pendingFile;
+    setPendingFile(null);
+    try {
+      let res: Response;
+      if (file) {
+        if (blobUploadsEnabled()) {
+          const imageUrl = await uploadMediaViaBlob(file, "screenshots");
+          res = await fetch("/api/staff-chat", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ body, imageUrl }),
+          });
+        } else {
+          const form = new FormData();
+          form.append("body", body);
+          form.append("image", file);
+          res = await fetch("/api/staff-chat", {
+            method: "POST",
+            credentials: "same-origin",
+            body: form,
+          });
+        }
+      } else {
+        res = await fetch("/api/staff-chat", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ body }),
+        });
+      }
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as
+          | { error?: { message?: string } }
+          | null;
+        setDraft(body);
+        setPendingFile(file);
+        setError(data?.error?.message ?? "Failed to send.");
+        return;
+      }
+      const json = (await res.json()) as { message?: StaffChatMessageDto };
+      if (json.message) {
+        setMessages((prev) =>
+          prev.some((m) => m.id === json.message!.id)
+            ? prev
+            : [...prev, json.message!],
+        );
+        markSeen([
+          ...messages.filter((m) => m.id !== json.message!.id),
+          json.message,
+        ]);
+      }
+      stick.current = true;
+    } catch (err) {
+      setDraft(body);
+      setPendingFile(file);
+      setError(err instanceof Error ? err.message : "Failed to send.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function startEdit(m: StaffChatMessageDto) {
+    setEditingId(m.id);
+    setEditDraft(m.body);
+  }
+
+  async function saveEdit(id: string) {
+    const body = editDraft.trim();
+    const existing = messages.find((m) => m.id === id);
+    if (!body && !existing?.imageUrl) {
+      setError("Message or picture required.");
+      return;
+    }
+    if (savingEdit) return;
+    setSavingEdit(true);
+    setError(null);
+    const res = await fetch(`/api/staff-chat/${id}`, {
+      method: "PATCH",
       headers: { "content-type": "application/json" },
       credentials: "same-origin",
       body: JSON.stringify({ body }),
     });
-    setSending(false);
+    setSavingEdit(false);
     if (!res.ok) {
-      setDraft(body);
+      const data = (await res.json().catch(() => null)) as
+        | { error?: { message?: string } }
+        | null;
+      setError(data?.error?.message ?? "Failed to edit.");
       return;
     }
     const json = (await res.json()) as { message?: StaffChatMessageDto };
     if (json.message) {
-      setMessages((prev) =>
-        prev.some((m) => m.id === json.message!.id)
-          ? prev
-          : [...prev, json.message!],
-      );
-      markSeen([
-        ...messages.filter((m) => m.id !== json.message!.id),
-        json.message,
-      ]);
+      setMessages((prev) => prev.map((m) => (m.id === id ? json.message! : m)));
     }
-    stick.current = true;
+    setEditingId(null);
   }
+
+  async function remove(id: string) {
+    if (!window.confirm("Delete this message?")) return;
+    const prev = messages;
+    setMessages((list) => list.filter((m) => m.id !== id));
+    if (editingId === id) setEditingId(null);
+    const res = await fetch(`/api/staff-chat/${id}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+    });
+    if (!res.ok) {
+      setMessages(prev);
+      setError("Failed to delete.");
+    }
+  }
+
+  const canSend = !sending && (!!draft.trim() || !!pendingFile);
 
   return (
     <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
@@ -285,44 +440,140 @@ export function StaffChat({
           >
             {messages.length === 0 ? (
               <p className="px-1 py-8 text-center text-xs text-muted-foreground">
-                No messages yet. Type @ to ping a person or role.
+                No messages yet. Type @ to ping, paste or attach a picture.
               </p>
             ) : (
               messages.map((m) => {
                 const mine = m.authorId === selfId;
                 const pinged = messagePingsYou(m, selfId, selfRole);
+                const canDelete = mine || canModerate;
+                const editing = editingId === m.id;
                 return (
                   <div
                     key={m.id}
-                    className={cn("flex flex-col", mine ? "items-end" : "items-start")}
+                    className={cn("group flex flex-col", mine ? "items-end" : "items-start")}
                   >
                     <p className="mb-0.5 px-0.5 text-[0.6rem] uppercase tracking-wider text-muted-foreground">
                       {mine ? "You" : m.authorName}
                       <span className="ml-1.5 font-mono normal-case tracking-normal opacity-70">
                         {timeLabel(m.createdAt)}
                       </span>
+                      {m.editedAt ? (
+                        <span className="ml-1 font-normal normal-case tracking-normal opacity-60">
+                          (edited)
+                        </span>
+                      ) : null}
                       {pinged ? (
                         <span className="ml-1.5 font-semibold normal-case tracking-normal text-red-400">
                           pinged you
                         </span>
                       ) : null}
                     </p>
-                    <p
-                      className={cn(
-                        "max-w-[85%] whitespace-pre-wrap break-words rounded-md px-2.5 py-1.5 text-sm leading-snug",
-                        pinged
-                          ? "border border-red-500/50 bg-red-500/15 text-foreground"
-                          : mine
-                            ? "bg-primary/15 text-foreground"
-                            : "border border-border/60 bg-surface/60 text-foreground",
-                      )}
-                    >
-                      <MessageBody
-                        body={m.body}
-                        pinged={pinged}
-                        tokens={highlightTokens}
-                      />
-                    </p>
+                    {editing ? (
+                      <div className="flex w-[85%] flex-col gap-1">
+                        <textarea
+                          value={editDraft}
+                          onChange={(e) => setEditDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && !e.shiftKey) {
+                              e.preventDefault();
+                              void saveEdit(m.id);
+                            }
+                            if (e.key === "Escape") setEditingId(null);
+                          }}
+                          rows={2}
+                          maxLength={STAFF_CHAT_MAX_LEN}
+                          className="resize-none rounded-md border border-primary/50 bg-surface/40 px-2.5 py-1.5 text-sm outline-none"
+                        />
+                        <div className="flex justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                            className="rounded-md px-2 py-0.5 text-[0.65rem] uppercase tracking-wider text-muted-foreground hover:text-foreground"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingEdit}
+                            onClick={() => void saveEdit(m.id)}
+                            className="rounded-md bg-primary/20 px-2 py-0.5 text-[0.65rem] uppercase tracking-wider text-primary hover:bg-primary/30 disabled:opacity-40"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        className={cn(
+                          "relative max-w-[85%] overflow-hidden rounded-md",
+                          pinged
+                            ? "border border-red-500/50 bg-red-500/15 text-foreground"
+                            : mine
+                              ? "bg-primary/15 text-foreground"
+                              : "border border-border/60 bg-surface/60 text-foreground",
+                        )}
+                      >
+                        {m.imageUrl ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              lightbox.open({
+                                url: m.imageUrl!,
+                                kind: "image",
+                                alt: "Staff chat image",
+                              })
+                            }
+                            className="block w-full"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={m.imageUrl}
+                              alt=""
+                              className="max-h-48 w-full object-cover"
+                            />
+                          </button>
+                        ) : null}
+                        {m.body ? (
+                          <p className="whitespace-pre-wrap break-words px-2.5 py-1.5 text-sm leading-snug">
+                            <MessageBody
+                              body={m.body}
+                              pinged={pinged}
+                              tokens={highlightTokens}
+                            />
+                          </p>
+                        ) : null}
+                        {mine || canDelete ? (
+                          <div
+                            className={cn(
+                              "absolute top-1 flex gap-0.5",
+                              mine ? "left-1" : "right-1",
+                            )}
+                          >
+                            {mine ? (
+                              <button
+                                type="button"
+                                onClick={() => startEdit(m)}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-background/80 text-muted-foreground hover:text-primary"
+                                aria-label="Edit message"
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                            ) : null}
+                            {canDelete ? (
+                              <button
+                                type="button"
+                                onClick={() => void remove(m.id)}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-background/80 text-muted-foreground hover:text-red-400"
+                                aria-label="Delete message"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    )}
                   </div>
                 );
               })
@@ -330,7 +581,7 @@ export function StaffChat({
           </div>
 
           <form
-            className="relative flex items-end gap-1.5 border-t border-border/60 p-2"
+            className="relative flex flex-col gap-1.5 border-t border-border/60 p-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (mention && mentionOpts[picker]) {
@@ -366,58 +617,105 @@ export function StaffChat({
                 ))}
               </ul>
             ) : null}
-            <textarea
-              ref={input}
-              value={draft}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                setCaret(e.target.selectionStart);
-              }}
-              onClick={(e) => setCaret(e.currentTarget.selectionStart)}
-              onKeyUp={(e) => setCaret(e.currentTarget.selectionStart)}
-              onKeyDown={(e) => {
-                if (mention && mentionOpts.length > 0) {
-                  if (e.key === "ArrowDown") {
-                    e.preventDefault();
-                    setPicker((p) => (p + 1) % mentionOpts.length);
-                    return;
-                  }
-                  if (e.key === "ArrowUp") {
-                    e.preventDefault();
-                    setPicker(
-                      (p) => (p - 1 + mentionOpts.length) % mentionOpts.length,
-                    );
-                    return;
-                  }
-                  if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
-                    e.preventDefault();
-                    insertMention(mentionOpts[picker]?.token ?? mentionOpts[0].token);
-                    return;
-                  }
-                  if (e.key === "Escape") {
-                    e.preventDefault();
-                    setCaret(0);
-                    return;
-                  }
-                }
-                if (e.key === "Enter" && !e.shiftKey) {
+            {pendingPreview ? (
+              <div className="relative w-20 overflow-hidden rounded-md border border-border/60">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={pendingPreview} alt="" className="h-16 w-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setPendingFile(null)}
+                  className="absolute right-0.5 top-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-muted-foreground hover:text-foreground"
+                  aria-label="Remove picture"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ) : null}
+            {error ? (
+              <p className="px-0.5 text-[0.65rem] text-red-400">{error}</p>
+            ) : null}
+            <div className="flex items-end gap-1.5">
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) attachFile(f);
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInput.current?.click()}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border/60 text-muted-foreground hover:border-primary/40 hover:text-primary"
+                aria-label="Attach picture"
+              >
+                <ImagePlus className="h-4 w-4" />
+              </button>
+              <textarea
+                ref={input}
+                value={draft}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  setCaret(e.target.selectionStart);
+                }}
+                onClick={(e) => setCaret(e.currentTarget.selectionStart)}
+                onKeyUp={(e) => setCaret(e.currentTarget.selectionStart)}
+                onPaste={(e) => {
+                  const item = [...e.clipboardData.items].find((i) =>
+                    i.type.startsWith("image/"),
+                  );
+                  const file = item?.getAsFile();
+                  if (!file) return;
                   e.preventDefault();
-                  void send();
-                }
-              }}
-              placeholder="Message…  @ to ping"
-              rows={1}
-              maxLength={400}
-              className="max-h-24 min-h-9 flex-1 resize-none rounded-md border border-border/60 bg-surface/40 px-2.5 py-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-primary/50"
-            />
-            <button
-              type="submit"
-              disabled={sending || !draft.trim()}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-primary/40 bg-primary/15 text-primary hover:bg-primary/25 disabled:opacity-40"
-              aria-label="Send"
-            >
-              <Send className="h-4 w-4" />
-            </button>
+                  attachFile(file);
+                }}
+                onKeyDown={(e) => {
+                  if (mention && mentionOpts.length > 0) {
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setPicker((p) => (p + 1) % mentionOpts.length);
+                      return;
+                    }
+                    if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setPicker(
+                        (p) => (p - 1 + mentionOpts.length) % mentionOpts.length,
+                      );
+                      return;
+                    }
+                    if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+                      e.preventDefault();
+                      insertMention(mentionOpts[picker]?.token ?? mentionOpts[0].token);
+                      return;
+                    }
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      setCaret(0);
+                      return;
+                    }
+                  }
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    void send();
+                  }
+                }}
+                placeholder="Message…  @ to ping"
+                rows={1}
+                maxLength={STAFF_CHAT_MAX_LEN}
+                className="max-h-24 min-h-9 flex-1 resize-none rounded-md border border-border/60 bg-surface/40 px-2.5 py-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-primary/50"
+              />
+              <button
+                type="submit"
+                disabled={!canSend}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-primary/40 bg-primary/15 text-primary hover:bg-primary/25 disabled:opacity-40"
+                aria-label="Send"
+              >
+                <Send className="h-4 w-4" />
+              </button>
+            </div>
           </form>
         </section>
       ) : null}
@@ -445,6 +743,15 @@ export function StaffChat({
           </span>
         ) : null}
       </button>
+
+      <MediaLightbox
+        media={lightbox.media}
+        onClose={lightbox.close}
+        onPrev={lightbox.total > 1 ? lightbox.prev : undefined}
+        onNext={lightbox.total > 1 ? lightbox.next : undefined}
+        index={lightbox.total > 1 ? lightbox.index : undefined}
+        total={lightbox.total > 1 ? lightbox.total : undefined}
+      />
     </div>
   );
 }
