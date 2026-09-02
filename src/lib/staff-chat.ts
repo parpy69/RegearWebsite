@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import {
   STAFF_CHAT_LIMIT,
+  parseMentions,
   type StaffChatMessageDto,
 } from "@/lib/staff-chat-types";
 
@@ -20,6 +21,7 @@ export async function listStaffChat(limit = STAFF_CHAT_LIMIT): Promise<StaffChat
     authorId: r.authorId,
     authorName: r.author.albionName,
     authorRole: r.author.role,
+    mentions: parseMentions(r.body),
   }));
 }
 
@@ -38,5 +40,6 @@ export async function postStaffChat(
     authorId: row.authorId,
     authorName: row.author.albionName,
     authorRole: row.author.role,
+    mentions: parseMentions(row.body),
   };
 }

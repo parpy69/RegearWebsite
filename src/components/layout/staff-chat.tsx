@@ -1,12 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MessageSquare, Send, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { StaffChatMessageDto } from "@/lib/staff-chat-types";
+import {
+  isKnownMentionToken,
+  mentionPingsRole,
+  STAFF_MENTION_OPTIONS,
+  type StaffChatMessageDto,
+} from "@/lib/staff-chat-types";
 
 const POLL_OPEN_MS = 2000;
-const POLL_CLOSED_MS = 12_000;
+const POLL_CLOSED_MS = 4000;
 const STORAGE_OPEN = "staff-chat-open";
 const STORAGE_SEEN = "staff-chat-seen";
 
@@ -15,21 +20,76 @@ function timeLabel(iso: string): string {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+function activeMention(text: string, caret: number): { start: number; query: string } | null {
+  const left = text.slice(0, caret);
+  const at = left.lastIndexOf("@");
+  if (at < 0) return null;
+  const before = at === 0 ? " " : left[at - 1];
+  if (before && !/\s/.test(before)) return null;
+  const query = left.slice(at + 1);
+  if (/\s/.test(query)) return null;
+  return { start: at, query };
+}
+
+function MessageBody({ body, pinged }: { body: string; pinged: boolean }) {
+  const parts = body.split(/(@[A-Za-z]+)/g);
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (!part.startsWith("@")) return <span key={i}>{part}</span>;
+        const token = part.slice(1);
+        if (!isKnownMentionToken(token)) return <span key={i}>{part}</span>;
+        return (
+          <span
+            key={i}
+            className={cn(
+              "rounded-sm px-1 py-0.5 font-semibold",
+              pinged
+                ? "bg-red-500/25 text-red-300"
+                : "bg-primary/20 text-primary",
+            )}
+          >
+            {part}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 export function StaffChat({
   selfId,
   selfName,
+  selfRole,
 }: {
   selfId: string;
   selfName: string;
+  selfRole: string;
 }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<StaffChatMessageDto[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [unread, setUnread] = useState(0);
+  const [pings, setPings] = useState(0);
+  const [picker, setPicker] = useState(0);
+  const [caret, setCaret] = useState(0);
   const scroller = useRef<HTMLDivElement | null>(null);
+  const input = useRef<HTMLTextAreaElement | null>(null);
   const seenId = useRef<string | null>(null);
   const stick = useRef(true);
+
+  const mention = activeMention(draft, caret);
+  const mentionOpts = useMemo(() => {
+    if (!mention) return [];
+    const q = mention.query.toLowerCase();
+    return STAFF_MENTION_OPTIONS.filter(
+      (o) =>
+        o.token.toLowerCase().startsWith(q) ||
+        o.label.toLowerCase().startsWith(q) ||
+        o.key.toLowerCase().startsWith(q),
+    );
+  }, [mention]);
 
   useEffect(() => {
     try {
@@ -40,6 +100,18 @@ export function StaffChat({
     }
   }, []);
 
+  const pingCount = useCallback(
+    (list: StaffChatMessageDto[], sinceId: string | null) => {
+      const start = sinceId ? list.findIndex((m) => m.id === sinceId) + 1 : 0;
+      const slice = start <= 0 && sinceId ? list : list.slice(Math.max(0, start));
+      return slice.filter(
+        (m) =>
+          m.authorId !== selfId && mentionPingsRole(m.mentions ?? [], selfRole),
+      ).length;
+    },
+    [selfId, selfRole],
+  );
+
   const markSeen = useCallback((list: StaffChatMessageDto[]) => {
     const last = list[list.length - 1]?.id ?? null;
     seenId.current = last;
@@ -49,6 +121,7 @@ export function StaffChat({
       /* ignore */
     }
     setUnread(0);
+    setPings(0);
   }, []);
 
   const load = useCallback(async () => {
@@ -67,15 +140,17 @@ export function StaffChat({
         const seen = seenId.current;
         if (!seen) {
           setUnread(list.length);
+          setPings(pingCount(list, null));
         } else {
           const idx = list.findIndex((m) => m.id === seen);
           setUnread(idx < 0 ? list.length : list.length - idx - 1);
+          setPings(pingCount(list, seen));
         }
       }
     } catch {
       /* ignore blips */
     }
-  }, [open, markSeen]);
+  }, [open, markSeen, pingCount]);
 
   useEffect(() => {
     void load();
@@ -92,6 +167,10 @@ export function StaffChat({
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, open]);
 
+  useEffect(() => {
+    setPicker(0);
+  }, [mention?.query]);
+
   function toggle(next: boolean) {
     setOpen(next);
     try {
@@ -100,6 +179,20 @@ export function StaffChat({
       /* ignore */
     }
     if (next) markSeen(messages);
+  }
+
+  function insertMention(token: string) {
+    if (!mention) return;
+    const next = `${draft.slice(0, mention.start)}@${token} ${draft.slice(caret)}`;
+    setDraft(next);
+    const pos = mention.start + token.length + 2;
+    setCaret(pos);
+    requestAnimationFrame(() => {
+      const el = input.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(pos, pos);
+    });
   }
 
   async function send() {
@@ -125,7 +218,10 @@ export function StaffChat({
           ? prev
           : [...prev, json.message!],
       );
-      markSeen([...(messages.filter((m) => m.id !== json.message!.id)), json.message]);
+      markSeen([
+        ...messages.filter((m) => m.id !== json.message!.id),
+        json.message,
+      ]);
     }
     stick.current = true;
   }
@@ -164,11 +260,13 @@ export function StaffChat({
           >
             {messages.length === 0 ? (
               <p className="px-1 py-8 text-center text-xs text-muted-foreground">
-                No messages yet. Ping the other officers here.
+                No messages yet. Type @ to ping a role.
               </p>
             ) : (
               messages.map((m) => {
                 const mine = m.authorId === selfId;
+                const pinged =
+                  !mine && mentionPingsRole(m.mentions ?? [], selfRole);
                 return (
                   <div
                     key={m.id}
@@ -179,16 +277,23 @@ export function StaffChat({
                       <span className="ml-1.5 font-mono normal-case tracking-normal opacity-70">
                         {timeLabel(m.createdAt)}
                       </span>
+                      {pinged ? (
+                        <span className="ml-1.5 font-semibold normal-case tracking-normal text-red-400">
+                          pinged you
+                        </span>
+                      ) : null}
                     </p>
                     <p
                       className={cn(
                         "max-w-[85%] whitespace-pre-wrap break-words rounded-md px-2.5 py-1.5 text-sm leading-snug",
-                        mine
-                          ? "bg-primary/15 text-foreground"
-                          : "border border-border/60 bg-surface/60 text-foreground",
+                        pinged
+                          ? "border border-red-500/50 bg-red-500/15 text-foreground"
+                          : mine
+                            ? "bg-primary/15 text-foreground"
+                            : "border border-border/60 bg-surface/60 text-foreground",
                       )}
                     >
-                      {m.body}
+                      <MessageBody body={m.body} pinged={pinged} />
                     </p>
                   </div>
                 );
@@ -197,22 +302,82 @@ export function StaffChat({
           </div>
 
           <form
-            className="flex items-end gap-1.5 border-t border-border/60 p-2"
+            className="relative flex items-end gap-1.5 border-t border-border/60 p-2"
             onSubmit={(e) => {
               e.preventDefault();
+              if (mention && mentionOpts[picker]) {
+                insertMention(mentionOpts[picker].token);
+                return;
+              }
               void send();
             }}
           >
+            {mention && mentionOpts.length > 0 ? (
+              <ul className="absolute bottom-full left-2 right-12 z-10 mb-1 overflow-hidden rounded-md border border-border/70 bg-surface-raised shadow-lg">
+                {mentionOpts.map((o, i) => (
+                  <li key={o.key}>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        insertMention(o.token);
+                      }}
+                      className={cn(
+                        "flex w-full items-center justify-between px-2.5 py-1.5 text-left text-sm",
+                        i === picker
+                          ? "bg-primary/15 text-foreground"
+                          : "text-muted-foreground hover:bg-surface/80 hover:text-foreground",
+                      )}
+                    >
+                      <span className="font-semibold text-primary">@{o.token}</span>
+                      <span className="text-[0.65rem] uppercase tracking-wider">
+                        {o.hint}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <textarea
+              ref={input}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setCaret(e.target.selectionStart);
+              }}
+              onClick={(e) => setCaret(e.currentTarget.selectionStart)}
+              onKeyUp={(e) => setCaret(e.currentTarget.selectionStart)}
               onKeyDown={(e) => {
+                if (mention && mentionOpts.length > 0) {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setPicker((p) => (p + 1) % mentionOpts.length);
+                    return;
+                  }
+                  if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setPicker(
+                      (p) => (p - 1 + mentionOpts.length) % mentionOpts.length,
+                    );
+                    return;
+                  }
+                  if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+                    e.preventDefault();
+                    insertMention(mentionOpts[picker]?.token ?? mentionOpts[0].token);
+                    return;
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setCaret(0);
+                    return;
+                  }
+                }
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   void send();
                 }
               }}
-              placeholder="Message officers…"
+              placeholder="Message…  @ to ping a role"
               rows={1}
               maxLength={400}
               className="max-h-24 min-h-9 flex-1 resize-none rounded-md border border-border/60 bg-surface/40 px-2.5 py-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-primary/50"
@@ -232,12 +397,21 @@ export function StaffChat({
       <button
         type="button"
         onClick={() => toggle(!open)}
-        className="inline-flex h-11 items-center gap-2 rounded-md border border-primary/50 bg-background/95 px-3 text-xs font-semibold uppercase tracking-wider text-primary shadow-md backdrop-blur hover:bg-primary/10"
+        className={cn(
+          "inline-flex h-11 items-center gap-2 rounded-md border bg-background/95 px-3 text-xs font-semibold uppercase tracking-wider shadow-md backdrop-blur",
+          !open && pings > 0
+            ? "border-red-500/70 text-red-400 hover:bg-red-500/10"
+            : "border-primary/50 text-primary hover:bg-primary/10",
+        )}
         aria-label={open ? "Hide staff chat" : "Open staff chat"}
       >
         <MessageSquare className="h-4 w-4" />
         <span className="hidden sm:inline">Staff</span>
-        {!open && unread > 0 ? (
+        {!open && pings > 0 ? (
+          <span className="inline-flex min-w-[1.15rem] items-center justify-center rounded-full bg-red-500 px-1.5 py-0.5 text-[0.65rem] font-bold leading-none text-white">
+            {pings > 9 ? "9+" : pings}
+          </span>
+        ) : !open && unread > 0 ? (
           <span className="inline-flex min-w-[1.15rem] items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[0.65rem] font-bold leading-none text-primary-foreground">
             {unread > 9 ? "9+" : unread}
           </span>

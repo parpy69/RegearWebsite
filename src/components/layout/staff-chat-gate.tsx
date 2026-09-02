@@ -11,6 +11,7 @@ export async function StaffChatGate() {
     <StaffChat
       selfId={session.user.id}
       selfName={session.user.albionName}
+      selfRole={session.user.role}
     />
   );
 }
