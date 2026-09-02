@@ -104,11 +104,10 @@ export async function editStaffChat(
 export async function deleteStaffChat(
   id: string,
   actorId: string,
-  canModerate: boolean,
 ): Promise<"ok" | "not_found" | "forbidden"> {
   const existing = await prisma.staffChatMessage.findUnique({ where: { id } });
   if (!existing) return "not_found";
-  if (existing.authorId !== actorId && !canModerate) return "forbidden";
+  if (existing.authorId !== actorId) return "forbidden";
   await prisma.staffChatMessage.delete({ where: { id } });
   return "ok";
 }

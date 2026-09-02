@@ -1,7 +1,6 @@
 import { UserRole } from "@prisma/client";
 import { z } from "zod";
 import { jsonError, jsonOk, parseJson, withMinRole } from "@/lib/api";
-import { hasAtLeastRole } from "@/lib/permissions";
 import { rateLimit } from "@/lib/rate-limit";
 import { deleteStaffChat, editStaffChat } from "@/lib/staff-chat";
 import { STAFF_CHAT_MAX_LEN } from "@/lib/staff-chat-types";
@@ -35,8 +34,7 @@ export const PATCH = withMinRole<Ctx>(UserRole.OFFICER, async (req, { session, p
 
 export const DELETE = withMinRole<Ctx>(UserRole.OFFICER, async (_req, { session, params }) => {
   const { id } = await params;
-  const canModerate = hasAtLeastRole(session.user.role, "ADMIN");
-  const result = await deleteStaffChat(id, session.user.id, canModerate);
+  const result = await deleteStaffChat(id, session.user.id);
   if (result === "not_found") return jsonError(404, "Message not found.");
   if (result === "forbidden") return jsonError(403, "You can only delete your own messages.");
   return jsonOk({ ok: true });

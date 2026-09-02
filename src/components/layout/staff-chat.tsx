@@ -10,8 +10,8 @@ import {
   X,
 } from "lucide-react";
 import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { blobUploadsEnabled, uploadMediaViaBlob } from "@/lib/client-upload";
-import { hasAtLeastRole, type Role } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import {
   mentionHighlightTokens,
@@ -128,10 +128,11 @@ export function StaffChat({
   const scroller = useRef<HTMLDivElement | null>(null);
   const input = useRef<HTMLTextAreaElement | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
+  const editBox = useRef<HTMLDivElement | null>(null);
   const seenId = useRef<string | null>(null);
   const stick = useRef(true);
   const lightbox = useMediaLightbox();
-  const canModerate = hasAtLeastRole(selfRole as Role, "ADMIN");
+  const confirm = useConfirm();
 
   const pendingPreview = useMemo(
     () => (pendingFile ? URL.createObjectURL(pendingFile) : null),
@@ -241,10 +242,35 @@ export function StaffChat({
   }, [load, open]);
 
   useEffect(() => {
-    if (!open || !stick.current) return;
+    if (!open || !stick.current || editingId) return;
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, open]);
+  }, [messages, open, editingId]);
+
+  useEffect(() => {
+    if (!editingId) return;
+    const scrollerEl = scroller.current;
+    const box = editBox.current;
+    if (!scrollerEl || !box) return;
+    const id = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const boxRect = box.getBoundingClientRect();
+        const scrollerRect = scrollerEl.getBoundingClientRect();
+        let delta = 0;
+        if (boxRect.bottom > scrollerRect.bottom - 4) {
+          delta += boxRect.bottom - scrollerRect.bottom + 8;
+        }
+        if (boxRect.top < scrollerRect.top + 4) {
+          delta -= scrollerRect.top - boxRect.top + 8;
+        }
+        if (delta) scrollerEl.scrollTop += delta;
+        stick.current =
+          scrollerEl.scrollHeight - scrollerEl.scrollTop - scrollerEl.clientHeight < 48;
+        box.querySelector("textarea")?.focus();
+      });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [editingId]);
 
   useEffect(() => {
     setPicker(0);
@@ -389,19 +415,26 @@ export function StaffChat({
     setEditingId(null);
   }
 
-  async function remove(id: string) {
-    if (!window.confirm("Delete this message?")) return;
-    const prev = messages;
-    setMessages((list) => list.filter((m) => m.id !== id));
-    if (editingId === id) setEditingId(null);
-    const res = await fetch(`/api/staff-chat/${id}`, {
-      method: "DELETE",
-      credentials: "same-origin",
+  function remove(id: string) {
+    confirm.ask({
+      title: "Delete message?",
+      message: "This can't be undone.",
+      confirmLabel: "Delete",
+      cancelLabel: "Cancel",
+      tone: "danger",
+      onConfirm: async () => {
+        const res = await fetch(`/api/staff-chat/${id}`, {
+          method: "DELETE",
+          credentials: "same-origin",
+        });
+        if (!res.ok) {
+          setError("Failed to delete.");
+          throw new Error("delete failed");
+        }
+        setMessages((list) => list.filter((m) => m.id !== id));
+        if (editingId === id) setEditingId(null);
+      },
     });
-    if (!res.ok) {
-      setMessages(prev);
-      setError("Failed to delete.");
-    }
   }
 
   const canSend = !sending && (!!draft.trim() || !!pendingFile);
@@ -431,7 +464,7 @@ export function StaffChat({
 
           <div
             ref={scroller}
-            className="min-h-0 flex-1 space-y-2 overflow-y-auto px-2.5 py-2"
+            className="min-h-0 flex-1 space-y-2 overflow-y-auto px-2.5 py-2 [overflow-anchor:none]"
             onScroll={(e) => {
               const el = e.currentTarget;
               stick.current =
@@ -446,31 +479,53 @@ export function StaffChat({
               messages.map((m) => {
                 const mine = m.authorId === selfId;
                 const pinged = messagePingsYou(m, selfId, selfRole);
-                const canDelete = mine || canModerate;
                 const editing = editingId === m.id;
                 return (
                   <div
                     key={m.id}
                     className={cn("group flex flex-col", mine ? "items-end" : "items-start")}
                   >
-                    <p className="mb-0.5 px-0.5 text-[0.6rem] uppercase tracking-wider text-muted-foreground">
-                      {mine ? "You" : m.authorName}
-                      <span className="ml-1.5 font-mono normal-case tracking-normal opacity-70">
-                        {timeLabel(m.createdAt)}
-                      </span>
-                      {m.editedAt ? (
-                        <span className="ml-1 font-normal normal-case tracking-normal opacity-60">
-                          (edited)
+                    <p className="mb-0.5 flex max-w-[85%] items-center gap-1 px-0.5 text-[0.6rem] uppercase tracking-wider text-muted-foreground">
+                      <span className="min-w-0 truncate">
+                        {mine ? "You" : m.authorName}
+                        <span className="ml-1.5 font-mono normal-case tracking-normal opacity-70">
+                          {timeLabel(m.createdAt)}
                         </span>
-                      ) : null}
-                      {pinged ? (
-                        <span className="ml-1.5 font-semibold normal-case tracking-normal text-red-400">
-                          pinged you
+                        {m.editedAt ? (
+                          <span className="ml-1 font-normal normal-case tracking-normal opacity-60">
+                            (edited)
+                          </span>
+                        ) : null}
+                        {pinged ? (
+                          <span className="ml-1.5 font-semibold normal-case tracking-normal text-red-400">
+                            pinged you
+                          </span>
+                        ) : null}
+                      </span>
+                      {mine && !editing ? (
+                        <span className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                          <button
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => startEdit(m)}
+                            className="inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground hover:text-primary"
+                            aria-label="Edit message"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void remove(m.id)}
+                            className="inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground hover:text-red-400"
+                            aria-label="Delete message"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
                         </span>
                       ) : null}
                     </p>
                     {editing ? (
-                      <div className="flex w-[85%] flex-col gap-1">
+                      <div ref={editBox} className="flex w-[85%] flex-col gap-1">
                         <textarea
                           value={editDraft}
                           onChange={(e) => setEditDraft(e.target.value)}
@@ -506,7 +561,7 @@ export function StaffChat({
                     ) : (
                       <div
                         className={cn(
-                          "relative max-w-[85%] overflow-hidden rounded-md",
+                          "max-w-[85%] overflow-hidden rounded-md",
                           pinged
                             ? "border border-red-500/50 bg-red-500/15 text-foreground"
                             : mine
@@ -542,35 +597,6 @@ export function StaffChat({
                               tokens={highlightTokens}
                             />
                           </p>
-                        ) : null}
-                        {mine || canDelete ? (
-                          <div
-                            className={cn(
-                              "absolute top-1 flex gap-0.5",
-                              mine ? "left-1" : "right-1",
-                            )}
-                          >
-                            {mine ? (
-                              <button
-                                type="button"
-                                onClick={() => startEdit(m)}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-background/80 text-muted-foreground hover:text-primary"
-                                aria-label="Edit message"
-                              >
-                                <Pencil className="h-3 w-3" />
-                              </button>
-                            ) : null}
-                            {canDelete ? (
-                              <button
-                                type="button"
-                                onClick={() => void remove(m.id)}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-background/80 text-muted-foreground hover:text-red-400"
-                                aria-label="Delete message"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </button>
-                            ) : null}
-                          </div>
                         ) : null}
                       </div>
                     )}
@@ -752,6 +778,7 @@ export function StaffChat({
         index={lightbox.total > 1 ? lightbox.index : undefined}
         total={lightbox.total > 1 ? lightbox.total : undefined}
       />
+      {confirm.dialog}
     </div>
   );
 }
