@@ -121,6 +121,7 @@ model User {
   tallyDrops                CategoryTallyDrop[]
   tallyDropNoticesPosted    TallyDropNotice[] @relation("TallyDropNoticePoster")
   tallyDropNoticesCleared   TallyDropNotice[] @relation("TallyDropNoticeClearer")
+  staffChatMessages         StaffChatMessage[]
 
   @@index([role])
   @@index([status])
@@ -453,4 +454,18 @@ model Tournament {
   rules     String   @default("")
   updatedAt DateTime @updatedAt
   updatedById String?
+}
+
+/**
+ * Officer+ staff room. Members never see this — API is OFFICER-gated.
+ */
+model StaffChatMessage {
+  id        String   @id @default(cuid())
+  body      String
+  createdAt DateTime @default(now())
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId  String
+
+  @@index([createdAt])
+  @@index([authorId])
 }

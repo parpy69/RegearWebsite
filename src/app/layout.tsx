@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree } from "next/font/google";
 import { SiteHeader } from "@/components/layout/site-header";
+import { StaffChatGate } from "@/components/layout/staff-chat-gate";
 import { TallyDropBoardGate } from "@/components/layout/tally-drop-board-gate";
 import { ThemeScript } from "@/components/theme/theme-script";
 import { env } from "@/lib/env";
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="flex min-h-dvh flex-col font-sans">
         <SiteHeader />
         <TallyDropBoardGate />
+        <StaffChatGate />
         <main className="flex-1">{children}</main>
       </body>
     </html>
