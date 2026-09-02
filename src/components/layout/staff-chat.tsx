@@ -49,6 +49,33 @@ function clipboardImageToFile(raw: File): File {
   return new File([raw], name, { type, lastModified: Date.now() });
 }
 
+function looksLikeImage(file: File, mime = file.type): boolean {
+  if (mime.startsWith("image/")) return true;
+  return !mime && /\.(png|jpe?g|webp)$/i.test(file.name);
+}
+
+/** Discord / Win+Shift+S / "Copy image" — files live on `files` and/or `items`. */
+function clipboardImages(data: DataTransfer | null): File[] {
+  if (!data) return [];
+  const out: File[] = [];
+  const seen = new Set<string>();
+  const push = (raw: File | null, mime = raw?.type ?? "") => {
+    if (!raw || raw.size <= 0 || !looksLikeImage(raw, mime)) return;
+    const file = clipboardImageToFile(raw);
+    const key = `${file.size}:${file.type}:${file.lastModified}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(file);
+  };
+  for (const file of Array.from(data.files ?? [])) push(file);
+  for (const item of Array.from(data.items ?? [])) {
+    if (item.kind !== "file") continue;
+    if (item.type && !item.type.startsWith("image/")) continue;
+    push(item.getAsFile(), item.type);
+  }
+  return out;
+}
+
 function validateImage(f: File): string | null {
   if (!(ACCEPTED as readonly string[]).includes(f.type)) {
     return "Only PNG, JPEG or WEBP.";
@@ -129,6 +156,7 @@ export function StaffChat({
   const input = useRef<HTMLTextAreaElement | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const editBox = useRef<HTMLDivElement | null>(null);
+  const chatRoot = useRef<HTMLDivElement | null>(null);
   const seenId = useRef<string | null>(null);
   const stick = useRef(true);
   const lightbox = useMediaLightbox();
@@ -300,7 +328,7 @@ export function StaffChat({
     });
   }
 
-  function attachFile(raw: File) {
+  const attachFile = useCallback((raw: File) => {
     const file = clipboardImageToFile(raw);
     const err = validateImage(file);
     if (err) {
@@ -309,7 +337,36 @@ export function StaffChat({
     }
     setError(null);
     setPendingFile(file);
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPaste(e: ClipboardEvent) {
+      const files = clipboardImages(e.clipboardData);
+      if (files.length === 0) return;
+      const target = e.target as HTMLElement | null;
+      const inside = !!(
+        chatRoot.current &&
+        target &&
+        chatRoot.current.contains(target)
+      );
+      if (!inside) {
+        if (
+          target &&
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable)
+        ) {
+          return;
+        }
+      }
+      e.preventDefault();
+      attachFile(files[0]);
+    }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [open, attachFile]);
 
   async function send() {
     const body = draft.trim();
@@ -440,7 +497,10 @@ export function StaffChat({
   const canSend = !sending && (!!draft.trim() || !!pendingFile);
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
+    <div
+      ref={chatRoot}
+      className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2"
+    >
       {open ? (
         <section className="flex h-[min(28rem,70dvh)] w-[min(22rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-md border border-border/70 bg-background/95 shadow-xl backdrop-blur">
           <header className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
@@ -689,15 +749,6 @@ export function StaffChat({
                 }}
                 onClick={(e) => setCaret(e.currentTarget.selectionStart)}
                 onKeyUp={(e) => setCaret(e.currentTarget.selectionStart)}
-                onPaste={(e) => {
-                  const item = [...e.clipboardData.items].find((i) =>
-                    i.type.startsWith("image/"),
-                  );
-                  const file = item?.getAsFile();
-                  if (!file) return;
-                  e.preventDefault();
-                  attachFile(file);
-                }}
                 onKeyDown={(e) => {
                   if (mention && mentionOpts.length > 0) {
                     if (e.key === "ArrowDown") {
@@ -728,7 +779,7 @@ export function StaffChat({
                     void send();
                   }
                 }}
-                placeholder="Message…  @ to ping"
+                placeholder="Message…  @ to ping, paste image"
                 rows={1}
                 maxLength={STAFF_CHAT_MAX_LEN}
                 className="max-h-24 min-h-9 flex-1 resize-none rounded-md border border-border/60 bg-surface/40 px-2.5 py-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-primary/50"
