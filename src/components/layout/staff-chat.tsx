@@ -4,10 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MessageSquare, Send, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  isKnownMentionToken,
-  mentionPingsRole,
+  mentionHighlightTokens,
+  messagePingsYou,
+  splitMentionBody,
   STAFF_MENTION_OPTIONS,
   type StaffChatMessageDto,
+  type StaffPerson,
 } from "@/lib/staff-chat-types";
 
 const POLL_OPEN_MS = 2000;
@@ -31,15 +33,20 @@ function activeMention(text: string, caret: number): { start: number; query: str
   return { start: at, query };
 }
 
-function MessageBody({ body, pinged }: { body: string; pinged: boolean }) {
-  const parts = body.split(/(@[A-Za-z]+)/g);
+function MessageBody({
+  body,
+  pinged,
+  tokens,
+}: {
+  body: string;
+  pinged: boolean;
+  tokens: string[];
+}) {
+  const parts = splitMentionBody(body, tokens);
   return (
     <>
-      {parts.map((part, i) => {
-        if (!part.startsWith("@")) return <span key={i}>{part}</span>;
-        const token = part.slice(1);
-        if (!isKnownMentionToken(token)) return <span key={i}>{part}</span>;
-        return (
+      {parts.map((part, i) =>
+        part.mention ? (
           <span
             key={i}
             className={cn(
@@ -49,10 +56,12 @@ function MessageBody({ body, pinged }: { body: string; pinged: boolean }) {
                 : "bg-primary/20 text-primary",
             )}
           >
-            {part}
+            {part.text}
           </span>
-        );
-      })}
+        ) : (
+          <span key={i}>{part.text}</span>
+        ),
+      )}
     </>
   );
 }
@@ -68,6 +77,7 @@ export function StaffChat({
 }) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<StaffChatMessageDto[]>([]);
+  const [staff, setStaff] = useState<StaffPerson[]>([]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -80,16 +90,30 @@ export function StaffChat({
   const stick = useRef(true);
 
   const mention = activeMention(draft, caret);
+  const highlightTokens = useMemo(() => mentionHighlightTokens(staff), [staff]);
   const mentionOpts = useMemo(() => {
     if (!mention) return [];
     const q = mention.query.toLowerCase();
-    return STAFF_MENTION_OPTIONS.filter(
+    const roles = STAFF_MENTION_OPTIONS.filter(
       (o) =>
         o.token.toLowerCase().startsWith(q) ||
         o.label.toLowerCase().startsWith(q) ||
         o.key.toLowerCase().startsWith(q),
-    );
-  }, [mention]);
+    ).map((o) => ({
+      id: `role:${o.key}`,
+      token: o.token,
+      hint: o.hint,
+    }));
+    const people = staff
+      .filter((s) => s.name.toLowerCase().includes(q))
+      .slice(0, 8)
+      .map((s) => ({
+        id: `user:${s.id}`,
+        token: s.name,
+        hint: s.role.toLowerCase(),
+      }));
+    return [...roles, ...people];
+  }, [mention, staff]);
 
   useEffect(() => {
     try {
@@ -104,10 +128,7 @@ export function StaffChat({
     (list: StaffChatMessageDto[], sinceId: string | null) => {
       const start = sinceId ? list.findIndex((m) => m.id === sinceId) + 1 : 0;
       const slice = start <= 0 && sinceId ? list : list.slice(Math.max(0, start));
-      return slice.filter(
-        (m) =>
-          m.authorId !== selfId && mentionPingsRole(m.mentions ?? [], selfRole),
-      ).length;
+      return slice.filter((m) => messagePingsYou(m, selfId, selfRole)).length;
     },
     [selfId, selfRole],
   );
@@ -131,8 +152,12 @@ export function StaffChat({
         credentials: "same-origin",
       });
       if (!res.ok) return;
-      const body = (await res.json()) as { messages?: StaffChatMessageDto[] };
+      const body = (await res.json()) as {
+        messages?: StaffChatMessageDto[];
+        staff?: StaffPerson[];
+      };
       const list = body.messages ?? [];
+      setStaff(body.staff ?? []);
       setMessages(list);
       if (open) {
         markSeen(list);
@@ -260,13 +285,12 @@ export function StaffChat({
           >
             {messages.length === 0 ? (
               <p className="px-1 py-8 text-center text-xs text-muted-foreground">
-                No messages yet. Type @ to ping a role.
+                No messages yet. Type @ to ping a person or role.
               </p>
             ) : (
               messages.map((m) => {
                 const mine = m.authorId === selfId;
-                const pinged =
-                  !mine && mentionPingsRole(m.mentions ?? [], selfRole);
+                const pinged = messagePingsYou(m, selfId, selfRole);
                 return (
                   <div
                     key={m.id}
@@ -293,7 +317,11 @@ export function StaffChat({
                             : "border border-border/60 bg-surface/60 text-foreground",
                       )}
                     >
-                      <MessageBody body={m.body} pinged={pinged} />
+                      <MessageBody
+                        body={m.body}
+                        pinged={pinged}
+                        tokens={highlightTokens}
+                      />
                     </p>
                   </div>
                 );
@@ -313,9 +341,9 @@ export function StaffChat({
             }}
           >
             {mention && mentionOpts.length > 0 ? (
-              <ul className="absolute bottom-full left-2 right-12 z-10 mb-1 overflow-hidden rounded-md border border-border/70 bg-surface-raised shadow-lg">
+              <ul className="absolute bottom-full left-2 right-12 z-10 mb-1 max-h-48 overflow-y-auto rounded-md border border-border/70 bg-surface-raised shadow-lg">
                 {mentionOpts.map((o, i) => (
-                  <li key={o.key}>
+                  <li key={o.id}>
                     <button
                       type="button"
                       onMouseDown={(e) => {
@@ -377,7 +405,7 @@ export function StaffChat({
                   void send();
                 }
               }}
-              placeholder="Message…  @ to ping a role"
+              placeholder="Message…  @ to ping"
               rows={1}
               maxLength={400}
               className="max-h-24 min-h-9 flex-1 resize-none rounded-md border border-border/60 bg-surface/40 px-2.5 py-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-primary/50"

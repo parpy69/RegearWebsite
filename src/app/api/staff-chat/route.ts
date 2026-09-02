@@ -16,8 +16,8 @@ const postSchema = z.object({
 });
 
 export const GET = withMinRole(UserRole.OFFICER, async () => {
-  const messages = await listStaffChat();
-  const res = jsonOk({ messages });
+  const { messages, staff } = await listStaffChat();
+  const res = jsonOk({ messages, staff });
   res.headers.set("Cache-Control", "no-store, max-age=0");
   return res;
 });
