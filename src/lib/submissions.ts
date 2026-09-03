@@ -19,8 +19,14 @@ import { getItemsByIds } from "@/lib/items";
 import { canModifySubmission, hasAtLeastRole, type Role } from "@/lib/permissions";
 import { userCanAccessCategory } from "@/lib/category-access";
 import { MAX_OC_BREAK_CLIPS } from "@/lib/upload-limits";
+import {
+  DEFAULT_ITEM_TIER,
+  MAX_ITEM_TIER,
+  MIN_ITEM_TIER,
+} from "@/lib/item-tiers";
 
 export { MAX_OC_BREAK_CLIPS };
+export { DEFAULT_ITEM_TIER, MAX_ITEM_TIER, MIN_ITEM_TIER };
 
 // -----------------------------------------------------------------------------
 // Validation schemas — reused by API + tests
@@ -35,10 +41,6 @@ export const MAX_TIME_LENGTH = 40;
 // who dies multiple times in one CTA proves every death without spawning a
 // bunch of near-duplicate submissions.
 export const MAX_SCREENSHOTS_PER_SUBMISSION = 6;
-// Guild regears T7–T10. T7 is flat tier; T8+ covers base and enchant tiers.
-export const MIN_ITEM_TIER = 7;
-export const MAX_ITEM_TIER = 10;
-export const DEFAULT_ITEM_TIER = 8;
 
 /** User-facing status label for regear submission badges (DB enum stays REJECTED). */
 export function formatSubmissionStatusLabel(status: SubmissionStatus | string): string {

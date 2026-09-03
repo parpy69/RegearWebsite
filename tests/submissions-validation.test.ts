@@ -26,17 +26,17 @@ describe("submissionItemsSchema", () => {
     expect(
       submissionItemsSchema.safeParse([{ itemId: "abc", tier: 6, quantity: 1 }]).success,
     ).toBe(false);
-    // Above T10 ceiling.
+    // Above T11 ceiling.
     expect(
-      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 11, quantity: 1 }]).success,
+      submissionItemsSchema.safeParse([{ itemId: "abc", tier: 12, quantity: 1 }]).success,
     ).toBe(false);
     expect(
       submissionItemsSchema.safeParse([{ itemId: "abc", tier: 8.5, quantity: 1 }]).success,
     ).toBe(false);
   });
 
-  it("accepts T7, T8, T9, and T10", () => {
-    for (const t of [7, 8, 9, 10] as const) {
+  it("accepts T7 through T11", () => {
+    for (const t of [7, 8, 9, 10, 11] as const) {
       const parsed = submissionItemsSchema.parse([
         { itemId: "abc", tier: t, quantity: 1 },
       ]);

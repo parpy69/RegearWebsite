@@ -6,6 +6,12 @@ import { Search, Plus, X } from "lucide-react";
 import { Input, Label } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+  DEFAULT_ITEM_TIER,
+  ITEM_TIER_OPTIONS,
+  MAX_ITEM_TIER,
+  MIN_ITEM_TIER,
+} from "@/lib/item-tiers";
 
 export interface PickerItem {
   id: string;
@@ -28,12 +34,6 @@ interface ItemPickerProps {
   onChange: (next: SelectedItem[]) => void;
   disabled?: boolean;
 }
-
-// Guild regears T7–T10. Order high→low so the default (T8) sits near the top.
-const MIN_TIER = 7;
-const MAX_TIER = 10;
-const TIER_OPTIONS = [10, 9, 8, 7] as const;
-const DEFAULT_TIER = 8;
 
 function keyFor(itemId: string, tier: number) {
   return `${itemId}#${tier}`;
@@ -58,7 +58,7 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
   const [showDropdown, setShowDropdown] = useState(false);
   const [pending, setPending] = useState<PickerItem | null>(null);
   const [quantity, setQuantity] = useState(1);
-  const [tier, setTier] = useState<number>(DEFAULT_TIER);
+  const [tier, setTier] = useState<number>(DEFAULT_ITEM_TIER);
   const [highlight, setHighlight] = useState(0);
   const [mounted, setMounted] = useState(false);
   const [composing, setComposing] = useState(false);
@@ -164,9 +164,11 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
     setQuantity(1);
     // Snap the picker default to a valid guild tier when the catalog has one.
     const catalog =
-      typeof item.tier === "number" && item.tier >= MIN_TIER && item.tier <= MAX_TIER
+      typeof item.tier === "number" &&
+      item.tier >= MIN_ITEM_TIER &&
+      item.tier <= MAX_ITEM_TIER
         ? item.tier
-        : DEFAULT_TIER;
+        : DEFAULT_ITEM_TIER;
     setTier(catalog);
   }, []);
 
@@ -174,14 +176,14 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
     setPending(null);
     setQuery("");
     setQuantity(1);
-    setTier(DEFAULT_TIER);
+    setTier(DEFAULT_ITEM_TIER);
     inputRef.current?.focus();
   }, []);
 
   const addItem = useCallback(() => {
     if (!pending || quantity < 1) return;
     const q = Math.max(1, Math.min(999, Math.floor(quantity)));
-    const t = Math.max(MIN_TIER, Math.min(MAX_TIER, Math.floor(tier)));
+    const t = Math.max(MIN_ITEM_TIER, Math.min(MAX_ITEM_TIER, Math.floor(tier)));
     const existingIdx = value.findIndex(
       (v) => v.itemId === pending.id && v.tier === t,
     );
@@ -221,7 +223,7 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
 
   const setItemTier = useCallback(
     (itemId: string, oldTier: number, newTier: number) => {
-      const t = Math.max(MIN_TIER, Math.min(MAX_TIER, Math.floor(newTier)));
+      const t = Math.max(MIN_ITEM_TIER, Math.min(MAX_ITEM_TIER, Math.floor(newTier)));
       // Moving to a tier we already track for this item → merge quantities.
       const collisionIdx = value.findIndex(
         (v) => v.itemId === itemId && v.tier === t && !(v.itemId === itemId && v.tier === oldTier),
@@ -497,7 +499,7 @@ function TierSelect({ value, onChange, disabled, className }: TierSelectProps) {
         className,
       )}
     >
-      {TIER_OPTIONS.map((t) => (
+      {ITEM_TIER_OPTIONS.map((t) => (
         <option key={t} value={t}>
           T{t}
         </option>
