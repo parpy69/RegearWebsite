@@ -17,6 +17,7 @@ import { PageHeader } from "@/components/ui/container";
 import { Badge } from "@/components/ui/badge";
 import { ChestBadge } from "@/components/regear/chest-badge";
 import { cn } from "@/lib/utils";
+import { officerNotesForDisplay } from "@/lib/officer-notes";
 
 const STATUS_TONE: Record<
   string,
@@ -451,6 +452,7 @@ function SubmissionRow({
     submission.status,
     submission.reviewedBy?.albionName,
   );
+  const officerNotes = officerNotesForDisplay(submission);
   const submittedAt = new Date(submission.createdAt).toLocaleString(undefined, {
     month: "short",
     day: "numeric",
@@ -545,13 +547,14 @@ function SubmissionRow({
           {totalUnits === 1 ? "" : "s"}
           {reviewAction ? ` · ${reviewAction}` : ""}
         </p>
-        {submission.reviewNote ? (
-          <p className="line-clamp-2 text-xs text-primary/80">
-            {submission.reviewNoteBy?.albionName
-              ? `Note by ${submission.reviewNoteBy.albionName}: `
-              : "Note: "}
-            {submission.reviewNote}
-          </p>
+        {officerNotes.length > 0 ? (
+          <div className="space-y-0.5">
+            {officerNotes.map((note) => (
+              <p key={note.id} className="line-clamp-2 text-xs text-primary/80">
+                Note by {note.authorNameSnap}: {note.body}
+              </p>
+            ))}
+          </div>
         ) : null}
       </div>
       <ArrowRight className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" />

@@ -25,6 +25,7 @@ import {
   MAX_ITEM_TIER,
   MIN_ITEM_TIER,
 } from "@/lib/item-tiers";
+import { addOfficerNote } from "@/lib/officer-notes";
 import {
   allowedTiersForItem,
   formatAllowedTiers,
@@ -387,6 +388,9 @@ export const submissionInclude = {
   editLogs: {
     orderBy: { createdAt: "desc" as const },
     take: 30,
+  },
+  officerNotes: {
+    orderBy: { createdAt: "asc" as const },
   },
 } satisfies Prisma.RegearSubmissionInclude;
 
@@ -790,17 +794,16 @@ export type SubmissionReviewInput = z.infer<typeof submissionReviewSchema>;
 
 export interface ReviewSubmissionArgs {
   id: string;
-  reviewer: { id: string; role: Role };
+  reviewer: { id: string; role: Role; albionName: string };
   input: SubmissionReviewInput;
 }
 
 /**
- * Change a submission's status and/or officer note. Only OFFICER+ callers
- * should reach this. Setting status back to PENDING clears the reviewer stamp
- * so the submitter can edit again — the note itself is preserved.
- *
- * Note authorship (`reviewNoteBy`) is only updated when the note text changes,
- * so Approve/Deny by a different officer does not steal the note attribution.
+ * Change a submission's status. Only OFFICER+ callers should reach this.
+ * Setting status back to PENDING clears the reviewer stamp so the submitter
+ * can edit again. Officer notes are per-author (`SubmissionOfficerNote`) and
+ * are never overwritten here — a non-empty `reviewNote` in the payload is
+ * appended as a new note from this reviewer.
  */
 export async function reviewSubmission(
   args: ReviewSubmissionArgs,
@@ -811,7 +814,7 @@ export async function reviewSubmission(
   }
   const existing = await prisma.regearSubmission.findUnique({
     where: { id },
-    select: { id: true, status: true, reviewNote: true, reviewNoteById: true },
+    select: { id: true, status: true, reviewNote: true },
   });
   if (!existing) throw new SubmissionError(404, "Submission not found.");
 
@@ -824,27 +827,25 @@ export async function reviewSubmission(
   }
 
   const statusChanged = existing.status !== input.status;
-
-  const nextNote =
-    input.reviewNote === undefined
-      ? existing.reviewNote
-      : input.reviewNote && input.reviewNote.trim()
-        ? input.reviewNote.trim()
-        : null;
-  const noteChanged = (existing.reviewNote ?? null) !== nextNote;
+  const incoming = input.reviewNote?.trim() ?? "";
+  // Stale clients used to resend the shared reviewNote on Approve/Deny.
+  // Ignore that echo so we don't duplicate the legacy note as a new row.
+  if (incoming && incoming !== (existing.reviewNote ?? "").trim()) {
+    await addOfficerNote({
+      submissionId: id,
+      actor: {
+        id: reviewer.id,
+        role: reviewer.role,
+        albionName: reviewer.albionName,
+      },
+      body: incoming,
+    });
+  }
 
   return prisma.regearSubmission.update({
     where: { id },
     data: {
       status: input.status,
-      reviewNote: nextNote,
-      reviewNoteById: noteChanged
-        ? nextNote
-          ? reviewer.id
-          : null
-        : existing.reviewNoteById,
-      // Only stamp reviewer / reviewedAt when the status actually changes —
-      // note-only saves must not re-trigger member dashboard notifications.
       ...(clearing
         ? { reviewedById: null, reviewedAt: null }
         : statusChanged

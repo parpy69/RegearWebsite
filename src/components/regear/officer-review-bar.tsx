@@ -1,20 +1,21 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, XCircle, Undo2, Loader2, Trash2 } from "lucide-react";
+import { CheckCircle2, XCircle, Undo2, Loader2, Trash2, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatReviewActionBy } from "@/lib/submissions";
+import type { OfficerNoteClient } from "@/lib/officer-notes";
 
 type Status = "PENDING" | "APPROVED" | "REJECTED" | "REGEARED";
 
 interface Props {
   submissionId: string;
   status: Status;
-  reviewNote?: string | null;
+  notes: OfficerNoteClient[];
+  currentUserId: string;
   reviewerName?: string | null;
-  noteAuthorName?: string | null;
   submitterName?: string;
   /** Reopen (status → PENDING) is admin-only. Officers keep Approve/Deny/Edit. */
   canReopen?: boolean;
@@ -22,73 +23,128 @@ interface Props {
   canDelete?: boolean;
 }
 
+function formatNoteWhen(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    month: "short",
+    day: "numeric",
+  });
+}
+
 /**
  * Officer-only inline review controls. Fires the tally to update on the
  * server, then triggers a router refresh so the page's Server Components
  * re-run and every dashboard/thread/summary shows the new numbers.
+ *
+ * Notes are per-officer: anyone can add their own, nobody can edit another's.
  *
  * "Delivered" maps to DB status REGEARED (kept for tallies / history).
  */
 export function OfficerReviewBar({
   submissionId,
   status,
-  reviewNote,
+  notes,
+  currentUserId,
   reviewerName,
-  noteAuthorName,
   submitterName,
   canReopen = false,
   canDelete = false,
 }: Props) {
   const router = useRouter();
-  const [note, setNote] = useState(reviewNote ?? "");
-  const [showNote, setShowNote] = useState(false);
+  const [composer, setComposer] = useState<"new" | string | null>(null);
+  const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [savingNote, setSavingNote] = useState(false);
+  const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteArmed, setDeleteArmed] = useState(false);
 
-  useEffect(() => {
-    setNote(reviewNote ?? "");
-  }, [reviewNote]);
-
-  async function submit(next: Status) {
-    setError(null);
-    const res = await fetch(`/api/regear/submissions/${submissionId}/review`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        status: next,
-        reviewNote: note.trim() ? note.trim() : null,
-      }),
-    });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      setError(body?.error?.message ?? `Request failed (${res.status}).`);
-      return;
-    }
+  function refresh() {
     startTransition(() => router.refresh());
   }
 
-  async function saveNote() {
+  async function submit(next: Status) {
     setError(null);
-    setSavingNote(true);
+    if (composer === "new" && draft.trim()) {
+      const saved = await postNote(draft.trim());
+      if (!saved) return;
+      setComposer(null);
+      setDraft("");
+    }
     const res = await fetch(`/api/regear/submissions/${submissionId}/review`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        status,
-        reviewNote: note.trim() ? note.trim() : null,
-      }),
+      body: JSON.stringify({ status: next }),
     });
-    setSavingNote(false);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       setError(body?.error?.message ?? `Request failed (${res.status}).`);
       return;
     }
-    setShowNote(false);
-    startTransition(() => router.refresh());
+    refresh();
+  }
+
+  async function postNote(body: string): Promise<boolean> {
+    const res = await fetch(`/api/regear/submissions/${submissionId}/notes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body }),
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      setError(json?.error?.message ?? `Request failed (${res.status}).`);
+      return false;
+    }
+    return true;
+  }
+
+  async function saveNote() {
+    const body = draft.trim();
+    if (!body || !composer) return;
+    setError(null);
+    setSavingNote(true);
+    const res =
+      composer === "new"
+        ? await fetch(`/api/regear/submissions/${submissionId}/notes`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ body }),
+          })
+        : await fetch(`/api/regear/submissions/${submissionId}/notes/${composer}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ body }),
+          });
+    setSavingNote(false);
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      setError(json?.error?.message ?? `Request failed (${res.status}).`);
+      return;
+    }
+    setComposer(null);
+    setDraft("");
+    refresh();
+  }
+
+  async function removeNote(noteId: string) {
+    setError(null);
+    setDeletingNoteId(noteId);
+    const res = await fetch(`/api/regear/submissions/${submissionId}/notes/${noteId}`, {
+      method: "DELETE",
+    });
+    setDeletingNoteId(null);
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      setError(json?.error?.message ?? `Request failed (${res.status}).`);
+      return;
+    }
+    if (composer === noteId) {
+      setComposer(null);
+      setDraft("");
+    }
+    refresh();
   }
 
   async function doDelete() {
@@ -104,12 +160,24 @@ export function OfficerReviewBar({
       setError(body?.error?.message ?? `Request failed (${res.status}).`);
       return;
     }
-    startTransition(() => router.refresh());
+    refresh();
   }
 
   function onDeliveredToggle(checked: boolean) {
     if (checked) void submit("REGEARED");
     else void submit("APPROVED");
+  }
+
+  function openNewNote() {
+    setError(null);
+    setComposer("new");
+    setDraft("");
+  }
+
+  function openEdit(note: OfficerNoteClient) {
+    setError(null);
+    setComposer(note.id);
+    setDraft(note.body);
   }
 
   const reviewAction = formatReviewActionBy(status, reviewerName);
@@ -208,9 +276,19 @@ export function OfficerReviewBar({
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => setShowNote((v) => !v)}
+              className="gap-1"
+              onClick={() =>
+                composer === "new" ? (setComposer(null), setDraft("")) : openNewNote()
+              }
             >
-              {showNote ? "Hide note" : reviewNote ? "Edit note" : "+ Note"}
+              {composer === "new" ? (
+                "Hide note"
+              ) : (
+                <>
+                  <Plus className="h-3.5 w-3.5" />
+                  Note
+                </>
+              )}
             </Button>
             {canDelete ? (
               deleteArmed ? (
@@ -254,35 +332,88 @@ export function OfficerReviewBar({
             ) : null}
           </div>
         </div>
-        {showNote ? (
-          <div className="mt-2 space-y-2">
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              rows={2}
-              placeholder="Optional reason / context (visible to submitter)"
-              className="w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
-            />
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                size="sm"
-                onClick={saveNote}
-                disabled={pending || savingNote}
-              >
-                {savingNote ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : null}
-                Save note
-              </Button>
-            </div>
-          </div>
-        ) : reviewNote ? (
-          <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">
-            {noteAuthorName ? `Note by ${noteAuthorName}: ` : "Note: "}
-            {reviewNote}
-          </p>
+
+        {notes.length > 0 ? (
+          <ul className="mt-2 space-y-2">
+            {notes.map((note) => {
+              const own = note.authorId === currentUserId;
+              const editing = composer === note.id;
+              return (
+                <li
+                  key={note.id}
+                  className="rounded-md border border-border/50 bg-background/40 px-2.5 py-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground/90">
+                        {note.authorNameSnap}
+                      </span>
+                      {" · "}
+                      {formatNoteWhen(note.createdAt)}
+                    </p>
+                    {own ? (
+                      <span className="inline-flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            editing
+                              ? (setComposer(null), setDraft(""))
+                              : openEdit(note)
+                          }
+                          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[0.7rem] text-muted-foreground hover:bg-surface-raised/70 hover:text-foreground"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          {editing ? "Cancel" : "Edit"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingNoteId === note.id}
+                          onClick={() => void removeNote(note.id)}
+                          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[0.7rem] text-red-700 hover:bg-red-500/10 dark:text-red-300"
+                        >
+                          {deletingNoteId === note.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3 w-3" />
+                          )}
+                          Delete
+                        </button>
+                      </span>
+                    ) : null}
+                  </div>
+                  {editing ? (
+                    <NoteDraft
+                      draft={draft}
+                      onChange={setDraft}
+                      onSave={() => void saveNote()}
+                      saving={savingNote}
+                      pending={pending}
+                      submitLabel="Save note"
+                      placeholder="Edit your note"
+                    />
+                  ) : (
+                    <p className="mt-1 whitespace-pre-wrap text-xs text-foreground/90">
+                      {note.body}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         ) : null}
+
+        {composer === "new" ? (
+          <NoteDraft
+            draft={draft}
+            onChange={setDraft}
+            onSave={() => void saveNote()}
+            saving={savingNote}
+            pending={pending}
+            submitLabel="Add note"
+            placeholder="Your note (visible to the submitter). Does not replace other officers' notes."
+          />
+        ) : null}
+
         {deleteArmed && !deleting ? (
           <p className="mt-2 text-xs text-red-700/90 dark:text-red-300/90">
             Permanently removes {submitterName ?? "this"} submission, media, and
@@ -294,5 +425,46 @@ export function OfficerReviewBar({
         ) : null}
       </div>
     </>
+  );
+}
+
+function NoteDraft({
+  draft,
+  onChange,
+  onSave,
+  saving,
+  pending,
+  submitLabel,
+  placeholder,
+}: {
+  draft: string;
+  onChange: (value: string) => void;
+  onSave: () => void;
+  saving: boolean;
+  pending: boolean;
+  submitLabel: string;
+  placeholder: string;
+}) {
+  return (
+    <div className="mt-2 space-y-2">
+      <textarea
+        value={draft}
+        onChange={(e) => onChange(e.target.value)}
+        rows={2}
+        placeholder={placeholder}
+        className="w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
+      />
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          size="sm"
+          onClick={onSave}
+          disabled={pending || saving || !draft.trim()}
+        >
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+          {submitLabel}
+        </Button>
+      </div>
+    </div>
   );
 }

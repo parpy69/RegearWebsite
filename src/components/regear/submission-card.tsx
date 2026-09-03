@@ -19,6 +19,10 @@ import { ChestBadge } from "@/components/regear/chest-badge";
 import { tierBadgeClassName } from "@/lib/item-chip-styles";
 import { cn } from "@/lib/utils";
 import { SubmissionEditTrail } from "@/components/regear/submission-edit-trail";
+import {
+  officerNotesForDisplay,
+  toClientOfficerNotes,
+} from "@/lib/officer-notes";
 
 const STATUS_TONE: Record<
   string,
@@ -59,6 +63,7 @@ export function SubmissionCard({
     submission.status,
     submission.reviewedBy?.albionName,
   );
+  const officerNotes = toClientOfficerNotes(officerNotesForDisplay(submission));
   const submittedAt = new Date(submission.createdAt).toLocaleString(undefined, {
     hour: "2-digit",
     minute: "2-digit",
@@ -185,21 +190,23 @@ export function SubmissionCard({
             </p>
           ) : null}
 
-          {submission.reviewNote && !showReviewControls ? (
-            <div className="mt-3 space-y-1 rounded-md border border-primary/30 bg-primary/5 px-3 py-2">
+          {officerNotes.length > 0 && !showReviewControls ? (
+            <div className="mt-3 space-y-1.5 rounded-md border border-primary/30 bg-primary/5 px-3 py-2">
               {reviewAction ? (
                 <p className="text-xs text-muted-foreground">{reviewAction}</p>
               ) : null}
-              <p className="whitespace-pre-wrap text-xs text-primary/90">
-                {submission.reviewNoteBy?.albionName
-                  ? `Note by ${submission.reviewNoteBy.albionName}: `
-                  : "Note: "}
-                {submission.reviewNote}
-              </p>
+              {officerNotes.map((note) => (
+                <p key={note.id} className="whitespace-pre-wrap text-xs text-primary/90">
+                  <span className="text-muted-foreground">
+                    Note by {note.authorNameSnap}:{" "}
+                  </span>
+                  {note.body}
+                </p>
+              ))}
             </div>
           ) : null}
 
-          {!submission.reviewNote && !showReviewControls && reviewAction ? (
+          {officerNotes.length === 0 && !showReviewControls && reviewAction ? (
             <p className="mt-3 text-xs text-muted-foreground">{reviewAction}</p>
           ) : null}
 
@@ -212,9 +219,9 @@ export function SubmissionCard({
             <OfficerReviewBar
               submissionId={submission.id}
               status={submission.status}
-              reviewNote={submission.reviewNote}
+              notes={officerNotes}
+              currentUserId={currentUserId}
               reviewerName={submission.reviewedBy?.albionName}
-              noteAuthorName={submission.reviewNoteBy?.albionName}
               submitterName={submission.submitter.albionName}
               canReopen={canReopen}
               canDelete={canDelete}

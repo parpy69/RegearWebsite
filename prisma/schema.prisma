@@ -112,6 +112,7 @@ model User {
   submissions   RegearSubmission[]
   reviewed      RegearSubmission[] @relation("SubmissionReviewer")
   reviewNotes   RegearSubmission[] @relation("SubmissionNoteAuthor")
+  officerNotesWritten       SubmissionOfficerNote[]  @relation("OfficerNoteAuthor")
   membershipRequests        GuildMembershipRequest[] @relation("MembershipRequestSubmitter")
   membershipRequestReviews  GuildMembershipRequest[] @relation("MembershipRequestReviewer")
   auditActions              AuditLog[]               @relation("AuditActor")
@@ -312,6 +313,7 @@ model RegearSubmission {
 
   items          SubmissionItem[]
   editLogs       SubmissionEditLog[]
+  officerNotes   SubmissionOfficerNote[]
 
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
@@ -457,6 +459,24 @@ model SubmissionEditLog {
   actorNameSnap  String
   entries        Json
   createdAt      DateTime         @default(now())
+
+  @@index([submissionId, createdAt])
+}
+
+/**
+ * Per-officer notes on a regear ticket. Append-only across staff — nobody
+ * overwrites someone else's note. Authors may edit/delete their own rows.
+ */
+model SubmissionOfficerNote {
+  id             String           @id @default(cuid())
+  submission     RegearSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  submissionId   String
+  author         User?            @relation("OfficerNoteAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  authorId       String?
+  authorNameSnap String
+  body           String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
 
   @@index([submissionId, createdAt])
 }
