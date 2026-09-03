@@ -103,6 +103,15 @@ describe("item search matching", () => {
     expect(itemMatchesSearch(corpus, tokenizeSearchQuery("HOJ"))).toBe(true);
   });
 
+  it("Spirithunter matches Spirit Hunter via seed alias", () => {
+    const corpus = itemSearchCorpus(normalizeItemName("Spirithunter"));
+    expect(corpus).toContain("spirit hunter");
+    expect(
+      itemMatchesSearch(corpus, tokenizeSearchQuery("Spirit Hunter")),
+    ).toBe(true);
+    expect(itemMatchesSearch(corpus, tokenizeSearchQuery("spirit"))).toBe(true);
+  });
+
   it("BMS matches Black Monk Staff via seed alias", () => {
     const corpus = itemSearchCorpus(normalizeItemName("BMS"));
     expect(corpus).toContain("black monk staff");
