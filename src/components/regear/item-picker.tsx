@@ -34,6 +34,8 @@ interface ItemPickerProps {
   disabled?: boolean;
   /** Runho / Rookie BS — shoes can be T8 or T9 instead of T8-only. */
   allowBsShoeTiers?: boolean;
+  /** Gucci Return — all items T7–T11. */
+  unlockAllTiers?: boolean;
 }
 
 function keyFor(itemId: string, tier: number) {
@@ -57,7 +59,12 @@ export function ItemPicker({
   onChange,
   disabled,
   allowBsShoeTiers = false,
+  unlockAllTiers = false,
 }: ItemPickerProps) {
+  const lockOpts = useMemo(
+    () => ({ allowBsShoeTiers, unlockAllTiers }),
+    [allowBsShoeTiers, unlockAllTiers],
+  );
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PickerItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -169,10 +176,10 @@ export function ItemPicker({
       setQuery(item.name);
       setShowDropdown(false);
       setQuantity(1);
-      const allowed = allowedTiersForItem(item.name, { allowBsShoeTiers });
+      const allowed = allowedTiersForItem(item.name, lockOpts);
       setTier((prev) => snapItemTier(allowed, prev));
     },
-    [allowBsShoeTiers],
+    [lockOpts],
   );
 
   const clearPending = useCallback(() => {
@@ -186,7 +193,7 @@ export function ItemPicker({
   const addItem = useCallback(() => {
     if (!pending || quantity < 1) return;
     const q = Math.max(1, Math.min(999, Math.floor(quantity)));
-    const allowed = allowedTiersForItem(pending.name, { allowBsShoeTiers });
+    const allowed = allowedTiersForItem(pending.name, lockOpts);
     const t = snapItemTier(allowed, Math.floor(tier));
     const existingIdx = value.findIndex(
       (v) => v.itemId === pending.id && v.tier === t,
@@ -204,7 +211,7 @@ export function ItemPicker({
     }
     onChange(next);
     clearPending();
-  }, [pending, quantity, tier, value, onChange, clearPending, allowBsShoeTiers]);
+  }, [pending, quantity, tier, value, onChange, clearPending, lockOpts]);
 
   const removeItem = useCallback(
     (itemId: string, itemTier: number) => {
@@ -228,7 +235,7 @@ export function ItemPicker({
   const setItemTier = useCallback(
     (itemId: string, oldTier: number, newTier: number) => {
       const row = value.find((v) => v.itemId === itemId && v.tier === oldTier);
-      const allowed = allowedTiersForItem(row?.name ?? "", { allowBsShoeTiers });
+      const allowed = allowedTiersForItem(row?.name ?? "", lockOpts);
       const t = snapItemTier(allowed, Math.floor(newTier));
       // Moving to a tier we already track for this item → merge quantities.
       const collisionIdx = value.findIndex(
@@ -253,30 +260,30 @@ export function ItemPicker({
         ),
       );
     },
-    [value, onChange, allowBsShoeTiers],
+    [value, onChange, lockOpts],
   );
 
   const pendingTiers = pending
-    ? allowedTiersForItem(pending.name, { allowBsShoeTiers })
+    ? allowedTiersForItem(pending.name, lockOpts)
     : [DEFAULT_ITEM_TIER];
   const pendingTierLocked = pendingTiers.length === 1;
 
   useEffect(() => {
     if (!pending) return;
-    const allowed = allowedTiersForItem(pending.name, { allowBsShoeTiers });
+    const allowed = allowedTiersForItem(pending.name, lockOpts);
     setTier((prev) => snapItemTier(allowed, prev));
-  }, [pending, allowBsShoeTiers]);
+  }, [pending, lockOpts]);
 
   useEffect(() => {
     let changed = false;
     const next = value.map((v) => {
-      const allowed = allowedTiersForItem(v.name, { allowBsShoeTiers });
+      const allowed = allowedTiersForItem(v.name, lockOpts);
       if (allowed.includes(v.tier)) return v;
       changed = true;
       return { ...v, tier: snapItemTier(allowed, v.tier) };
     });
     if (changed) onChange(next);
-  }, [allowBsShoeTiers, value, onChange]);
+  }, [lockOpts, value, onChange]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (pending) {
@@ -453,7 +460,7 @@ export function ItemPicker({
         ) : (
           <ul className="divide-y divide-border/40">
             {value.map((v) => {
-              const rowTiers = allowedTiersForItem(v.name, { allowBsShoeTiers });
+              const rowTiers = allowedTiersForItem(v.name, lockOpts);
               return (
               <li
                 key={keyFor(v.itemId, v.tier)}

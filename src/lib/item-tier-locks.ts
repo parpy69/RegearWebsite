@@ -1,17 +1,21 @@
 /**
  * Per-item allowed regear tiers. Client picker + server create/update
  * both read this so members can't POST a T10 Heavy Mace around the UI.
- *
- * Unlisted catalog items keep the full T7–T11 guild range.
  */
 import { DEFAULT_ITEM_TIER, ITEM_TIER_OPTIONS } from "@/lib/item-tiers";
+import { GUCCI_REGEARS_SLUG } from "@/lib/category-seeds";
 
 export const RUNHO_BS_SLUG = "runho-bs";
 export const ROOKIE_BS_SLUG = "rookie-bs";
 
 export interface ItemTierLockOptions {
-  /** Runho / Rookie BS roster (or posting on those threads) → shoes T8–T9. */
+  /**
+   * Runho / Rookie BS roster (or posting on those threads):
+   * shoes T8–T9, Incubus Mace T7–T8.
+   */
   allowBsShoeTiers?: boolean;
+  /** Gucci Return thread — every item can use T7–T11. */
+  unlockAllTiers?: boolean;
 }
 
 function lockKey(name: string): string {
@@ -19,6 +23,7 @@ function lockKey(name: string): string {
 }
 
 const T7 = [7] as const;
+const T7_T8 = [8, 7] as const;
 const T8 = [8] as const;
 const T9 = [9] as const;
 const T8_T9 = [9, 8] as const;
@@ -38,6 +43,7 @@ add(T7, [
   "Staff of Balance",
   "Hoarfrost",
   "Icicle",
+  "Incubus Mace",
 ]);
 
 add(T8, [
@@ -139,6 +145,7 @@ add(T9, [
   "Scholar Robe",
   "Cleric Robe",
   "Druid Robe",
+  "Cultist Robe",
 ]);
 
 add(T8_T9, [
@@ -212,11 +219,14 @@ add(T9_T10, [
   "Infernal Scythe",
   "Lightcaller",
   "Realmbreaker",
+  "Energy Shaper",
+  "Great Frost Staff",
 ]);
 
 add(T9_T10_T11, ["Brimstone"]);
 
 const BS_SHOE_KEYS = new Set(BS_SHOE_TIER_ITEMS.map(lockKey));
+const BS_INCUBUS_KEYS = new Set(["incubus mace"]);
 
 export function hasBsShoeTierException(
   categorySlugs: readonly string[],
@@ -228,13 +238,19 @@ export function hasBsShoeTierException(
   );
 }
 
+export function unlocksAllItemTiers(threadSlug?: string): boolean {
+  return threadSlug === GUCCI_REGEARS_SLUG;
+}
+
 /** High → low, same order as the dropdown. */
 export function allowedTiersForItem(
   name: string,
-  { allowBsShoeTiers = false }: ItemTierLockOptions = {},
+  { allowBsShoeTiers = false, unlockAllTiers = false }: ItemTierLockOptions = {},
 ): readonly number[] {
+  if (unlockAllTiers) return ITEM_TIER_OPTIONS;
   const key = lockKey(name);
   if (allowBsShoeTiers && BS_SHOE_KEYS.has(key)) return T8_T9;
+  if (allowBsShoeTiers && BS_INCUBUS_KEYS.has(key)) return T7_T8;
   return LOCKS.get(key) ?? ITEM_TIER_OPTIONS;
 }
 

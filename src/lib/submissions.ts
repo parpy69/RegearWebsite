@@ -28,6 +28,7 @@ import {
   allowedTiersForItem,
   formatAllowedTiers,
   hasBsShoeTierException,
+  unlocksAllItemTiers,
 } from "@/lib/item-tier-locks";
 
 export { MAX_OC_BREAK_CLIPS };
@@ -190,13 +191,16 @@ async function assertItemTiersAllowed(
   opts: { submitterId: string; threadSlug: string },
 ): Promise<void> {
   const slugs = await getUserCategorySlugs(opts.submitterId);
-  const allowBsShoeTiers = hasBsShoeTierException(slugs, opts.threadSlug);
+  const lockOpts = {
+    allowBsShoeTiers: hasBsShoeTierException(slugs, opts.threadSlug),
+    unlockAllTiers: unlocksAllItemTiers(opts.threadSlug),
+  };
   const ids = Array.from(new Set(items.map((i) => i.itemId)));
   const found = await getItemsByIds(ids);
   for (const it of items) {
     const item = found.get(it.itemId);
     if (!item) continue;
-    const allowed = allowedTiersForItem(item.name, { allowBsShoeTiers });
+    const allowed = allowedTiersForItem(item.name, lockOpts);
     if (!allowed.includes(it.tier)) {
       throw new SubmissionError(
         400,

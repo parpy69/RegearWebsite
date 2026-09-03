@@ -7,7 +7,7 @@ import { env } from "@/lib/env";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
 import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
 import { getUserCategorySlugs, userCanAccessCategorySlug } from "@/lib/category-access";
-import { hasBsShoeTierException } from "@/lib/item-tier-locks";
+import { hasBsShoeTierException, unlocksAllItemTiers } from "@/lib/item-tier-locks";
 import { findThread, getOrCreateThread, guildToday } from "@/lib/threads";
 import { PageHeader } from "@/components/ui/container";
 import { ThreadLockedBanner } from "@/components/regear/thread-locked-banner";
@@ -95,6 +95,7 @@ export default async function SubmitPage({
         date={dateIso}
         threadHref={threadHref}
         allowBsShoeTiers={allowBsShoeTiers}
+        unlockAllTiers={unlocksAllItemTiers(categorySlug)}
       />
     </div>
   );

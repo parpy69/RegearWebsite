@@ -6,6 +6,7 @@ import {
   formatAllowedTiers,
   hasBsShoeTierException,
   snapItemTier,
+  unlocksAllItemTiers,
 } from "../src/lib/item-tier-locks";
 
 describe("allowedTiersForItem", () => {
@@ -44,21 +45,38 @@ describe("allowedTiersForItem", () => {
     ).toEqual([9, 8]);
   });
 
+  it("unlocks every tier on Gucci Return", () => {
+    expect(
+      allowedTiersForItem("Heavy Mace", { unlockAllTiers: true }),
+    ).toEqual([...ITEM_TIER_OPTIONS]);
+    expect(
+      allowedTiersForItem("Incubus Mace", { unlockAllTiers: true }),
+    ).toEqual([...ITEM_TIER_OPTIONS]);
+    expect(
+      allowedTiersForItem("Cultist Robe", { unlockAllTiers: true }),
+    ).toEqual([...ITEM_TIER_OPTIONS]);
+  });
+
   it("does not widen non-shoe T8 locks for BS", () => {
     expect(
       allowedTiersForItem("Heavy Mace", { allowBsShoeTiers: true }),
     ).toEqual([8]);
   });
 
-  it("leaves unlisted catalog items on the full guild range", () => {
-    for (const name of [
-      "Incubus Mace",
-      "Great Frost Staff",
-      "Energy Shaper",
-      "Cultist Robe",
-    ]) {
-      expect(allowedTiersForItem(name)).toEqual([...ITEM_TIER_OPTIONS]);
-    }
+  it("locks Energy Shaper and Great Frost Staff to T9–T10", () => {
+    expect(allowedTiersForItem("Energy Shaper")).toEqual([10, 9]);
+    expect(allowedTiersForItem("Great Frost Staff")).toEqual([10, 9]);
+  });
+
+  it("locks Cultist Robe to T9", () => {
+    expect(allowedTiersForItem("Cultist Robe")).toEqual([9]);
+  });
+
+  it("locks Incubus Mace to T7, or T7–T8 for Runho/Rookie BS", () => {
+    expect(allowedTiersForItem("Incubus Mace")).toEqual([7]);
+    expect(
+      allowedTiersForItem("Incubus Mace", { allowBsShoeTiers: true }),
+    ).toEqual([8, 7]);
   });
 });
 
@@ -86,6 +104,12 @@ describe("hasBsShoeTierException", () => {
     expect(hasBsShoeTierException(["dps", "tank"])).toBe(false);
     expect(hasBsShoeTierException(["dps"], "tank")).toBe(false);
   });
+
+  it("does not treat Gucci Return as a BS exception", () => {
+    expect(hasBsShoeTierException([], "gucci-regears")).toBe(false);
+    expect(unlocksAllItemTiers("gucci-regears")).toBe(true);
+    expect(unlocksAllItemTiers("dps")).toBe(false);
+  });
 });
 
 describe("formatAllowedTiers", () => {
@@ -95,23 +119,12 @@ describe("formatAllowedTiers", () => {
 });
 
 describe("catalog coverage", () => {
-  it("every seed item is either locked or explicitly unlisted", () => {
-    const unlisted = new Set([
-      "Incubus Mace",
-      "Great Frost Staff",
-      "Energy Shaper",
-      "Cultist Robe",
-    ]);
+  it("every seed item has a lock", () => {
     for (const seed of ITEM_SEEDS) {
-      const allowed = allowedTiersForItem(seed.name);
-      if (unlisted.has(seed.name)) {
-        expect(allowed).toEqual([...ITEM_TIER_OPTIONS]);
-      } else {
-        expect(
-          allowed,
-          `${seed.name} should have a lock`,
-        ).not.toEqual([...ITEM_TIER_OPTIONS]);
-      }
+      expect(
+        allowedTiersForItem(seed.name),
+        `${seed.name} should have a lock`,
+      ).not.toEqual([...ITEM_TIER_OPTIONS]);
     }
   });
 });

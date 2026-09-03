@@ -47,6 +47,8 @@ interface SubmissionFormProps {
   submitterName?: string;
   /** Runho / Rookie BS — shoes can be T8 or T9. */
   allowBsShoeTiers?: boolean;
+  /** Gucci Return — every item unlocked T7–T11. */
+  unlockAllTiers?: boolean;
   initial?: SubmissionFormInitial;
 }
 
@@ -59,6 +61,7 @@ export function SubmissionForm({
   pinReturnToSubmission = false,
   submitterName,
   allowBsShoeTiers = false,
+  unlockAllTiers = false,
   initial,
 }: SubmissionFormProps) {
   const router = useRouter();
@@ -298,6 +301,7 @@ export function SubmissionForm({
             onChange={setItems}
             disabled={submitting}
             allowBsShoeTiers={allowBsShoeTiers}
+            unlockAllTiers={unlockAllTiers}
           />
         </CardContent>
       </Card>
