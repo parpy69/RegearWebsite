@@ -6,7 +6,8 @@ import { requireActiveSession } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
 import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
-import { userCanAccessCategorySlug } from "@/lib/category-access";
+import { getUserCategorySlugs, userCanAccessCategorySlug } from "@/lib/category-access";
+import { hasBsShoeTierException } from "@/lib/item-tier-locks";
 import { findThread, getOrCreateThread, guildToday } from "@/lib/threads";
 import { PageHeader } from "@/components/ui/container";
 import { ThreadLockedBanner } from "@/components/regear/thread-locked-banner";
@@ -44,6 +45,9 @@ export default async function SubmitPage({
     categorySlug,
   });
   if (!allowed) notFound();
+
+  const slugs = await getUserCategorySlugs(session.user.id);
+  const allowBsShoeTiers = hasBsShoeTierException(slugs, categorySlug);
 
   const date = parseDateOnly(dateParam);
   if (!date) notFound();
@@ -90,6 +94,7 @@ export default async function SubmitPage({
         categoryName={category.name}
         date={dateIso}
         threadHref={threadHref}
+        allowBsShoeTiers={allowBsShoeTiers}
       />
     </div>
   );

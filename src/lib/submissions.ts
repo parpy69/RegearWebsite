@@ -17,13 +17,18 @@ import { getCategoryBySlug } from "@/lib/categories";
 import { getOrCreateThread, findThread } from "@/lib/threads";
 import { getItemsByIds } from "@/lib/items";
 import { canModifySubmission, hasAtLeastRole, type Role } from "@/lib/permissions";
-import { userCanAccessCategory } from "@/lib/category-access";
+import { getUserCategorySlugs, userCanAccessCategory } from "@/lib/category-access";
 import { MAX_OC_BREAK_CLIPS } from "@/lib/upload-limits";
 import {
   DEFAULT_ITEM_TIER,
   MAX_ITEM_TIER,
   MIN_ITEM_TIER,
 } from "@/lib/item-tiers";
+import {
+  allowedTiersForItem,
+  formatAllowedTiers,
+  hasBsShoeTierException,
+} from "@/lib/item-tier-locks";
 
 export { MAX_OC_BREAK_CLIPS };
 export { DEFAULT_ITEM_TIER, MAX_ITEM_TIER, MIN_ITEM_TIER };
@@ -179,6 +184,28 @@ async function assertItemsExist(
   }
 }
 
+/** Reject tiers that aren't in the item's guild lock (e.g. T10 Heavy Mace). */
+async function assertItemTiersAllowed(
+  items: { itemId: string; tier: number }[],
+  opts: { submitterId: string; threadSlug: string },
+): Promise<void> {
+  const slugs = await getUserCategorySlugs(opts.submitterId);
+  const allowBsShoeTiers = hasBsShoeTierException(slugs, opts.threadSlug);
+  const ids = Array.from(new Set(items.map((i) => i.itemId)));
+  const found = await getItemsByIds(ids);
+  for (const it of items) {
+    const item = found.get(it.itemId);
+    if (!item) continue;
+    const allowed = allowedTiersForItem(item.name, { allowBsShoeTiers });
+    if (!allowed.includes(it.tier)) {
+      throw new SubmissionError(
+        400,
+        `${item.name} is locked to ${formatAllowedTiers(allowed)}.`,
+      );
+    }
+  }
+}
+
 // -----------------------------------------------------------------------------
 // Create
 // -----------------------------------------------------------------------------
@@ -223,6 +250,10 @@ export async function createSubmission(
 
   assertNotFuture(date);
   await assertItemsExist(meta.items);
+  await assertItemTiersAllowed(meta.items, {
+    submitterId,
+    threadSlug: meta.categorySlug,
+  });
 
   const category = await getCategoryBySlug(meta.categorySlug);
   if (!category) throw new SubmissionError(400, "Unknown category.");
@@ -470,7 +501,13 @@ export async function updateSubmission(
     }
   }
 
-  if (patch.items) await assertItemsExist(patch.items);
+  if (patch.items) {
+    await assertItemsExist(patch.items);
+    await assertItemTiersAllowed(patch.items, {
+      submitterId: existing.submitterId,
+      threadSlug: existing.regearThread.category.slug,
+    });
+  }
 
   // Resolve the screenshot diff. If keepScreenshotIds is undefined, the
   // caller isn't managing screenshots in this request → keep everything as

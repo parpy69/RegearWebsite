@@ -5,7 +5,8 @@ import { ArrowLeft } from "lucide-react";
 import { requireActiveSession } from "@/lib/auth";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
 import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
-import { userCanAccessCategorySlug } from "@/lib/category-access";
+import { userCanAccessCategorySlug, getUserCategorySlugs } from "@/lib/category-access";
+import { hasBsShoeTierException } from "@/lib/item-tier-locks";
 import {
   formatSubmissionStatusLabel,
   getSubmissionById,
@@ -117,6 +118,10 @@ export default async function EditSubmissionPage({
         threadHref={threadHref}
         pinReturnToSubmission={isOfficer}
         submitterName={submission.submitter.albionName}
+        allowBsShoeTiers={hasBsShoeTierException(
+          await getUserCategorySlugs(submission.submitterId),
+          categorySlug,
+        )}
         initial={{
           id: submission.id,
           items: submission.items.map((si) => ({

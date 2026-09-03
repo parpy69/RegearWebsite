@@ -1,0 +1,263 @@
+/**
+ * Per-item allowed regear tiers. Client picker + server create/update
+ * both read this so members can't POST a T10 Heavy Mace around the UI.
+ *
+ * Unlisted catalog items keep the full T7–T11 guild range.
+ */
+import { DEFAULT_ITEM_TIER, ITEM_TIER_OPTIONS } from "@/lib/item-tiers";
+
+export const RUNHO_BS_SLUG = "runho-bs";
+export const ROOKIE_BS_SLUG = "rookie-bs";
+
+export interface ItemTierLockOptions {
+  /** Runho / Rookie BS roster (or posting on those threads) → shoes T8–T9. */
+  allowBsShoeTiers?: boolean;
+}
+
+function lockKey(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+const T7 = [7] as const;
+const T8 = [8] as const;
+const T9 = [9] as const;
+const T8_T9 = [9, 8] as const;
+const T9_T10 = [10, 9] as const;
+const T9_T10_T11 = [11, 10, 9] as const;
+
+const LOCKS = new Map<string, readonly number[]>();
+
+function add(tiers: readonly number[], names: readonly string[]): void {
+  for (const name of names) LOCKS.set(lockKey(name), tiers);
+}
+
+add(T7, [
+  "BMS",
+  "Black Monk Staff",
+  "Black Monk Stave",
+  "Staff of Balance",
+  "Hoarfrost",
+  "Icicle",
+]);
+
+add(T8, [
+  "1H Mace",
+  "Heavy Mace",
+  "Bedrock",
+  "Great Arcane",
+  "Earthrune",
+  "1H Hammer",
+  "1H Arcane",
+  "Dreadstorm",
+  "Camlan",
+  "Morningstar",
+  "Grovekeeper",
+  "TrueBolt Hammer",
+  "Great Hammer",
+  "HOJ",
+  "Forgehammer",
+  "Polehammer",
+  "Oathkeeper",
+  "Locus",
+  "Carving",
+  "Glaive",
+  "Spirithunter",
+  "Iron Clad",
+  "Soulscythe",
+  "Grailseeker",
+  "Rootbound",
+  "Primal Staff",
+  "Stillgaze Staff",
+  "Wild Staff",
+  "1H Nature",
+  "Blight Staff",
+  "Rampant Staff",
+  "Forgebark Staff",
+  "Infernal Staff",
+  "Great Holy Staff",
+  "Redemption Staff",
+  "Fallen Staff",
+  "Hallowfall",
+  "Exalted Staff",
+  "Enigmatic",
+  "Occult",
+  "Evensong",
+  "Unbreakable Ward",
+  "Blueflame Torch",
+  "Shadowcaller",
+  "Lifecurse",
+  "Damnation",
+  "Rotcaller",
+  "Timelocked Grimoire",
+  "Mistwalker Jacket",
+  "Feyscale Hat",
+  "Royal Cowl",
+]);
+
+/** T8 locked for everyone except Runho/Rookie BS (those get T8–T9). */
+export const BS_SHOE_TIER_ITEMS = [
+  "Mistwalker Shoes",
+  "Shoe of Tenacity",
+  "Hellion Shoes",
+  "Royal Shoes",
+  "Stalker Shoes",
+  "Hunter Shoes",
+  "Mercenary Shoes",
+  "Boots of Valor",
+  "Duskweaver Boots",
+  "Judicator Boots",
+  "Graveguard Boots",
+  "Guardian Boots",
+  "Cleric Sandals",
+  "Scholar Sandals",
+  "Mage Sandals",
+  "Royal Sandals",
+  "Druid Sandals",
+  "Feyscale Sandals",
+  "Purity Sandals",
+  "Cultist Sandals",
+] as const;
+
+add(T8, BS_SHOE_TIER_ITEMS);
+
+add(T9, [
+  "Mistcaller",
+  "Leering Cane",
+  "Facebreaker",
+  "Sarco Shield",
+  "Cryptcandle",
+  "Celestial Censer",
+  "Muisak",
+  "Eye of Secret",
+  "Jacket of Tenacity",
+  "Hellion Jacket",
+  "Assassin Jacket",
+  "Hunter Jacket",
+  "Mercenary Jacket",
+  "Stalker Jacket",
+  "Soldier Armor",
+  "Scholar Robe",
+  "Cleric Robe",
+  "Druid Robe",
+]);
+
+add(T8_T9, [
+  "Druid Cowl",
+  "Hellion Hood",
+  "Assassin Hood",
+  "Guardian Helmet",
+  "Soldier Helmet",
+  "Demon Helmet",
+  "Mercenary Hood",
+  "Mistwalker Hood",
+  "Stalker Hood",
+  "Royal Hood",
+  "Tenacity Hood",
+  "Judicator Helmet",
+  "Knight Helmet",
+  "Scholar Cowl",
+  "Cleric Cowl",
+  "Cowl of Purity",
+  "Royal Jacket",
+  "Royal Armor",
+  "Royal Robe",
+  "Feyscale Robe",
+]);
+
+add(T9_T10, [
+  "Duskweaver Armor",
+  "Judicator Armor",
+  "Armor of Valor",
+  "Demon Armor",
+  "Guardian Armor",
+  "Knight Armor",
+  "Astral Aegis Shield",
+  "Aegis Shield",
+  "Caitiff Shield",
+  "Mage Robe",
+  "Robe of Purity",
+  "Fist of Ava",
+  "Ravenstrike",
+  "Hellfire Hands",
+  "Ursine Maulers",
+  "Spiked Gauntlet",
+  "BattleBracer",
+  "Blazing",
+  "Dawnsong",
+  "Flamewalker Staff",
+  "Witchwork",
+  "Permafrost",
+  "Astral Staff",
+  "Siegebow",
+  "Weeping",
+  "Heavy Crossbow",
+  "Bloodletter",
+  "Demonfang",
+  "Bridled Fury",
+  "Wailing Bow",
+  "Longbow",
+  "Badon",
+  "Mistpiercer",
+  "Bearpaws",
+  "Carioncaller",
+  "Halberd",
+  "Galatine Pair",
+  "Kingmaker",
+  "Infinity Blade",
+  "Clarent Blade",
+  "Heron Spear",
+  "Daybreaker",
+  "Riftglaive",
+  "Quarterstaff",
+  "Infernal Scythe",
+  "Lightcaller",
+  "Realmbreaker",
+]);
+
+add(T9_T10_T11, ["Brimstone"]);
+
+const BS_SHOE_KEYS = new Set(BS_SHOE_TIER_ITEMS.map(lockKey));
+
+export function hasBsShoeTierException(
+  categorySlugs: readonly string[],
+  threadSlug?: string,
+): boolean {
+  if (threadSlug === RUNHO_BS_SLUG || threadSlug === ROOKIE_BS_SLUG) return true;
+  return categorySlugs.some(
+    (s) => s === RUNHO_BS_SLUG || s === ROOKIE_BS_SLUG,
+  );
+}
+
+/** High → low, same order as the dropdown. */
+export function allowedTiersForItem(
+  name: string,
+  { allowBsShoeTiers = false }: ItemTierLockOptions = {},
+): readonly number[] {
+  const key = lockKey(name);
+  if (allowBsShoeTiers && BS_SHOE_KEYS.has(key)) return T8_T9;
+  return LOCKS.get(key) ?? ITEM_TIER_OPTIONS;
+}
+
+export function isItemTierLockedToOne(
+  name: string,
+  opts?: ItemTierLockOptions,
+): boolean {
+  return allowedTiersForItem(name, opts).length === 1;
+}
+
+/** Prefer current / T8 when still legal, else the lowest allowed tier. */
+export function snapItemTier(
+  allowed: readonly number[],
+  preferred?: number,
+): number {
+  if (preferred != null && allowed.includes(preferred)) return preferred;
+  if (allowed.includes(DEFAULT_ITEM_TIER)) return DEFAULT_ITEM_TIER;
+  return Math.min(...allowed);
+}
+
+export function formatAllowedTiers(allowed: readonly number[]): string {
+  return [...allowed]
+    .sort((a, b) => a - b)
+    .map((t) => `T${t}`)
+    .join(", ");
+}

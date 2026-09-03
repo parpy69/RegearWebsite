@@ -6,12 +6,11 @@ import { Search, Plus, X } from "lucide-react";
 import { Input, Label } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { DEFAULT_ITEM_TIER } from "@/lib/item-tiers";
 import {
-  DEFAULT_ITEM_TIER,
-  ITEM_TIER_OPTIONS,
-  MAX_ITEM_TIER,
-  MIN_ITEM_TIER,
-} from "@/lib/item-tiers";
+  allowedTiersForItem,
+  snapItemTier,
+} from "@/lib/item-tier-locks";
 
 export interface PickerItem {
   id: string;
@@ -33,6 +32,8 @@ interface ItemPickerProps {
   value: SelectedItem[];
   onChange: (next: SelectedItem[]) => void;
   disabled?: boolean;
+  /** Runho / Rookie BS — shoes can be T8 or T9 instead of T8-only. */
+  allowBsShoeTiers?: boolean;
 }
 
 function keyFor(itemId: string, tier: number) {
@@ -51,7 +52,12 @@ function keyFor(itemId: string, tier: number) {
  * Duplicates are merged (same itemId → quantities summed) so the parent
  * always receives a clean list.
  */
-export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
+export function ItemPicker({
+  value,
+  onChange,
+  disabled,
+  allowBsShoeTiers = false,
+}: ItemPickerProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PickerItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -157,20 +163,17 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  const pickResult = useCallback((item: PickerItem) => {
-    setPending(item);
-    setQuery(item.name);
-    setShowDropdown(false);
-    setQuantity(1);
-    // Snap the picker default to a valid guild tier when the catalog has one.
-    const catalog =
-      typeof item.tier === "number" &&
-      item.tier >= MIN_ITEM_TIER &&
-      item.tier <= MAX_ITEM_TIER
-        ? item.tier
-        : DEFAULT_ITEM_TIER;
-    setTier(catalog);
-  }, []);
+  const pickResult = useCallback(
+    (item: PickerItem) => {
+      setPending(item);
+      setQuery(item.name);
+      setShowDropdown(false);
+      setQuantity(1);
+      const allowed = allowedTiersForItem(item.name, { allowBsShoeTiers });
+      setTier((prev) => snapItemTier(allowed, prev));
+    },
+    [allowBsShoeTiers],
+  );
 
   const clearPending = useCallback(() => {
     setPending(null);
@@ -183,7 +186,8 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
   const addItem = useCallback(() => {
     if (!pending || quantity < 1) return;
     const q = Math.max(1, Math.min(999, Math.floor(quantity)));
-    const t = Math.max(MIN_ITEM_TIER, Math.min(MAX_ITEM_TIER, Math.floor(tier)));
+    const allowed = allowedTiersForItem(pending.name, { allowBsShoeTiers });
+    const t = snapItemTier(allowed, Math.floor(tier));
     const existingIdx = value.findIndex(
       (v) => v.itemId === pending.id && v.tier === t,
     );
@@ -200,7 +204,7 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
     }
     onChange(next);
     clearPending();
-  }, [pending, quantity, tier, value, onChange, clearPending]);
+  }, [pending, quantity, tier, value, onChange, clearPending, allowBsShoeTiers]);
 
   const removeItem = useCallback(
     (itemId: string, itemTier: number) => {
@@ -223,7 +227,9 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
 
   const setItemTier = useCallback(
     (itemId: string, oldTier: number, newTier: number) => {
-      const t = Math.max(MIN_ITEM_TIER, Math.min(MAX_ITEM_TIER, Math.floor(newTier)));
+      const row = value.find((v) => v.itemId === itemId && v.tier === oldTier);
+      const allowed = allowedTiersForItem(row?.name ?? "", { allowBsShoeTiers });
+      const t = snapItemTier(allowed, Math.floor(newTier));
       // Moving to a tier we already track for this item → merge quantities.
       const collisionIdx = value.findIndex(
         (v) => v.itemId === itemId && v.tier === t && !(v.itemId === itemId && v.tier === oldTier),
@@ -247,8 +253,30 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
         ),
       );
     },
-    [value, onChange],
+    [value, onChange, allowBsShoeTiers],
   );
+
+  const pendingTiers = pending
+    ? allowedTiersForItem(pending.name, { allowBsShoeTiers })
+    : [DEFAULT_ITEM_TIER];
+  const pendingTierLocked = pendingTiers.length === 1;
+
+  useEffect(() => {
+    if (!pending) return;
+    const allowed = allowedTiersForItem(pending.name, { allowBsShoeTiers });
+    setTier((prev) => snapItemTier(allowed, prev));
+  }, [pending, allowBsShoeTiers]);
+
+  useEffect(() => {
+    let changed = false;
+    const next = value.map((v) => {
+      const allowed = allowedTiersForItem(v.name, { allowBsShoeTiers });
+      if (allowed.includes(v.tier)) return v;
+      changed = true;
+      return { ...v, tier: snapItemTier(allowed, v.tier) };
+    });
+    if (changed) onChange(next);
+  }, [allowBsShoeTiers, value, onChange]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (pending) {
@@ -387,7 +415,8 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
           <TierSelect
             value={tier}
             onChange={setTier}
-            disabled={disabled || !pending}
+            options={pendingTiers}
+            disabled={disabled || !pending || pendingTierLocked}
             className="w-20"
           />
           <div className="w-20">
@@ -423,7 +452,9 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
           </div>
         ) : (
           <ul className="divide-y divide-border/40">
-            {value.map((v) => (
+            {value.map((v) => {
+              const rowTiers = allowedTiersForItem(v.name, { allowBsShoeTiers });
+              return (
               <li
                 key={keyFor(v.itemId, v.tier)}
                 className="flex items-center gap-3 px-4 py-2.5"
@@ -435,7 +466,8 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
                   <TierSelect
                     value={v.tier}
                     onChange={(t) => setItemTier(v.itemId, v.tier, t)}
-                    disabled={disabled}
+                    options={rowTiers}
+                    disabled={disabled || rowTiers.length === 1}
                     className="h-8 w-16"
                   />
                   <Input
@@ -461,7 +493,8 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
                   </Button>
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
         {value.length > 0 ? (
@@ -480,11 +513,13 @@ export function ItemPicker({ value, onChange, disabled }: ItemPickerProps) {
 interface TierSelectProps {
   value: number;
   onChange: (next: number) => void;
+  options: readonly number[];
   disabled?: boolean;
   className?: string;
 }
 
-function TierSelect({ value, onChange, disabled, className }: TierSelectProps) {
+function TierSelect({ value, onChange, options, disabled, className }: TierSelectProps) {
+  const shown = options.includes(value) ? options : [value, ...options];
   return (
     <select
       aria-label="Tier"
@@ -499,7 +534,7 @@ function TierSelect({ value, onChange, disabled, className }: TierSelectProps) {
         className,
       )}
     >
-      {ITEM_TIER_OPTIONS.map((t) => (
+      {shown.map((t) => (
         <option key={t} value={t}>
           T{t}
         </option>

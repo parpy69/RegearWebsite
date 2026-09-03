@@ -45,6 +45,8 @@ interface SubmissionFormProps {
   pinReturnToSubmission?: boolean;
   /** Shown in the “ticket moved” toast when an officer changes CTA day. */
   submitterName?: string;
+  /** Runho / Rookie BS — shoes can be T8 or T9. */
+  allowBsShoeTiers?: boolean;
   initial?: SubmissionFormInitial;
 }
 
@@ -56,6 +58,7 @@ export function SubmissionForm({
   threadHref,
   pinReturnToSubmission = false,
   submitterName,
+  allowBsShoeTiers = false,
   initial,
 }: SubmissionFormProps) {
   const router = useRouter();
@@ -290,7 +293,12 @@ export function SubmissionForm({
 
       <Card className="overflow-visible">
         <CardContent className="overflow-visible py-5">
-          <ItemPicker value={items} onChange={setItems} disabled={submitting} />
+          <ItemPicker
+            value={items}
+            onChange={setItems}
+            disabled={submitting}
+            allowBsShoeTiers={allowBsShoeTiers}
+          />
         </CardContent>
       </Card>
 

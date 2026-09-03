@@ -284,9 +284,9 @@ async function main() {
       date: today,
       items: [
         { itemId: soulscythe.id, quantity: 1 },
-        { itemId: mercJacket.id, quantity: 1 },
+        { itemId: mercJacket.id, tier: 9, quantity: 1 },
         { itemId: judicatorBoots.id, quantity: 1 },
-        { itemId: clarentBlade.id, quantity: 1 },
+        { itemId: clarentBlade.id, tier: 9, quantity: 1 },
       ],
       notes: "Died in the middle of a pull.",
     });
@@ -411,7 +411,7 @@ async function main() {
     const res = await patchSubmission(memberJar, subId, {
       items: [
         { itemId: soulscythe.id, tier: 8, quantity: 2 },
-        { itemId: mercJacket.id, tier: 8, quantity: 1 },
+        { itemId: mercJacket.id, tier: 9, quantity: 1 },
       ],
       notes: "Actually died twice — updated.",
     });
@@ -600,7 +600,7 @@ async function main() {
     const res = await createSubmission(memberJar, {
       categorySlug: "tank",
       date: today,
-      items: [{ itemId: mercJacket.id, quantity: 1 }],
+      items: [{ itemId: mercJacket.id, tier: 9, quantity: 1 }],
       video: tinyVideoBlob("video/mp4"),
     });
     ok("submission with video created (201)", res.status === 201, res.status);
@@ -652,7 +652,7 @@ async function main() {
     const res = await createSubmission(memberJar, {
       categorySlug: "tank",
       date: today,
-      items: [{ itemId: mercJacket.id, quantity: 1 }],
+      items: [{ itemId: mercJacket.id, tier: 9, quantity: 1 }],
       video: tinyVideoBlob("application/octet-stream"),
     });
     ok("bad video MIME rejected (400)", res.status === 400, res.status);
@@ -662,7 +662,7 @@ async function main() {
     const res = await createSubmission(memberJar, {
       categorySlug: "tank",
       date: today,
-      items: [{ itemId: mercJacket.id, quantity: 1 }],
+      items: [{ itemId: mercJacket.id, tier: 9, quantity: 1 }],
       video: oversized,
     });
     ok("oversized video rejected (400)", res.status === 400, res.status);

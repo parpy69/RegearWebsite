@@ -304,11 +304,11 @@ async function main() {
 
   const idA = await createSubmission(jarA, "dps", today, [
     { itemId: scythe.id, quantity: 1 },
-    { itemId: jacket.id, quantity: 1 },
+    { itemId: jacket.id, tier: 9, quantity: 1 },
   ]);
   const idB = await createSubmission(jarB, "dps", today, [
     { itemId: scythe.id, quantity: 1 },
-    { itemId: jacket.id, quantity: 1 },
+    { itemId: jacket.id, tier: 9, quantity: 1 },
   ]);
   const idC = await createSubmission(jarC, "dps", today, [
     { itemId: scythe.id, quantity: 1 },
