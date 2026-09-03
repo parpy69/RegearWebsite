@@ -29,6 +29,7 @@ import {
 } from "@/lib/submissions";
 import { T10RegearBadge } from "@/components/regear/t10-regear-badge";
 import { ChestBadge } from "@/components/regear/chest-badge";
+import { SubmissionEditTrail } from "@/components/regear/submission-edit-trail";
 
 type Status = "PENDING" | "APPROVED" | "REJECTED" | "REGEARED";
 
@@ -351,6 +352,8 @@ export function OfficerSubmissionCard({
               </li>
             ))}
           </ul>
+
+          <SubmissionEditTrail logs={submission.editLogs} />
 
           {submission.notes ? (
             <p className="whitespace-pre-wrap rounded-md border border-border/50 bg-surface/40 px-3 py-2 text-xs text-muted-foreground">

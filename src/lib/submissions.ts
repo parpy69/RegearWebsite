@@ -17,7 +17,8 @@ import { getCategoryBySlug } from "@/lib/categories";
 import { getOrCreateThread, findThread } from "@/lib/threads";
 import { getItemsByIds } from "@/lib/items";
 import { canModifySubmission, hasAtLeastRole, type Role } from "@/lib/permissions";
-import { getUserCategorySlugs, userCanAccessCategory } from "@/lib/category-access";
+import { userCanAccessCategory } from "@/lib/category-access";
+import { getUserCategorySlugs } from "@/lib/category-access";
 import { MAX_OC_BREAK_CLIPS } from "@/lib/upload-limits";
 import {
   DEFAULT_ITEM_TIER,
@@ -31,6 +32,12 @@ import {
   unlocksAllItemTiers,
   actorUnlocksAllItemTiers,
 } from "@/lib/item-tier-locks";
+import {
+  blankToNull,
+  diffSubmissionItems,
+  type ItemSnap,
+  type SubmissionEditEntry,
+} from "@/lib/submission-edit-log";
 
 export { MAX_OC_BREAK_CLIPS };
 export { DEFAULT_ITEM_TIER, MAX_ITEM_TIER, MIN_ITEM_TIER };
@@ -377,6 +384,10 @@ export const submissionInclude = {
   ocBreakClips: {
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   },
+  editLogs: {
+    orderBy: { createdAt: "desc" as const },
+    take: 30,
+  },
 } satisfies Prisma.RegearSubmissionInclude;
 
 export type SubmissionWithRelations = Prisma.RegearSubmissionGetPayload<{
@@ -460,6 +471,9 @@ export async function updateSubmission(
       id: true,
       submitterId: true,
       status: true,
+      notes: true,
+      location: true,
+      deathTime: true,
       ocBreakVideoUrl: true,
       regearThread: {
         select: {
@@ -467,6 +481,14 @@ export async function updateSubmission(
           isLocked: true,
           date: true,
           category: { select: { id: true, slug: true } },
+        },
+      },
+      items: {
+        select: {
+          itemId: true,
+          tier: true,
+          quantity: true,
+          item: { select: { name: true } },
         },
       },
       screenshots: { select: { id: true, url: true, sortOrder: true } },
@@ -596,6 +618,58 @@ export async function updateSubmission(
     -1,
   );
 
+  let staffEditEntries: SubmissionEditEntry[] = [];
+  let actorNameSnap = "";
+  if (hasAtLeastRole(actor.role, "OFFICER")) {
+    const entries: SubmissionEditEntry[] = [];
+    if (patch.items) {
+      const catalog = await getItemsByIds(patch.items.map((i) => i.itemId));
+      const before: ItemSnap[] = existing.items.map((r) => ({
+        itemId: r.itemId,
+        name: r.item.name,
+        tier: r.tier,
+        quantity: r.quantity,
+      }));
+      const after: ItemSnap[] = patch.items.map((it) => ({
+        itemId: it.itemId,
+        name: catalog.get(it.itemId)?.name ?? it.itemId,
+        tier: it.tier,
+        quantity: it.quantity,
+      }));
+      entries.push(...diffSubmissionItems(before, after));
+    }
+    if (nextThreadId) {
+      entries.push({
+        kind: "moved",
+        fromDate: formatDateOnly(existing.regearThread.date),
+        toDate: patch.date ?? formatDateOnly(existing.regearThread.date),
+      });
+    }
+    if (patch.notes !== undefined) {
+      const from = blankToNull(existing.notes);
+      const to = blankToNull(patch.notes);
+      if (from !== to) entries.push({ kind: "field", field: "notes", from, to });
+    }
+    if (patch.location !== undefined) {
+      const from = blankToNull(existing.location);
+      const to = blankToNull(patch.location);
+      if (from !== to) entries.push({ kind: "field", field: "location", from, to });
+    }
+    if (patch.deathTime !== undefined) {
+      const from = blankToNull(existing.deathTime);
+      const to = blankToNull(patch.deathTime);
+      if (from !== to) entries.push({ kind: "field", field: "deathTime", from, to });
+    }
+    if (entries.length > 0) {
+      staffEditEntries = entries;
+      const actorRow = await prisma.user.findUnique({
+        where: { id: actor.id },
+        select: { albionName: true },
+      });
+      actorNameSnap = actorRow?.albionName ?? "Officer";
+    }
+  }
+
   const submission = await prisma.$transaction(async (tx) => {
     if (patch.items) {
       await tx.submissionItem.deleteMany({ where: { submissionId: id } });
@@ -606,6 +680,17 @@ export async function updateSubmission(
           tier: it.tier,
           quantity: it.quantity,
         })),
+      });
+    }
+
+    if (staffEditEntries.length > 0) {
+      await tx.submissionEditLog.create({
+        data: {
+          submissionId: id,
+          actorId: actor.id,
+          actorNameSnap,
+          entries: staffEditEntries as Prisma.InputJsonValue,
+        },
       });
     }
 

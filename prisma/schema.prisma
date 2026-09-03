@@ -122,6 +122,7 @@ model User {
   tallyDropNoticesPosted    TallyDropNotice[] @relation("TallyDropNoticePoster")
   tallyDropNoticesCleared   TallyDropNotice[] @relation("TallyDropNoticeClearer")
   staffChatMessages         StaffChatMessage[]
+  submissionEdits           SubmissionEditLog[]      @relation("SubmissionEditActor")
 
   @@index([role])
   @@index([status])
@@ -310,6 +311,7 @@ model RegearSubmission {
   reviewNoteById String?
 
   items          SubmissionItem[]
+  editLogs       SubmissionEditLog[]
 
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
@@ -439,6 +441,24 @@ model SubmissionItem {
   @@unique([submissionId, itemId, tier])
   @@index([itemId])
   @@index([itemId, tier])
+}
+
+/**
+ * Officer/admin edits to a regear ticket. One row per save, with structured
+ * entries (added/removed/tier/qty/moved). Members editing their own pending
+ * ticket are not logged. Append-only; ON DELETE CASCADE with the submission.
+ */
+model SubmissionEditLog {
+  id             String           @id @default(cuid())
+  submission     RegearSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  submissionId   String
+  actor          User?            @relation("SubmissionEditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorId        String?
+  actorNameSnap  String
+  entries        Json
+  createdAt      DateTime         @default(now())
+
+  @@index([submissionId, createdAt])
 }
 
 /**

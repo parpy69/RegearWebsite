@@ -18,6 +18,7 @@ import { T10RegearBadge } from "@/components/regear/t10-regear-badge";
 import { ChestBadge } from "@/components/regear/chest-badge";
 import { tierBadgeClassName } from "@/lib/item-chip-styles";
 import { cn } from "@/lib/utils";
+import { SubmissionEditTrail } from "@/components/regear/submission-edit-trail";
 
 const STATUS_TONE: Record<
   string,
@@ -173,6 +174,10 @@ export function SubmissionCard({
               </li>
             ))}
           </ul>
+
+          {showReviewControls ? (
+            <SubmissionEditTrail logs={submission.editLogs} />
+          ) : null}
 
           {submission.notes ? (
             <p className="mt-3 whitespace-pre-wrap rounded-md border border-border/50 bg-surface/40 px-3 py-2 text-xs text-muted-foreground">
