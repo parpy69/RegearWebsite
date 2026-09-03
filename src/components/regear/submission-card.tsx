@@ -181,7 +181,10 @@ export function SubmissionCard({
           </ul>
 
           {showReviewControls ? (
-            <SubmissionEditTrail logs={submission.editLogs} />
+            <SubmissionEditTrail
+              logs={submission.editLogs}
+              submitterId={submission.submitterId}
+            />
           ) : null}
 
           {submission.notes ? (

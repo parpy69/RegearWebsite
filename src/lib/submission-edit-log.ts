@@ -1,5 +1,5 @@
 /**
- * Diff + display for officer/admin regear edit trails.
+ * Diff + display for regear edit trails (member self-edits and staff).
  * One save → one log row with one or more entries.
  */
 

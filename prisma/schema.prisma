@@ -108,6 +108,8 @@ model User {
   /// approve / deny / deliver actions on their submissions.
   dashboardSeenAt DateTime?
   lastLoginAt   DateTime?
+  /// Personal Tally-page scratchpad. ADMIN/OWNER only; not returned on user APIs.
+  tallyNotes    String?    @db.Text
 
   submissions   RegearSubmission[]
   reviewed      RegearSubmission[] @relation("SubmissionReviewer")
@@ -446,9 +448,9 @@ model SubmissionItem {
 }
 
 /**
- * Officer/admin edits to a regear ticket. One row per save, with structured
- * entries (added/removed/tier/qty/moved). Members editing their own pending
- * ticket are not logged. Append-only; ON DELETE CASCADE with the submission.
+ * Edits to a regear ticket (member self-edits and officer/admin edits).
+ * One row per save, with structured entries (added/removed/tier/qty/moved).
+ * Append-only; ON DELETE CASCADE with the submission.
  */
 model SubmissionEditLog {
   id             String           @id @default(cuid())

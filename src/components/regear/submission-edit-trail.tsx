@@ -9,13 +9,15 @@ import {
 interface Props {
   logs: Array<{
     id: string;
+    actorId?: string | null;
     actorNameSnap: string;
     entries: unknown;
     createdAt: Date | string;
   }>;
+  submitterId?: string;
 }
 
-export function SubmissionEditTrail({ logs }: Props) {
+export function SubmissionEditTrail({ logs, submitterId }: Props) {
   if (logs.length === 0) return null;
 
   return (
@@ -38,6 +40,9 @@ export function SubmissionEditTrail({ logs }: Props) {
             <li key={log.id} className="space-y-0.5">
               <p className="text-xs text-muted-foreground">
                 <span className="font-medium text-foreground/90">{log.actorNameSnap}</span>
+                {submitterId && log.actorId === submitterId ? (
+                  <span className="text-muted-foreground/80"> (submitter)</span>
+                ) : null}
                 {" · "}
                 {when}
               </p>

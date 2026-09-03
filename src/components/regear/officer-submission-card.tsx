@@ -353,7 +353,10 @@ export function OfficerSubmissionCard({
             ))}
           </ul>
 
-          <SubmissionEditTrail logs={submission.editLogs} />
+          <SubmissionEditTrail
+            logs={submission.editLogs}
+            submitterId={submission.submitterId}
+          />
 
           {submission.notes ? (
             <p className="whitespace-pre-wrap rounded-md border border-border/50 bg-surface/40 px-3 py-2 text-xs text-muted-foreground">

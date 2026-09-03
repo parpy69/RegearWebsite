@@ -622,56 +622,52 @@ export async function updateSubmission(
     -1,
   );
 
-  let staffEditEntries: SubmissionEditEntry[] = [];
+  const editEntries: SubmissionEditEntry[] = [];
+  if (patch.items) {
+    const catalog = await getItemsByIds(patch.items.map((i) => i.itemId));
+    const before: ItemSnap[] = existing.items.map((r) => ({
+      itemId: r.itemId,
+      name: r.item.name,
+      tier: r.tier,
+      quantity: r.quantity,
+    }));
+    const after: ItemSnap[] = patch.items.map((it) => ({
+      itemId: it.itemId,
+      name: catalog.get(it.itemId)?.name ?? it.itemId,
+      tier: it.tier,
+      quantity: it.quantity,
+    }));
+    editEntries.push(...diffSubmissionItems(before, after));
+  }
+  if (nextThreadId) {
+    editEntries.push({
+      kind: "moved",
+      fromDate: formatDateOnly(existing.regearThread.date),
+      toDate: patch.date ?? formatDateOnly(existing.regearThread.date),
+    });
+  }
+  if (patch.notes !== undefined) {
+    const from = blankToNull(existing.notes);
+    const to = blankToNull(patch.notes);
+    if (from !== to) editEntries.push({ kind: "field", field: "notes", from, to });
+  }
+  if (patch.location !== undefined) {
+    const from = blankToNull(existing.location);
+    const to = blankToNull(patch.location);
+    if (from !== to) editEntries.push({ kind: "field", field: "location", from, to });
+  }
+  if (patch.deathTime !== undefined) {
+    const from = blankToNull(existing.deathTime);
+    const to = blankToNull(patch.deathTime);
+    if (from !== to) editEntries.push({ kind: "field", field: "deathTime", from, to });
+  }
   let actorNameSnap = "";
-  if (hasAtLeastRole(actor.role, "OFFICER")) {
-    const entries: SubmissionEditEntry[] = [];
-    if (patch.items) {
-      const catalog = await getItemsByIds(patch.items.map((i) => i.itemId));
-      const before: ItemSnap[] = existing.items.map((r) => ({
-        itemId: r.itemId,
-        name: r.item.name,
-        tier: r.tier,
-        quantity: r.quantity,
-      }));
-      const after: ItemSnap[] = patch.items.map((it) => ({
-        itemId: it.itemId,
-        name: catalog.get(it.itemId)?.name ?? it.itemId,
-        tier: it.tier,
-        quantity: it.quantity,
-      }));
-      entries.push(...diffSubmissionItems(before, after));
-    }
-    if (nextThreadId) {
-      entries.push({
-        kind: "moved",
-        fromDate: formatDateOnly(existing.regearThread.date),
-        toDate: patch.date ?? formatDateOnly(existing.regearThread.date),
-      });
-    }
-    if (patch.notes !== undefined) {
-      const from = blankToNull(existing.notes);
-      const to = blankToNull(patch.notes);
-      if (from !== to) entries.push({ kind: "field", field: "notes", from, to });
-    }
-    if (patch.location !== undefined) {
-      const from = blankToNull(existing.location);
-      const to = blankToNull(patch.location);
-      if (from !== to) entries.push({ kind: "field", field: "location", from, to });
-    }
-    if (patch.deathTime !== undefined) {
-      const from = blankToNull(existing.deathTime);
-      const to = blankToNull(patch.deathTime);
-      if (from !== to) entries.push({ kind: "field", field: "deathTime", from, to });
-    }
-    if (entries.length > 0) {
-      staffEditEntries = entries;
-      const actorRow = await prisma.user.findUnique({
-        where: { id: actor.id },
-        select: { albionName: true },
-      });
-      actorNameSnap = actorRow?.albionName ?? "Officer";
-    }
+  if (editEntries.length > 0) {
+    const actorRow = await prisma.user.findUnique({
+      where: { id: actor.id },
+      select: { albionName: true },
+    });
+    actorNameSnap = actorRow?.albionName ?? "Member";
   }
 
   const submission = await prisma.$transaction(async (tx) => {
@@ -687,13 +683,13 @@ export async function updateSubmission(
       });
     }
 
-    if (staffEditEntries.length > 0) {
+    if (editEntries.length > 0) {
       await tx.submissionEditLog.create({
         data: {
           submissionId: id,
           actorId: actor.id,
           actorNameSnap,
-          entries: staffEditEntries as Prisma.InputJsonValue,
+          entries: editEntries as Prisma.InputJsonValue,
         },
       });
     }
