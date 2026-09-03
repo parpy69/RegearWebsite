@@ -7,6 +7,7 @@ import {
   hasBsShoeTierException,
   snapItemTier,
   unlocksAllItemTiers,
+  actorUnlocksAllItemTiers,
 } from "../src/lib/item-tier-locks";
 
 describe("allowedTiersForItem", () => {
@@ -109,6 +110,13 @@ describe("hasBsShoeTierException", () => {
     expect(hasBsShoeTierException([], "gucci-regears")).toBe(false);
     expect(unlocksAllItemTiers("gucci-regears")).toBe(true);
     expect(unlocksAllItemTiers("dps")).toBe(false);
+  });
+
+  it("lets ADMIN/OWNER unlock tiers, not members or officers", () => {
+    expect(actorUnlocksAllItemTiers("ADMIN")).toBe(true);
+    expect(actorUnlocksAllItemTiers("OWNER")).toBe(true);
+    expect(actorUnlocksAllItemTiers("OFFICER")).toBe(false);
+    expect(actorUnlocksAllItemTiers("MEMBER")).toBe(false);
   });
 });
 

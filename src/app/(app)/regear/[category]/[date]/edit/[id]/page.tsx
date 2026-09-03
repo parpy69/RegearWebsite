@@ -6,7 +6,7 @@ import { requireActiveSession } from "@/lib/auth";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
 import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
 import { userCanAccessCategorySlug, getUserCategorySlugs } from "@/lib/category-access";
-import { hasBsShoeTierException, unlocksAllItemTiers } from "@/lib/item-tier-locks";
+import { hasBsShoeTierException, unlocksAllItemTiers, actorUnlocksAllItemTiers } from "@/lib/item-tier-locks";
 import {
   formatSubmissionStatusLabel,
   getSubmissionById,
@@ -122,7 +122,10 @@ export default async function EditSubmissionPage({
           await getUserCategorySlugs(submission.submitterId),
           categorySlug,
         )}
-        unlockAllTiers={unlocksAllItemTiers(categorySlug)}
+        unlockAllTiers={
+          unlocksAllItemTiers(categorySlug) ||
+          actorUnlocksAllItemTiers(session.user.role)
+        }
         initial={{
           id: submission.id,
           items: submission.items.map((si) => ({

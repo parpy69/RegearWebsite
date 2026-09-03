@@ -242,6 +242,11 @@ export function unlocksAllItemTiers(threadSlug?: string): boolean {
   return threadSlug === GUCCI_REGEARS_SLUG;
 }
 
+/** ADMIN / OWNER can set any guild tier when editing a ticket. Players cannot. */
+export function actorUnlocksAllItemTiers(role?: string | null): boolean {
+  return role === "ADMIN" || role === "OWNER";
+}
+
 /** High → low, same order as the dropdown. */
 export function allowedTiersForItem(
   name: string,

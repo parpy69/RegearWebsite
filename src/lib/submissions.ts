@@ -29,6 +29,7 @@ import {
   formatAllowedTiers,
   hasBsShoeTierException,
   unlocksAllItemTiers,
+  actorUnlocksAllItemTiers,
 } from "@/lib/item-tier-locks";
 
 export { MAX_OC_BREAK_CLIPS };
@@ -188,12 +189,14 @@ async function assertItemsExist(
 /** Reject tiers that aren't in the item's guild lock (e.g. T10 Heavy Mace). */
 async function assertItemTiersAllowed(
   items: { itemId: string; tier: number }[],
-  opts: { submitterId: string; threadSlug: string },
+  opts: { submitterId: string; threadSlug: string; actorRole?: Role },
 ): Promise<void> {
   const slugs = await getUserCategorySlugs(opts.submitterId);
   const lockOpts = {
     allowBsShoeTiers: hasBsShoeTierException(slugs, opts.threadSlug),
-    unlockAllTiers: unlocksAllItemTiers(opts.threadSlug),
+    unlockAllTiers:
+      unlocksAllItemTiers(opts.threadSlug) ||
+      actorUnlocksAllItemTiers(opts.actorRole),
   };
   const ids = Array.from(new Set(items.map((i) => i.itemId)));
   const found = await getItemsByIds(ids);
@@ -510,6 +513,7 @@ export async function updateSubmission(
     await assertItemTiersAllowed(patch.items, {
       submitterId: existing.submitterId,
       threadSlug: existing.regearThread.category.slug,
+      actorRole: actor.role,
     });
   }
 
