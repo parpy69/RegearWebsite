@@ -168,5 +168,6 @@ export const ITEM_ZH_ALIASES: Readonly<Record<string, readonly string[]>> = {
   "Wailing Bow": ["哀啸之弓", "哀嘯之弓"],
   "Weeping": ["愁怨连弩", "哀泣複誦者"],
   "Wild Staff": ["狂野法杖"],
+  "Wildfire Staff": ["野火法杖"],
   "Witchwork": ["巫师法杖", "巫術法杖"],
 };

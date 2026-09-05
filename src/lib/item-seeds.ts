@@ -118,6 +118,7 @@ export const ITEM_SEEDS: readonly ItemSeed[] = [
   { name: "Blazing", ...W },
   { name: "Dawnsong", ...W },
   { name: "Flamewalker Staff", ...W },
+  { name: "Wildfire Staff", aliases: ["Wildfire"], ...W },
   { name: "Great Holy Staff", ...W },
   { name: "Redemption Staff", ...W },
   { name: "Fallen Staff", ...W },

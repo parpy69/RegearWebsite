@@ -192,6 +192,8 @@ add(T9_T10, [
   "Blazing",
   "Dawnsong",
   "Flamewalker Staff",
+  "Wildfire Staff",
+  "Wildfire",
   "Witchwork",
   "Permafrost",
   "Astral Staff",
