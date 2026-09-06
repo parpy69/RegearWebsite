@@ -176,6 +176,7 @@ export const ITEM_SEEDS: readonly ItemSeed[] = [
   { name: "Jacket of Tenacity", ...C },
   { name: "Hellion Jacket", ...C },
   { name: "Assassin Jacket", ...C },
+  { name: "Dragonslayer Jacket", aliases: ["Dragon Slayer Jacket"], ...C },
   { name: "Hunter Jacket", ...C },
   { name: "Mercenary Jacket", ...C },
   { name: "Stalker Jacket", ...C },

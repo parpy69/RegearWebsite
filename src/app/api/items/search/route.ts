@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 const querySchema = z.object({
   q: z.string().trim().default(""),
   limit: z.coerce.number().int().min(1).max(50).default(12),
+  thread: z.string().trim().max(64).optional(),
 });
 
 /**
@@ -24,18 +25,21 @@ export const GET = withAuth(async (req) => {
   const url = new URL(req.url);
   let q = "";
   let limit = 12;
+  let threadSlug: string | undefined;
   try {
     const parsed = querySchema.parse({
       q: url.searchParams.get("q") ?? "",
       limit: url.searchParams.get("limit") ?? undefined,
+      thread: url.searchParams.get("thread") ?? undefined,
     });
     q = parsed.q;
     limit = parsed.limit;
+    threadSlug = parsed.thread || undefined;
   } catch {
     return jsonOk({ query: "", items: [] });
   }
 
-  const items = q ? await searchItems(q, { limit }) : [];
+  const items = q ? await searchItems(q, { limit, threadSlug }) : [];
   return jsonOk({
     query: q,
     items: items.map((it) => ({

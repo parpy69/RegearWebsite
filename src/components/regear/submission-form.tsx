@@ -302,6 +302,7 @@ export function SubmissionForm({
             disabled={submitting}
             allowBsShoeTiers={allowBsShoeTiers}
             unlockAllTiers={unlockAllTiers}
+            threadSlug={categorySlug}
           />
         </CardContent>
       </Card>

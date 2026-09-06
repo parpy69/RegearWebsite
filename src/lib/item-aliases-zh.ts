@@ -46,6 +46,7 @@ export const ITEM_ZH_ALIASES: Readonly<Record<string, readonly string[]>> = {
   "Demon Helmet": ["恶魔头盔", "惡魔頭盔"],
   "Demonfang": ["恶魔之牙", "惡魔之牙"],
   "Dreadstorm": ["恐惧风暴君主", "恐懼風暴君主"],
+  "Dragonslayer Jacket": ["屠龙者外套", "屠龍者外套"],
   "Druid Cowl": ["德鲁伊风帽", "德魯伊風帽"],
   "Druid Robe": ["德鲁伊长袍", "德魯伊長袍"],
   "Druid Sandals": ["德鲁伊便鞋", "德魯伊便鞋"],

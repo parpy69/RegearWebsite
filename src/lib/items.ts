@@ -2,6 +2,7 @@ import type { Item } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ITEM_ZH_ALIASES } from "@/lib/item-aliases-zh";
 import { ITEM_SEEDS } from "@/lib/item-seeds";
+import { itemVisibleInSearch } from "@/lib/item-thread-locks";
 
 /**
  * Canonical name normalization.
@@ -138,6 +139,8 @@ export function resetItemSeedCache(): void {
 
 export interface ItemSearchOptions {
   limit?: number;
+  /** Daily thread slug — hides items that are restricted to other threads. */
+  threadSlug?: string;
 }
 
 /** Split a normalized search string into word tokens. */
@@ -203,7 +206,7 @@ export function scoreItemSearch(normalizedName: string, tokens: string[]): numbe
  */
 export async function searchItems(
   rawQuery: string,
-  { limit = 12 }: ItemSearchOptions = {},
+  { limit = 12, threadSlug }: ItemSearchOptions = {},
 ): Promise<Item[]> {
   try {
     const tokens = tokenizeSearchQuery(rawQuery);
@@ -234,6 +237,7 @@ export async function searchItems(
       .filter((it) =>
         itemMatchesSearch(itemSearchCorpus(it.normalizedName), tokens),
       )
+      .filter((it) => itemVisibleInSearch(it.name, threadSlug))
       .sort(
         (a, b) =>
           scoreItemSearch(itemSearchCorpus(a.normalizedName), tokens) -

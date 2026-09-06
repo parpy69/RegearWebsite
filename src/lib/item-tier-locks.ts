@@ -166,6 +166,8 @@ add(T8_T9, [
   "Cleric Cowl",
   "Cowl of Purity",
   "Royal Jacket",
+  "Dragonslayer Jacket",
+  "Dragon Slayer Jacket",
   "Royal Armor",
   "Royal Robe",
   "Feyscale Robe",

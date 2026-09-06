@@ -36,6 +36,8 @@ interface ItemPickerProps {
   allowBsShoeTiers?: boolean;
   /** Gucci Return — all items T7–T11. */
   unlockAllTiers?: boolean;
+  /** Daily thread — hides items restricted to other categories. */
+  threadSlug?: string;
 }
 
 function keyFor(itemId: string, tier: number) {
@@ -60,6 +62,7 @@ export function ItemPicker({
   disabled,
   allowBsShoeTiers = false,
   unlockAllTiers = false,
+  threadSlug,
 }: ItemPickerProps) {
   const lockOpts = useMemo(
     () => ({ allowBsShoeTiers, unlockAllTiers }),
@@ -130,8 +133,11 @@ export function ItemPicker({
 
     const timer = setTimeout(async () => {
       try {
+        const threadQs = threadSlug
+          ? `&thread=${encodeURIComponent(threadSlug)}`
+          : "";
         const res = await fetch(
-          `/api/items/search?q=${encodeURIComponent(q)}&limit=8`,
+          `/api/items/search?q=${encodeURIComponent(q)}&limit=8${threadQs}`,
           { signal: controller.signal, credentials: "include" },
         );
         if (!res.ok) throw new Error("Search failed");
@@ -149,7 +155,7 @@ export function ItemPicker({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, pending, composing]);
+  }, [query, pending, composing, threadSlug]);
 
   // Keep keyboard-highlighted row visible inside the 3-row scroll window.
   useEffect(() => {

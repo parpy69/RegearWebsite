@@ -34,6 +34,10 @@ import {
   actorUnlocksAllItemTiers,
 } from "@/lib/item-tier-locks";
 import {
+  formatItemThreadRestriction,
+  itemAllowedOnThread,
+} from "@/lib/item-thread-locks";
+import {
   blankToNull,
   diffSubmissionItems,
   type ItemSnap,
@@ -194,6 +198,21 @@ async function assertItemsExist(
   }
 }
 
+async function assertItemsAllowedOnThread(
+  items: { itemId: string }[],
+  threadSlug: string,
+): Promise<void> {
+  const ids = Array.from(new Set(items.map((i) => i.itemId)));
+  const found = await getItemsByIds(ids);
+  for (const it of items) {
+    const item = found.get(it.itemId);
+    if (!item) continue;
+    if (!itemAllowedOnThread(item.name, threadSlug)) {
+      throw new SubmissionError(400, formatItemThreadRestriction(item.name));
+    }
+  }
+}
+
 /** Reject tiers that aren't in the item's guild lock (e.g. T10 Heavy Mace). */
 async function assertItemTiersAllowed(
   items: { itemId: string; tier: number }[],
@@ -265,6 +284,7 @@ export async function createSubmission(
 
   assertNotFuture(date);
   await assertItemsExist(meta.items);
+  await assertItemsAllowedOnThread(meta.items, meta.categorySlug);
   await assertItemTiersAllowed(meta.items, {
     submitterId,
     threadSlug: meta.categorySlug,
@@ -536,6 +556,10 @@ export async function updateSubmission(
 
   if (patch.items) {
     await assertItemsExist(patch.items);
+    await assertItemsAllowedOnThread(
+      patch.items,
+      existing.regearThread.category.slug,
+    );
     await assertItemTiersAllowed(patch.items, {
       submitterId: existing.submitterId,
       threadSlug: existing.regearThread.category.slug,
