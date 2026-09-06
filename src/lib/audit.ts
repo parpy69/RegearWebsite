@@ -81,8 +81,13 @@ export function renderAudit(row: {
           : String(meta.to);
       return `${actor} set ${target}'s chest ${from} → ${to}`;
     }
-    case "MEMBERSHIP_APPROVED":
-      return `${actor} approved ${target} as ${meta.role ?? "MEMBER"}`;
+    case "MEMBERSHIP_APPROVED": {
+      const slugs = Array.isArray(meta.slugs)
+        ? (meta.slugs as string[]).join(", ")
+        : "";
+      const roles = slugs ? ` · ${slugs}` : "";
+      return `${actor} approved ${target} as ${meta.role ?? "MEMBER"}${roles}`;
+    }
     case "MEMBERSHIP_REJECTED":
       return `${actor} rejected ${target}'s membership request`;
     case "SUBMISSION_REVIEWED":

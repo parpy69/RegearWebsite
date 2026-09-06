@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MediaLightbox } from "@/components/regear/media-lightbox";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { cn } from "@/lib/utils";
+
+type CategoryOption = { id: string; slug: string; name: string };
 
 interface Props {
   request: {
@@ -21,6 +24,7 @@ interface Props {
       status: string;
     };
   };
+  categories: CategoryOption[];
 }
 
 /**
@@ -28,18 +32,21 @@ interface Props {
  *
  * Three actions, each hitting a dedicated API endpoint so the audit log gets
  * clean rows:
- *   - Approve as Member  → PATCH .../approve  { role: "MEMBER" }
- *   - Approve as Officer → PATCH .../approve  { role: "OFFICER" }
+ *   - Approve as Member  → PATCH .../approve  { role: "MEMBER", categoryIds }
+ *   - Approve as Officer → PATCH .../approve  { role: "OFFICER", categoryIds }
  *   - Reject             → PATCH .../reject
+ *
+ * Combat-role chips are selected locally and applied on approve.
  *
  * All three call `router.refresh()` on success so the server component
  * re-fetches and the card disappears from the pending list.
  */
-export function MembershipRequestCard({ request }: Props) {
+export function MembershipRequestCard({ request, categories }: Props) {
   const router = useRouter();
   const confirm = useConfirm();
   const [busy, setBusy] = useState<"member" | "officer" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selectedRoles, setSelectedRoles] = useState<Set<string>>(() => new Set());
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [, startTransition] = useTransition();
 
@@ -52,7 +59,10 @@ export function MembershipRequestCard({ request }: Props) {
         {
           method: "PATCH",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ role }),
+          body: JSON.stringify({
+            role,
+            categoryIds: Array.from(selectedRoles),
+          }),
         },
       );
       if (!res.ok) {
@@ -156,6 +166,46 @@ export function MembershipRequestCard({ request }: Props) {
             {error}
           </div>
         ) : null}
+
+        <div>
+          <p className="mb-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            Combat roles
+          </p>
+          <p className="mb-2 text-xs text-muted-foreground">
+            Applied when you approve. Leave empty if you want to set them later on Users.
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {categories.map((c) => {
+              const on = selectedRoles.has(c.id);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    setSelectedRoles((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(c.id)) next.delete(c.id);
+                      else next.add(c.id);
+                      return next;
+                    });
+                  }}
+                  aria-pressed={on}
+                  className={cn(
+                    "h-9 rounded-md border px-2 text-[0.7rem] font-semibold uppercase tracking-wider transition",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                    "disabled:cursor-not-allowed disabled:opacity-50",
+                    on
+                      ? "border-primary/60 bg-primary/15 text-primary"
+                      : "border-border bg-surface/50 text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                  )}
+                >
+                  {c.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <div className="flex flex-wrap gap-2">
           <Button

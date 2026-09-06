@@ -4,6 +4,7 @@ import { requireMinRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/container";
 import { MembershipRequestCard } from "@/components/admin/membership-request-card";
+import { listAssignableCategories } from "@/lib/categories";
 
 export const metadata: Metadata = { title: "Requests" };
 export const dynamic = "force-dynamic";
@@ -21,27 +22,36 @@ export const dynamic = "force-dynamic";
 export default async function RequestsPage() {
   await requireMinRole(UserRole.ADMIN);
 
-  const requests = await prisma.guildMembershipRequest.findMany({
-    where: { status: "PENDING" },
-    orderBy: { createdAt: "asc" },
-    include: {
-      user: {
-        select: {
-          id: true,
-          albionName: true,
-          role: true,
-          status: true,
+  const [requests, categories] = await Promise.all([
+    prisma.guildMembershipRequest.findMany({
+      where: { status: "PENDING" },
+      orderBy: { createdAt: "asc" },
+      include: {
+        user: {
+          select: {
+            id: true,
+            albionName: true,
+            role: true,
+            status: true,
+          },
         },
       },
-    },
-  });
+    }),
+    listAssignableCategories(),
+  ]);
+
+  const categoryOptions = categories.map((c) => ({
+    id: c.id,
+    slug: c.slug,
+    name: c.name,
+  }));
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Admin"
         title="Requests"
-        description="Review character-select screenshots and approve verified guild members. Rejections keep the account in PENDING so the user can retry."
+        description="Review character-select screenshots, assign combat roles, and approve verified guild members. Rejections keep the account in PENDING so the user can retry."
       />
 
       {requests.length === 0 ? (
@@ -57,6 +67,7 @@ export default async function RequestsPage() {
           {requests.map((r) => (
             <MembershipRequestCard
               key={r.id}
+              categories={categoryOptions}
               request={{
                 id: r.id,
                 ignAtRequest: r.ignAtRequest,
