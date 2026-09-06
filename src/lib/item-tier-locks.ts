@@ -14,8 +14,10 @@ export interface ItemTierLockOptions {
    * shoes T8–T9, Incubus Mace T7–T8.
    */
   allowBsShoeTiers?: boolean;
-  /** Gucci Return thread — every item can use T7–T11. */
+  /** Gucci Return thread — every item can use T7–T11 unless a Gucci lock exists. */
   unlockAllTiers?: boolean;
+  /** Daily thread slug — used for per-item Gucci overrides. */
+  threadSlug?: string;
 }
 
 function lockKey(name: string): string {
@@ -27,6 +29,7 @@ const T7_T8 = [8, 7] as const;
 const T8 = [8] as const;
 const T9 = [9] as const;
 const T8_T9 = [9, 8] as const;
+const T10 = [10] as const;
 const T9_T10 = [10, 9] as const;
 const T9_T10_T11 = [11, 10, 9] as const;
 
@@ -229,6 +232,13 @@ add(T9_T10, [
 
 add(T9_T10_T11, ["Brimstone"]);
 
+/** Wins over Gucci's global T7–T11 unlock. */
+const GUCCI_LOCKS = new Map<string, readonly number[]>();
+function addGucci(tiers: readonly number[], names: readonly string[]): void {
+  for (const name of names) GUCCI_LOCKS.set(lockKey(name), tiers);
+}
+addGucci(T10, ["Dragonslayer Jacket", "Dragon Slayer Jacket"]);
+
 const BS_SHOE_KEYS = new Set(BS_SHOE_TIER_ITEMS.map(lockKey));
 const BS_INCUBUS_KEYS = new Set(["incubus mace"]);
 
@@ -254,10 +264,16 @@ export function actorUnlocksAllItemTiers(role?: string | null): boolean {
 /** High → low, same order as the dropdown. */
 export function allowedTiersForItem(
   name: string,
-  { allowBsShoeTiers = false, unlockAllTiers = false }: ItemTierLockOptions = {},
+  {
+    allowBsShoeTiers = false,
+    unlockAllTiers = false,
+    threadSlug,
+  }: ItemTierLockOptions = {},
 ): readonly number[] {
-  if (unlockAllTiers) return ITEM_TIER_OPTIONS;
   const key = lockKey(name);
+  const gucciLock = GUCCI_LOCKS.get(key);
+  if (gucciLock && threadSlug === GUCCI_REGEARS_SLUG) return gucciLock;
+  if (unlockAllTiers) return ITEM_TIER_OPTIONS;
   if (allowBsShoeTiers && BS_SHOE_KEYS.has(key)) return T8_T9;
   if (allowBsShoeTiers && BS_INCUBUS_KEYS.has(key)) return T7_T8;
   return LOCKS.get(key) ?? ITEM_TIER_OPTIONS;

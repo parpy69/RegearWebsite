@@ -58,6 +58,28 @@ describe("allowedTiersForItem", () => {
     ).toEqual([...ITEM_TIER_OPTIONS]);
   });
 
+  it("locks Dragonslayer Jacket to T8–T9 on BS and T10 on Gucci", () => {
+    expect(allowedTiersForItem("Dragonslayer Jacket")).toEqual([9, 8]);
+    expect(
+      allowedTiersForItem("Dragonslayer Jacket", {
+        unlockAllTiers: true,
+        threadSlug: "gucci-regears",
+      }),
+    ).toEqual([10]);
+    expect(
+      allowedTiersForItem("dragon slayer jacket", {
+        unlockAllTiers: true,
+        threadSlug: "gucci-regears",
+      }),
+    ).toEqual([10]);
+    expect(
+      allowedTiersForItem("Dragonslayer Jacket", {
+        unlockAllTiers: true,
+        threadSlug: "runho-bs",
+      }),
+    ).toEqual([...ITEM_TIER_OPTIONS]);
+  });
+
   it("does not widen non-shoe T8 locks for BS", () => {
     expect(
       allowedTiersForItem("Heavy Mace", { allowBsShoeTiers: true }),

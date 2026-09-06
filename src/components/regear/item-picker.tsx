@@ -65,8 +65,8 @@ export function ItemPicker({
   threadSlug,
 }: ItemPickerProps) {
   const lockOpts = useMemo(
-    () => ({ allowBsShoeTiers, unlockAllTiers }),
-    [allowBsShoeTiers, unlockAllTiers],
+    () => ({ allowBsShoeTiers, unlockAllTiers, threadSlug }),
+    [allowBsShoeTiers, unlockAllTiers, threadSlug],
   );
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PickerItem[]>([]);

@@ -224,6 +224,7 @@ async function assertItemTiersAllowed(
     unlockAllTiers:
       unlocksAllItemTiers(opts.threadSlug) ||
       actorUnlocksAllItemTiers(opts.actorRole),
+    threadSlug: opts.threadSlug,
   };
   const ids = Array.from(new Set(items.map((i) => i.itemId)));
   const found = await getItemsByIds(ids);
