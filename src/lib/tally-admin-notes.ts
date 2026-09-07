@@ -30,8 +30,8 @@ export async function saveOwnTallyNotes(args: {
   role: Role;
   body: string;
 }): Promise<string> {
-  if (!hasAtLeastRole(args.role, "ADMIN")) {
-    throw new TallyNotesError(403, "Only admins can use tally notes.");
+  if (!hasAtLeastRole(args.role, "OFFICER")) {
+    throw new TallyNotesError(403, "Only officers can use tally notes.");
   }
   const body = args.body.slice(0, MAX_TALLY_NOTES_LENGTH);
   await prisma.user.update({

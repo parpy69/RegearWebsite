@@ -11,13 +11,13 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** GET /api/admin/tally-notes — caller's personal tally scratchpad. */
-export const GET = withMinRole(UserRole.ADMIN, async (_req, { session }) => {
+export const GET = withMinRole(UserRole.OFFICER, async (_req, { session }) => {
   const body = await getOwnTallyNotes(session.user.id);
   return jsonOk({ body });
 });
 
 /** PUT /api/admin/tally-notes — save the caller's personal tally scratchpad. */
-export const PUT = withMinRole(UserRole.ADMIN, async (req, { session }) => {
+export const PUT = withMinRole(UserRole.OFFICER, async (req, { session }) => {
   const { body } = await parseJson(req, tallyNotesBodySchema);
   try {
     const saved = await saveOwnTallyNotes({

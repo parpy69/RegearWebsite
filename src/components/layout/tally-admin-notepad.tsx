@@ -10,8 +10,8 @@ const SAVE_MS = 600;
 const MAX_TALLY_NOTES_LENGTH = 8000;
 
 /**
- * Fixed right rail on /officer/tally*. ADMIN+ only. Personal — other
- * admins have their own pad; officers never mount this.
+ * Fixed right rail on /officer/tally*. Officer+. Personal — stored on
+ * the caller's user row; other officers/admins never see this pad.
  */
 export function TallyAdminNotepad({ initialBody }: { initialBody: string }) {
   const pathname = usePathname();
@@ -137,7 +137,7 @@ export function TallyAdminNotepad({ initialBody }: { initialBody: string }) {
                 setDraft(e.target.value.slice(0, MAX_TALLY_NOTES_LENGTH));
                 setStatus("idle");
               }}
-              placeholder="Scratch pad for drops, who still needs a chest, whatever you don't want officers seeing…"
+              placeholder="Scratch pad for drops, who still needs a chest, leftovers — only you can see this…"
               className="min-h-0 flex-1 resize-none rounded-md border border-border bg-background px-2.5 py-2 text-xs leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:border-primary focus:outline-none"
             />
             <div className="mt-1.5 flex items-center justify-between gap-2 text-[0.65rem] text-muted-foreground">
@@ -164,7 +164,7 @@ export function TallyAdminNotepad({ initialBody }: { initialBody: string }) {
             type="button"
             onClick={() => toggle(true)}
             className="pointer-events-auto m-2 inline-flex h-11 items-center gap-2 self-start rounded-md border border-primary/50 bg-background/95 px-2.5 text-xs font-semibold text-primary shadow-md backdrop-blur hover:bg-primary/10"
-            aria-label="Open admin notes"
+            aria-label="Open notes"
           >
             <NotebookPen className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Notes</span>
