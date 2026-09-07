@@ -64,6 +64,30 @@ export function tallyRangeKey(fromIso: string | null, toIso: string | null): str
   return `${fromIso ?? ""}:${toIso ?? ""}`;
 }
 
+/** Inclusive UTC-midnight bounds. `null` on a side means unbounded. */
+export interface TallyRangeBounds {
+  from: Date | null;
+  to: Date | null;
+}
+
+/**
+ * Inverse of `tallyRangeKey`. Returns `null` for malformed keys
+ * (bad ISO dates). `"all"` and open-ended `"from:"` / `":to"` are valid.
+ */
+export function parseTallyRangeKey(rangeKey: string): TallyRangeBounds | null {
+  if (rangeKey === "all") return { from: null, to: null };
+  const idx = rangeKey.indexOf(":");
+  if (idx < 0) return null;
+  const fromRaw = rangeKey.slice(0, idx);
+  const toRaw = rangeKey.slice(idx + 1);
+  if (fromRaw === "" && toRaw === "") return { from: null, to: null };
+  const from = fromRaw ? parseDateOnly(fromRaw) : null;
+  const to = toRaw ? parseDateOnly(toRaw) : null;
+  if (fromRaw && !from) return null;
+  if (toRaw && !to) return null;
+  return { from, to };
+}
+
 function dayOrdinal(day: number): string {
   const j = day % 10;
   const k = day % 100;

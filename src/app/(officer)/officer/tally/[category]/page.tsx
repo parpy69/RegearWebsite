@@ -5,7 +5,6 @@ import { ArrowLeft } from "lucide-react";
 import { UserRole } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
 import { hasAtLeastRole } from "@/lib/permissions";
-import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/container";
 import { TallyTable } from "@/components/regear/tally-table";
 import { TallyRangePicker } from "@/components/regear/tally-range-picker";
@@ -13,7 +12,7 @@ import { categoryTotals } from "@/lib/aggregation";
 import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
 import { todayYmd } from "@/lib/date";
 import { env } from "@/lib/env";
-import { dropKey } from "@/lib/tally-drop";
+import { loadCategoryDroppedCounts } from "@/lib/tally-dropped-count";
 import {
   resolveTallyRange,
   tallyRangeKey,
@@ -64,18 +63,18 @@ export default async function CategoryTallyPage({
   const rangeKey = tallyRangeKey(range.fromIso, range.toIso);
   const basePath = `/officer/tally/${slug}`;
 
-  const [aggregates, dropRows] = await Promise.all([
+  const [aggregates, dropState] = await Promise.all([
     categoryTotals(slug, {
       from: range.from ?? undefined,
       to: range.to ?? undefined,
     }),
-    prisma.categoryTallyDrop.findMany({
-      where: { categoryId: category.id, rangeKey },
-      select: { itemId: true, tier: true },
+    loadCategoryDroppedCounts({
+      categoryId: category.id,
+      categorySlug: slug,
+      view: { from: range.from, to: range.to },
+      viewRangeKey: rangeKey,
     }),
   ]);
-
-  const initialDropped = dropRows.map((d) => dropKey(d.itemId, d.tier));
 
   return (
     <div className="space-y-6">
@@ -118,7 +117,8 @@ export default async function CategoryTallyPage({
           rangeKey,
           fromIso: range.fromIso,
           toIso: range.toIso,
-          initialDropped,
+          initialDropped: dropState.currentDropped,
+          baseDroppedCount: dropState.baseDroppedCount,
           canToggle: canToggleDrop,
         }}
       />

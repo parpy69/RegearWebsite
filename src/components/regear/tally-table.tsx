@@ -26,6 +26,12 @@ interface Props {
     toIso: string | null;
     /** Initial dropped item#tier keys for this range. */
     initialDropped: DropKey[];
+    /**
+     * Approved qty already marked dropped on *other* rangeKeys that overlap
+     * this view (e.g. 3 daily ticks inside Last 7 days). Checkbox on this
+     * range still means "whole view" → display approved.
+     */
+    baseDroppedCount: Record<DropKey, number>;
     /** Admins get checkboxes; officers only see Yes / —. */
     canToggle: boolean;
   };
@@ -202,12 +208,16 @@ export function TallyTable({
                 {aggregates.map((row) => {
                   const key = dropKey(row.itemId, row.tier);
                   const isDropped = dropped.has(key);
+                  const droppedCount = isDropped
+                    ? row.approved
+                    : (drop?.baseDroppedCount[key] ?? 0);
                   return (
                     <TallyRow
                       key={key}
                       row={row}
                       showDropped={showDropped}
                       isDropped={isDropped}
+                      droppedCount={droppedCount}
                       canToggle={Boolean(drop?.canToggle)}
                       busy={pendingKey === key}
                       onToggle={(next) =>
@@ -251,6 +261,7 @@ function TallyRow({
   row,
   showDropped,
   isDropped,
+  droppedCount,
   canToggle,
   busy,
   onToggle,
@@ -258,6 +269,7 @@ function TallyRow({
   row: ItemAggregateWithItem;
   showDropped: boolean;
   isDropped: boolean;
+  droppedCount: number;
   canToggle: boolean;
   busy: boolean;
   onToggle: (next: boolean) => void;
@@ -304,9 +316,9 @@ function TallyRow({
             )}
           </td>
           <NumCell
-            value={isDropped ? row.approved : 0}
+            value={droppedCount}
             className={cn(
-              isDropped
+              droppedCount > 0
                 ? "font-semibold text-foreground"
                 : "text-muted-foreground",
             )}
