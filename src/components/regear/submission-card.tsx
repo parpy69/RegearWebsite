@@ -23,6 +23,7 @@ import {
   officerNotesForDisplay,
   toClientOfficerNotes,
 } from "@/lib/officer-notes";
+import { sortItemsByGearSlot } from "@/lib/item-slot-order";
 
 const STATUS_TONE: Record<
   string,
@@ -58,7 +59,8 @@ export function SubmissionCard({
   const isMine = submission.submitterId === currentUserId;
   const canEdit = Boolean(editHref);
   const tone = STATUS_TONE[submission.status] ?? "muted";
-  const totalUnits = submission.items.reduce((n, i) => n + i.quantity, 0);
+  const items = sortItemsByGearSlot(submission.items);
+  const totalUnits = items.reduce((n, i) => n + i.quantity, 0);
   const reviewAction = formatReviewActionBy(
     submission.status,
     submission.reviewedBy?.albionName,
@@ -156,8 +158,8 @@ export function SubmissionCard({
             </div>
           </div>
 
-          <ul className="mt-3 flex flex-wrap gap-1.5">
-            {submission.items.map((si) => (
+          <ul className="mt-3 flex flex-col items-start gap-1.5">
+            {items.map((si) => (
               <li
                 key={si.id}
                 className={cn(
@@ -214,7 +216,7 @@ export function SubmissionCard({
           ) : null}
 
           <div className="mt-3 text-[0.65rem] uppercase tracking-widest text-muted-foreground/60">
-            {submission.items.length} item{submission.items.length === 1 ? "" : "s"} ·{" "}
+            {items.length} item{items.length === 1 ? "" : "s"} ·{" "}
             {totalUnits} unit{totalUnits === 1 ? "" : "s"}
           </div>
 

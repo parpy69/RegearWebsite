@@ -21,6 +21,7 @@ import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-light
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import { tierBadgeClassName } from "@/lib/item-chip-styles";
+import { sortItemsByGearSlot } from "@/lib/item-slot-order";
 import {
   formatReviewActionBy,
   ocBreakClipsForDisplay,
@@ -331,8 +332,8 @@ export function OfficerSubmissionCard({
             </div>
           </header>
 
-          <ul className="flex flex-wrap gap-1.5">
-            {submission.items.map((si) => (
+          <ul className="flex flex-col items-start gap-1.5">
+            {sortItemsByGearSlot(submission.items).map((si) => (
               <li
                 key={si.id}
                 className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-surface/60 px-2 py-1 text-xs"
