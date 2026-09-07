@@ -176,24 +176,23 @@ export function TallyTable({
             <table
               className={cn(
                 "w-full table-fixed text-sm",
-                showDropped ? "min-w-[520px]" : "min-w-[440px]",
+                showDropped ? "min-w-[480px]" : "min-w-[440px]",
               )}
             >
               <colgroup>
-                <col className={showDropped ? "w-[22%]" : "w-[28%]"} />
+                <col className={showDropped ? "w-[28%]" : "w-[28%]"} />
                 <col className="w-[10%]" />
-                <col className={showDropped ? "w-[17%]" : "w-[18%]"} />
-                {showDropped ? <col className="w-[17%]" /> : null}
-                <col className={showDropped ? "w-[17%]" : "w-[18%]"} />
-                <col className={showDropped ? "w-[17%]" : "w-[18%]"} />
+                <col className={showDropped ? "w-[20%]" : "w-[18%]"} />
+                {showDropped ? <col className="w-[22%]" /> : null}
+                {!showDropped ? <col className="w-[18%]" /> : null}
+                <col className={showDropped ? "w-[20%]" : "w-[18%]"} />
               </colgroup>
               <thead>
                 <tr className="text-[0.65rem] uppercase tracking-widest text-muted-foreground">
                   <th className="pb-1.5 pr-3 text-left font-medium">Item</th>
                   <ColHead label="Tier" />
                   <ColHead label="Approved" emphasis />
-                  {showDropped ? <ColHead label="Dropped" /> : null}
-                  <ColHead label="Requested" />
+                  {showDropped ? <ColHead label="Dropped" /> : <ColHead label="Requested" />}
                   <ColHead label="Delivered" delivered />
                 </tr>
               </thead>
@@ -283,7 +282,7 @@ function TallyRow({
           {canToggle ? (
             <label
               className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-1.5 text-xs",
+                "inline-flex cursor-pointer items-center justify-center gap-1.5",
                 busy && "opacity-50",
               )}
             >
@@ -294,21 +293,40 @@ function TallyRow({
                 disabled={busy}
                 onChange={(e) => onToggle(e.target.checked)}
               />
-              <span className={isDropped ? "text-foreground" : "text-muted-foreground"}>
-                {isDropped ? "Yes" : "No"}
+              <span
+                className={cn(
+                  "font-mono tabular-nums",
+                  isDropped
+                    ? "font-semibold text-foreground"
+                    : "text-muted-foreground",
+                )}
+              >
+                {isDropped ? row.approved : 0}
               </span>
             </label>
-          ) : isDropped ? (
-            <span className="inline-flex items-center justify-center gap-1 text-xs font-medium text-emerald-800 dark:text-emerald-400">
-              <Check className="h-3.5 w-3.5" />
-              Yes
-            </span>
           ) : (
-            <span className="text-xs text-muted-foreground">—</span>
+            <span
+              className={cn(
+                "inline-flex items-center justify-center gap-1 font-mono tabular-nums",
+                isDropped
+                  ? "font-semibold text-emerald-800 dark:text-emerald-400"
+                  : "text-muted-foreground",
+              )}
+            >
+              {isDropped ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  {row.approved}
+                </>
+              ) : (
+                0
+              )}
+            </span>
           )}
         </td>
-      ) : null}
-      <NumCell value={row.requested} />
+      ) : (
+        <NumCell value={row.requested} />
+      )}
       <NumCell
         value={row.regeared}
         className={cn(row.regeared > 0 && "font-semibold text-emerald-800 dark:text-emerald-400")}
