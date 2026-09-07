@@ -176,23 +176,25 @@ export function TallyTable({
             <table
               className={cn(
                 "w-full table-fixed text-sm",
-                showDropped ? "min-w-[480px]" : "min-w-[440px]",
+                showDropped ? "min-w-[560px]" : "min-w-[440px]",
               )}
             >
               <colgroup>
-                <col className={showDropped ? "w-[28%]" : "w-[28%]"} />
+                <col className={showDropped ? "w-[26%]" : "w-[28%]"} />
                 <col className="w-[10%]" />
-                <col className={showDropped ? "w-[20%]" : "w-[18%]"} />
-                {showDropped ? <col className="w-[22%]" /> : null}
+                <col className={showDropped ? "w-[16%]" : "w-[18%]"} />
+                {showDropped ? <col className="w-[14%]" /> : null}
+                {showDropped ? <col className="w-[18%]" /> : null}
                 {!showDropped ? <col className="w-[18%]" /> : null}
-                <col className={showDropped ? "w-[20%]" : "w-[18%]"} />
+                <col className={showDropped ? "w-[16%]" : "w-[18%]"} />
               </colgroup>
               <thead>
                 <tr className="text-[0.65rem] uppercase tracking-widest text-muted-foreground">
                   <th className="pb-1.5 pr-3 text-left font-medium">Item</th>
                   <ColHead label="Tier" />
                   <ColHead label="Approved" emphasis />
-                  {showDropped ? <ColHead label="Dropped" /> : <ColHead label="Requested" />}
+                  {showDropped ? <ColHead label="Dropped" /> : null}
+                  {showDropped ? <ColHead label="Dropped count" /> : <ColHead label="Requested" />}
                   <ColHead label="Delivered" delivered />
                 </tr>
               </thead>
@@ -278,52 +280,38 @@ function TallyRow({
         className={cn("font-semibold", row.approved > 0 && "text-primary")}
       />
       {showDropped ? (
-        <td className="px-2 py-1.5 text-center">
-          {canToggle ? (
-            <label
-              className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-1.5",
-                busy && "opacity-50",
-              )}
-            >
-              <input
-                type="checkbox"
-                className="h-3.5 w-3.5 accent-primary"
-                checked={isDropped}
-                disabled={busy}
-                onChange={(e) => onToggle(e.target.checked)}
-              />
-              <span
+        <>
+          <td className="px-2 py-1.5 text-center">
+            {canToggle ? (
+              <label
                 className={cn(
-                  "font-mono tabular-nums",
-                  isDropped
-                    ? "font-semibold text-foreground"
-                    : "text-muted-foreground",
+                  "inline-flex cursor-pointer items-center justify-center",
+                  busy && "opacity-50",
                 )}
               >
-                {isDropped ? row.approved : 0}
-              </span>
-            </label>
-          ) : (
-            <span
-              className={cn(
-                "inline-flex items-center justify-center gap-1 font-mono tabular-nums",
-                isDropped
-                  ? "font-semibold text-emerald-800 dark:text-emerald-400"
-                  : "text-muted-foreground",
-              )}
-            >
-              {isDropped ? (
-                <>
-                  <Check className="h-3.5 w-3.5" />
-                  {row.approved}
-                </>
-              ) : (
-                0
-              )}
-            </span>
-          )}
-        </td>
+                <input
+                  type="checkbox"
+                  className="h-3.5 w-3.5 accent-primary"
+                  checked={isDropped}
+                  disabled={busy}
+                  onChange={(e) => onToggle(e.target.checked)}
+                />
+              </label>
+            ) : isDropped ? (
+              <Check className="mx-auto h-3.5 w-3.5 text-emerald-800 dark:text-emerald-400" />
+            ) : (
+              <span className="text-xs text-muted-foreground">—</span>
+            )}
+          </td>
+          <NumCell
+            value={isDropped ? row.approved : 0}
+            className={cn(
+              isDropped
+                ? "font-semibold text-foreground"
+                : "text-muted-foreground",
+            )}
+          />
+        </>
       ) : (
         <NumCell value={row.requested} />
       )}
