@@ -155,6 +155,8 @@ add(T8_T9, [
   "Druid Cowl",
   "Hellion Hood",
   "Assassin Hood",
+  "Dragonslayer Hood",
+  "Dragon Slayer Hood",
   "Guardian Helmet",
   "Soldier Helmet",
   "Demon Helmet",

@@ -23,6 +23,14 @@ describe("itemAllowedOnThread", () => {
     expect(itemAllowedOnThread("Dragonslayer Jacket", "healer")).toBe(false);
     expect(itemAllowedOnThread("Dragonslayer Jacket", "support")).toBe(false);
   });
+
+  it("limits Dragonslayer Hood to Tank only", () => {
+    expect(itemAllowedOnThread("Dragonslayer Hood", "tank")).toBe(true);
+    expect(itemAllowedOnThread("dragon slayer hood", "tank")).toBe(true);
+    expect(itemAllowedOnThread("Dragonslayer Hood", "dps")).toBe(false);
+    expect(itemAllowedOnThread("Dragonslayer Hood", "runho-bs")).toBe(false);
+    expect(itemAllowedOnThread("Dragonslayer Hood", "gucci-regears")).toBe(false);
+  });
 });
 
 describe("itemVisibleInSearch", () => {
@@ -30,6 +38,8 @@ describe("itemVisibleInSearch", () => {
     expect(itemVisibleInSearch("Dragonslayer Jacket")).toBe(false);
     expect(itemVisibleInSearch("Dragonslayer Jacket", "dps")).toBe(false);
     expect(itemVisibleInSearch("Dragonslayer Jacket", "rookie-bs")).toBe(true);
+    expect(itemVisibleInSearch("Dragonslayer Hood", "tank")).toBe(true);
+    expect(itemVisibleInSearch("Dragonslayer Hood", "dps")).toBe(false);
     expect(itemVisibleInSearch("Heavy Mace", "dps")).toBe(true);
     expect(itemVisibleInSearch("Heavy Mace")).toBe(true);
   });
@@ -39,5 +49,7 @@ describe("formatItemThreadRestriction", () => {
   it("names the legal threads", () => {
     expect(formatItemThreadRestriction("Dragonslayer Jacket")).toContain("Rookie BS");
     expect(formatItemThreadRestriction("Dragonslayer Jacket")).toContain("Gucci Return");
+    expect(formatItemThreadRestriction("Dragonslayer Hood")).toContain("Tank");
+    expect(formatItemThreadRestriction("Dragonslayer Hood")).not.toContain("DPS");
   });
 });

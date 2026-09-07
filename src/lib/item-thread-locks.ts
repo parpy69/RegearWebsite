@@ -7,6 +7,7 @@ import { GUCCI_REGEARS_SLUG } from "@/lib/category-seeds";
 export const RUNHO_BS_SLUG = "runho-bs";
 export const ROOKIE_BS_SLUG = "rookie-bs";
 export const AKORTHUS_BS_SLUG = "akorthus-bs";
+export const TANK_SLUG = "tank";
 
 const BATTLE_SQUAD_AND_GUCCI = [
   RUNHO_BS_SLUG,
@@ -30,7 +31,13 @@ restrictTo(BATTLE_SQUAD_AND_GUCCI, [
   "Dragon Slayer Jacket",
 ]);
 
+restrictTo([TANK_SLUG], [
+  "Dragonslayer Hood",
+  "Dragon Slayer Hood",
+]);
+
 const THREAD_LABEL: Record<string, string> = {
+  [TANK_SLUG]: "Tank",
   [RUNHO_BS_SLUG]: "Runho BS",
   [ROOKIE_BS_SLUG]: "Rookie BS",
   [AKORTHUS_BS_SLUG]: "Akorthus BS",
@@ -56,7 +63,10 @@ export function itemVisibleInSearch(itemName: string, threadSlug?: string): bool
 }
 
 export function formatItemThreadRestriction(itemName: string): string {
-  const allowed = THREAD_LOCKS.get(lockKey(itemName)) ?? BATTLE_SQUAD_AND_GUCCI;
+  const allowed = THREAD_LOCKS.get(lockKey(itemName));
+  if (!allowed || allowed.length === 0) {
+    return `${itemName} is not available on this thread.`;
+  }
   const labels = allowed.map((s) => THREAD_LABEL[s] ?? s).join(", ");
   return `${itemName} is only available on ${labels}.`;
 }

@@ -154,6 +154,7 @@ export const ITEM_SEEDS: readonly ItemSeed[] = [
   // ── Head ─────────────────────────────────────────────────────────────────
   { name: "Hellion Hood", ...H },
   { name: "Assassin Hood", ...H },
+  { name: "Dragonslayer Hood", aliases: ["Dragon Slayer Hood"], ...H },
   { name: "Guardian Helmet", ...H },
   { name: "Soldier Helmet", ...H },
   { name: "Demon Helmet", ...H },

@@ -11,6 +11,7 @@ export const ITEM_ZH_ALIASES: Readonly<Record<string, readonly string[]>> = {
   "1H Nature": ["自然法杖", "自然長杖"],
   "Armor of Valor": ["英勇盔甲", "英勇護甲"],
   "Assassin Hood": ["刺客兜帽"],
+  "Dragonslayer Hood": ["屠龙者兜帽", "屠龍者兜帽"],
   "Assassin Jacket": ["刺客外套"],
   "Astral Aegis Shield": ["星域神盾"],
   "Astral Staff": ["星界法杖"],
