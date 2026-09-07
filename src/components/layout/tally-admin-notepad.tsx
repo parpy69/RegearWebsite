@@ -9,13 +9,21 @@ const STORAGE_KEY = "tally-admin-notes-open";
 const SAVE_MS = 600;
 const MAX_TALLY_NOTES_LENGTH = 8000;
 
+function isNotepadRoute(pathname: string): boolean {
+  return (
+    pathname.startsWith("/officer/tally") ||
+    pathname === "/officer" ||
+    pathname.startsWith("/regear")
+  );
+}
+
 /**
- * Fixed right rail on /officer/tally*. Officer+. Personal — stored on
- * the caller's user row; other officers/admins never see this pad.
+ * Fixed right rail on Tally, the officer queue, and Regears. Officer+.
+ * Personal — stored on the caller's user row; nobody else can read it.
  */
 export function TallyAdminNotepad({ initialBody }: { initialBody: string }) {
   const pathname = usePathname();
-  const onTally = pathname.startsWith("/officer/tally");
+  const visible = isNotepadRoute(pathname);
 
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(initialBody);
@@ -57,14 +65,14 @@ export function TallyAdminNotepad({ initialBody }: { initialBody: string }) {
   }, []);
 
   useEffect(() => {
-    if (!onTally) return;
+    if (!visible) return;
     if (draft === saved) return;
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void persist(draft), SAVE_MS);
     return () => {
       if (timer.current) window.clearTimeout(timer.current);
     };
-  }, [draft, saved, onTally, persist]);
+  }, [draft, saved, visible, persist]);
 
   useEffect(() => {
     return () => {
@@ -83,7 +91,7 @@ export function TallyAdminNotepad({ initialBody }: { initialBody: string }) {
     }
   }
 
-  if (!onTally) return null;
+  if (!visible) return null;
 
   const dirty = draft !== saved;
   const remaining = MAX_TALLY_NOTES_LENGTH - draft.length;
