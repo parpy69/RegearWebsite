@@ -11,6 +11,7 @@ import type {
 } from "@/lib/aggregation";
 import { summarize } from "@/lib/aggregation";
 import { dropKey, TALLY_DROP_BOARD_REFRESH, type DropKey } from "@/lib/tally-drop";
+import { sortItemsByGearSlot } from "@/lib/item-slot-order";
 
 interface Props {
   title: string;
@@ -50,6 +51,7 @@ export function TallyTable({
   drop,
 }: Props) {
   const summary = summarize(aggregates);
+  const rows = sortItemsByGearSlot(aggregates);
   const [dropped, setDropped] = useState(() => new Set(drop?.initialDropped ?? []));
   const [error, setError] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
@@ -205,7 +207,7 @@ export function TallyTable({
                 </tr>
               </thead>
               <tbody>
-                {aggregates.map((row) => {
+                {rows.map((row) => {
                   const key = dropKey(row.itemId, row.tier);
                   const isDropped = dropped.has(key);
                   const droppedCount = isDropped
