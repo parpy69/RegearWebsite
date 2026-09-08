@@ -47,6 +47,7 @@ export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
   let patchJson: unknown;
   const newScreenshotFiles: File[] = [];
   const newVideoFiles: File[] = [];
+  const preUploadedScreenshots: string[] = [];
   const preUploadedVideos: string[] = [];
 
   if (contentType.startsWith("multipart/form-data")) {
@@ -69,6 +70,11 @@ export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
     for (const v of form.getAll("video")) {
       if (v instanceof File && v.size > 0) newVideoFiles.push(v);
     }
+    for (const u of form.getAll("screenshotUrl")) {
+      if (typeof u === "string" && u.startsWith("/api/uploads/screenshots/")) {
+        preUploadedScreenshots.push(u);
+      }
+    }
     for (const u of form.getAll("videoUrl")) {
       if (typeof u === "string" && u.startsWith("/api/uploads/videos/")) {
         preUploadedVideos.push(u);
@@ -89,7 +95,10 @@ export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
     });
   }
 
-  if (newScreenshotFiles.length > MAX_SCREENSHOTS_PER_SUBMISSION) {
+  if (
+    newScreenshotFiles.length + preUploadedScreenshots.length >
+    MAX_SCREENSHOTS_PER_SUBMISSION
+  ) {
     return jsonError(
       400,
       `Too many screenshots in one request (max ${MAX_SCREENSHOTS_PER_SUBMISSION}).`,
@@ -102,7 +111,7 @@ export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
     );
   }
 
-  const newScreenshotUrls: string[] = [];
+  const newScreenshotUrls: string[] = [...preUploadedScreenshots];
   const newOcBreakUrls: string[] = [...preUploadedVideos];
 
   try {
@@ -115,7 +124,9 @@ export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
       newOcBreakUrls.push(saved.url);
     }
   } catch (err) {
-    for (const url of newScreenshotUrls) await deleteByUrl(url).catch(() => {});
+    for (const url of newScreenshotUrls) {
+      if (!preUploadedScreenshots.includes(url)) await deleteByUrl(url).catch(() => {});
+    }
     for (const url of newOcBreakUrls) {
       if (!preUploadedVideos.includes(url)) await deleteByUrl(url).catch(() => {});
     }
@@ -136,7 +147,9 @@ export const PATCH = withAuth<Ctx>(async (req, { session, params }) => {
     for (const url of removedOcBreakUrls) await deleteByUrl(url).catch(() => {});
     return jsonOk({ submission });
   } catch (err) {
-    for (const url of newScreenshotUrls) await deleteByUrl(url).catch(() => {});
+    for (const url of newScreenshotUrls) {
+      if (!preUploadedScreenshots.includes(url)) await deleteByUrl(url).catch(() => {});
+    }
     for (const url of newOcBreakUrls) {
       if (!preUploadedVideos.includes(url)) await deleteByUrl(url).catch(() => {});
     }
