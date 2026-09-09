@@ -313,47 +313,46 @@ export async function createSubmission(
     throw new SubmissionError(403, "Submissions are closed for this day.");
   }
 
-  return prisma.$transaction(async (tx) => {
-    const created = await tx.regearSubmission.create({
-      data: {
-        submitterId,
-        regearThreadId: threadResult.thread.id,
-        // Legacy mirror of first clip for older readers / ACL fallbacks.
-        ocBreakVideoUrl: ocBreakUrls[0] ?? null,
-        notes: meta.notes ?? null,
-        location: meta.location ?? null,
-        deathTime: meta.deathTime ?? null,
-        status: "PENDING",
-        items: {
-          createMany: {
-            data: meta.items.map((it) => ({
-              itemId: it.itemId,
-              tier: it.tier,
-              quantity: it.quantity,
-            })),
-          },
+  // Nested create is one statement from Prisma's POV — don't wrap in
+  // `$transaction(async …)` (that path dies on Neon/PgBouncer).
+  return prisma.regearSubmission.create({
+    data: {
+      submitterId,
+      regearThreadId: threadResult.thread.id,
+      // Legacy mirror of first clip for older readers / ACL fallbacks.
+      ocBreakVideoUrl: ocBreakUrls[0] ?? null,
+      notes: meta.notes ?? null,
+      location: meta.location ?? null,
+      deathTime: meta.deathTime ?? null,
+      status: "PENDING",
+      items: {
+        createMany: {
+          data: meta.items.map((it) => ({
+            itemId: it.itemId,
+            tier: it.tier,
+            quantity: it.quantity,
+          })),
         },
-        ...(screenshotUrls.length > 0
-          ? {
-              screenshots: {
-                createMany: {
-                  data: screenshotUrls.map((url, i) => ({ url, sortOrder: i })),
-                },
-              },
-            }
-          : {}),
-        ...(ocBreakUrls.length > 0
-          ? {
-              ocBreakClips: {
-                createMany: {
-                  data: ocBreakUrls.map((url, i) => ({ url, sortOrder: i })),
-                },
-              },
-            }
-          : {}),
       },
-    });
-    return created;
+      ...(screenshotUrls.length > 0
+        ? {
+            screenshots: {
+              createMany: {
+                data: screenshotUrls.map((url, i) => ({ url, sortOrder: i })),
+              },
+            },
+          }
+        : {}),
+      ...(ocBreakUrls.length > 0
+        ? {
+            ocBreakClips: {
+              createMany: {
+                data: ocBreakUrls.map((url, i) => ({ url, sortOrder: i })),
+              },
+            },
+          }
+        : {}),
+    },
   });
 }
 

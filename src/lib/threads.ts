@@ -36,24 +36,24 @@ export async function getOrCreateThread(
   const category = await getCategoryBySlug(categorySlug);
   if (!category) return null;
 
-  const thread = await prisma.regearThread.upsert({
-    where: {
-      categoryId_date: {
-        categoryId: category.id,
-        date,
-      },
-    },
-    create: {
-      categoryId: category.id,
-      date,
-    },
-    // Preserve everything — an empty update body means the row is untouched
-    // (Prisma still updates `updatedAt` because of `@updatedAt`, but content
-    // is not changed).
-    update: {},
+  const existing = await prisma.regearThread.findUnique({
+    where: { categoryId_date: { categoryId: category.id, date } },
   });
+  if (existing) return { category, thread: existing };
 
-  return { category, thread };
+  try {
+    const thread = await prisma.regearThread.create({
+      data: { categoryId: category.id, date },
+    });
+    return { category, thread };
+  } catch (err) {
+    // Concurrent create — the unique index won; fetch the winner.
+    const raced = await prisma.regearThread.findUnique({
+      where: { categoryId_date: { categoryId: category.id, date } },
+    });
+    if (raced) return { category, thread: raced };
+    throw err;
+  }
 }
 
 /**
