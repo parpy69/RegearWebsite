@@ -3,8 +3,10 @@ import { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { jsonError, jsonOk, parseJson, withMinRole } from "@/lib/api";
 import { writeAudit } from "@/lib/audit";
-import { ensureCategoriesSeeded } from "@/lib/categories";
-import { isAssignableCategorySlug } from "@/lib/category-seeds";
+import {
+  CategoryAccessError,
+  setUserCategoryAccess,
+} from "@/lib/category-access";
 
 export const runtime = "nodejs";
 
@@ -57,54 +59,43 @@ export const PATCH = withMinRole<Ctx>(
       return jsonError(409, "This request is no longer pending");
     }
 
-    let assignable: { id: string; slug: string }[] = [];
+    let slugs: string[] = [];
     if (categoryIds.length > 0) {
-      await ensureCategoriesSeeded();
-      const uniqueIds = Array.from(new Set(categoryIds));
-      const valid = await prisma.category.findMany({
-        where: { id: { in: uniqueIds }, isActive: true },
-        select: { id: true, slug: true },
-      });
-      if (valid.length !== uniqueIds.length) {
-        return jsonError(400, "One or more category ids are invalid");
+      try {
+        const applied = await setUserCategoryAccess({
+          userId: request.userId,
+          categoryIds,
+        });
+        slugs = applied.slugs;
+      } catch (err) {
+        if (err instanceof CategoryAccessError) {
+          return jsonError(400, err.message);
+        }
+        throw err;
       }
-      assignable = valid.filter((c) => isAssignableCategorySlug(c.slug));
     }
 
-    const [, updatedUser] = await prisma.$transaction([
-      prisma.guildMembershipRequest.update({
-        where: { id },
-        data: {
-          status: "APPROVED",
-          reviewedById: session.user.id,
-          reviewedAt: new Date(),
-        },
-      }),
-      prisma.user.update({
-        where: { id: request.userId },
-        data: { role, status: "ACTIVE" },
-        select: {
-          id: true,
-          albionName: true,
-          role: true,
-          status: true,
-          createdAt: true,
-          updatedAt: true,
-        },
-      }),
-      ...(assignable.length > 0
-        ? [
-            prisma.userCategoryAccess.createMany({
-              data: assignable.map((c) => ({
-                userId: request.userId,
-                categoryId: c.id,
-              })),
-            }),
-          ]
-        : []),
-    ]);
+    const updatedUser = await prisma.user.update({
+      where: { id: request.userId },
+      data: { role, status: "ACTIVE" },
+      select: {
+        id: true,
+        albionName: true,
+        role: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
 
-    const slugs = assignable.map((c) => c.slug);
+    await prisma.guildMembershipRequest.update({
+      where: { id },
+      data: {
+        status: "APPROVED",
+        reviewedById: session.user.id,
+        reviewedAt: new Date(),
+      },
+    });
 
     await writeAudit({
       actorId: session.user.id,

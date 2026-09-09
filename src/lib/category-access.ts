@@ -115,17 +115,17 @@ export async function setUserCategoryAccess(args: {
 
   const assignable = valid.filter((c) => isAssignableCategorySlug(c.slug));
 
-  await prisma.$transaction(async (tx) => {
-    await tx.userCategoryAccess.deleteMany({ where: { userId: args.userId } });
-    if (assignable.length > 0) {
-      await tx.userCategoryAccess.createMany({
-        data: assignable.map((c) => ({
-          userId: args.userId,
-          categoryId: c.id,
-        })),
-      });
-    }
-  });
+  // Sequential writes — Neon/PgBouncer kills `$transaction(async …)`.
+  await prisma.userCategoryAccess.deleteMany({ where: { userId: args.userId } });
+  if (assignable.length > 0) {
+    await prisma.userCategoryAccess.createMany({
+      data: assignable.map((c) => ({
+        userId: args.userId,
+        categoryId: c.id,
+      })),
+      skipDuplicates: true,
+    });
+  }
 
   return {
     categoryIds: assignable.map((c) => c.id),

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { z, type ZodTypeAny } from "zod";
 import {
   AuthError,
@@ -35,6 +36,30 @@ export function jsonError(
   return NextResponse.json({ error: { message, ...extra } }, { status });
 }
 
+/** Safe-ish Prisma errors so prod stops hiding "table does not exist". */
+function prismaErrorMessage(err: unknown): string | null {
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    if (err.code === "P2021") {
+      const table =
+        (typeof err.meta?.modelName === "string" && err.meta.modelName) ||
+        (typeof err.meta?.table === "string" && err.meta.table) ||
+        "a table";
+      return `Database is missing ${table}. Run \`prisma db push\` against prod.`;
+    }
+    if (err.code === "P2022") {
+      return "Database is missing a column. Run `prisma db push` against prod.";
+    }
+    if (err.code === "P2028" || err.code === "P2034") {
+      return "Database transaction failed. DATABASE_URL must be the Neon unpooled host (no -pooler).";
+    }
+    return err.message;
+  }
+  if (err instanceof Prisma.PrismaClientInitializationError) {
+    return "Database connection failed.";
+  }
+  return null;
+}
+
 export function jsonOk<T extends object>(data: T, status = 200): NextResponse {
   return NextResponse.json(data, { status });
 }
@@ -61,12 +86,14 @@ export function withApi<Ctx>(handler: ApiHandler<Ctx>): ApiHandler<Ctx> {
         return jsonError(400, "Invalid request", { issues: err.issues });
       }
       console.error("[api:error]", err);
+      const prismaMessage = prismaErrorMessage(err);
       const message =
-        process.env.NODE_ENV === "production"
+        prismaMessage ??
+        (process.env.NODE_ENV === "production"
           ? "Internal server error"
           : err instanceof Error
             ? err.message
-            : "Internal server error";
+            : "Internal server error");
       return jsonError(500, message);
     }
   };
