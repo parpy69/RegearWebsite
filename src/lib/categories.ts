@@ -40,26 +40,24 @@ export async function ensureCategoriesSeeded(): Promise<void> {
     const count = await prisma.category.count();
     if (count >= CATEGORY_SEEDS.length) return;
   }
-  await prisma.$transaction(
-    CATEGORY_SEEDS.map((c, idx) =>
-      prisma.category.upsert({
-        where: { slug: c.slug },
-        create: {
-          slug: c.slug,
-          name: c.name,
-          description: c.description,
-          sortOrder: idx,
-          isActive: true,
-        },
-        update: {
-          name: c.name,
-          description: c.description,
-          sortOrder: idx,
-          isActive: true,
-        },
-      }),
-    ),
-  );
+  for (const [idx, c] of CATEGORY_SEEDS.entries()) {
+    await prisma.category.upsert({
+      where: { slug: c.slug },
+      create: {
+        slug: c.slug,
+        name: c.name,
+        description: c.description,
+        sortOrder: idx,
+        isActive: true,
+      },
+      update: {
+        name: c.name,
+        description: c.description,
+        sortOrder: idx,
+        isActive: true,
+      },
+    });
+  }
   seededOnce = true;
 }
 
