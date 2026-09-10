@@ -141,6 +141,8 @@ export interface ItemSearchOptions {
   limit?: number;
   /** Daily thread slug — hides items that are restricted to other threads. */
   threadSlug?: string;
+  /** Submitter / viewer has T10 regear approval (DPS Dragonslayer). */
+  hasT10?: boolean;
 }
 
 /** Split a normalized search string into word tokens. */
@@ -206,7 +208,7 @@ export function scoreItemSearch(normalizedName: string, tokens: string[]): numbe
  */
 export async function searchItems(
   rawQuery: string,
-  { limit = 12, threadSlug }: ItemSearchOptions = {},
+  { limit = 12, threadSlug, hasT10 }: ItemSearchOptions = {},
 ): Promise<Item[]> {
   try {
     const tokens = tokenizeSearchQuery(rawQuery);
@@ -237,7 +239,7 @@ export async function searchItems(
       .filter((it) =>
         itemMatchesSearch(itemSearchCorpus(it.normalizedName), tokens),
       )
-      .filter((it) => itemVisibleInSearch(it.name, threadSlug))
+      .filter((it) => itemVisibleInSearch(it.name, threadSlug, { hasT10 }))
       .sort(
         (a, b) =>
           scoreItemSearch(itemSearchCorpus(a.normalizedName), tokens) -

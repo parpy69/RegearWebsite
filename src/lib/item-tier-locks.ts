@@ -274,7 +274,12 @@ export function allowedTiersForItem(
 ): readonly number[] {
   const key = lockKey(name);
   const gucciLock = GUCCI_LOCKS.get(key);
-  if (gucciLock && threadSlug === GUCCI_REGEARS_SLUG) return gucciLock;
+  if (
+    gucciLock &&
+    (threadSlug === GUCCI_REGEARS_SLUG || threadSlug === "dps")
+  ) {
+    return gucciLock;
+  }
   if (unlockAllTiers) return ITEM_TIER_OPTIONS;
   if (allowBsShoeTiers && BS_SHOE_KEYS.has(key)) return T8_T9;
   if (allowBsShoeTiers && BS_INCUBUS_KEYS.has(key)) return T7_T8;

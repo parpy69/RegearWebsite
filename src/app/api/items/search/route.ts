@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { withAuth, jsonOk } from "@/lib/api";
+import { getUserCategorySlugs } from "@/lib/category-access";
+import { T10_REGEAR_SLUG } from "@/lib/category-seeds";
 import { searchItems } from "@/lib/items";
+import { hasAtLeastRole } from "@/lib/permissions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +24,7 @@ const querySchema = z.object({
  * catalog (~150 rows) and on Vercel every cold function paid that cost before
  * every keystroke. Seed via `npm run db:seed` / deploy instead.
  */
-export const GET = withAuth(async (req) => {
+export const GET = withAuth(async (req, { session }) => {
   const url = new URL(req.url);
   let q = "";
   let limit = 12;
@@ -39,7 +42,14 @@ export const GET = withAuth(async (req) => {
     return jsonOk({ query: "", items: [] });
   }
 
-  const items = q ? await searchItems(q, { limit, threadSlug }) : [];
+  const slugs = await getUserCategorySlugs(session.user.id);
+  const hasT10 =
+    slugs.includes(T10_REGEAR_SLUG) ||
+    hasAtLeastRole(session.user.role, "OFFICER");
+
+  const items = q
+    ? await searchItems(q, { limit, threadSlug, hasT10 })
+    : [];
   return jsonOk({
     query: q,
     items: items.map((it) => ({

@@ -201,14 +201,20 @@ async function assertItemsExist(
 async function assertItemsAllowedOnThread(
   items: { itemId: string }[],
   threadSlug: string,
+  submitterId: string,
 ): Promise<void> {
+  const slugs = await getUserCategorySlugs(submitterId);
+  const hasT10 = slugs.includes(T10_REGEAR_SLUG);
   const ids = Array.from(new Set(items.map((i) => i.itemId)));
   const found = await getItemsByIds(ids);
   for (const it of items) {
     const item = found.get(it.itemId);
     if (!item) continue;
-    if (!itemAllowedOnThread(item.name, threadSlug)) {
-      throw new SubmissionError(400, formatItemThreadRestriction(item.name));
+    if (!itemAllowedOnThread(item.name, threadSlug, { hasT10 })) {
+      throw new SubmissionError(
+        400,
+        formatItemThreadRestriction(item.name, threadSlug),
+      );
     }
   }
 }
@@ -285,7 +291,11 @@ export async function createSubmission(
 
   assertNotFuture(date);
   await assertItemsExist(meta.items);
-  await assertItemsAllowedOnThread(meta.items, meta.categorySlug);
+  await assertItemsAllowedOnThread(
+    meta.items,
+    meta.categorySlug,
+    submitterId,
+  );
   await assertItemTiersAllowed(meta.items, {
     submitterId,
     threadSlug: meta.categorySlug,
@@ -559,6 +569,7 @@ export async function updateSubmission(
     await assertItemsAllowedOnThread(
       patch.items,
       existing.regearThread.category.slug,
+      existing.submitterId,
     );
     await assertItemTiersAllowed(patch.items, {
       submitterId: existing.submitterId,
