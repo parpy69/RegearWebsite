@@ -241,6 +241,12 @@ function addGucci(tiers: readonly number[], names: readonly string[]): void {
 }
 addGucci(T10, ["Dragonslayer Jacket", "Dragon Slayer Jacket"]);
 
+/** DPS thread — T10-approved players only; jacket itself is T9. */
+const DPS_LOCKS = new Map<string, readonly number[]>();
+for (const name of ["Dragonslayer Jacket", "Dragon Slayer Jacket"]) {
+  DPS_LOCKS.set(lockKey(name), T9);
+}
+
 const BS_SHOE_KEYS = new Set(BS_SHOE_TIER_ITEMS.map(lockKey));
 const BS_INCUBUS_KEYS = new Set(["incubus mace"]);
 
@@ -274,12 +280,9 @@ export function allowedTiersForItem(
 ): readonly number[] {
   const key = lockKey(name);
   const gucciLock = GUCCI_LOCKS.get(key);
-  if (
-    gucciLock &&
-    (threadSlug === GUCCI_REGEARS_SLUG || threadSlug === "dps")
-  ) {
-    return gucciLock;
-  }
+  if (gucciLock && threadSlug === GUCCI_REGEARS_SLUG) return gucciLock;
+  const dpsLock = DPS_LOCKS.get(key);
+  if (dpsLock && threadSlug === "dps") return dpsLock;
   if (unlockAllTiers) return ITEM_TIER_OPTIONS;
   if (allowBsShoeTiers && BS_SHOE_KEYS.has(key)) return T8_T9;
   if (allowBsShoeTiers && BS_INCUBUS_KEYS.has(key)) return T7_T8;
