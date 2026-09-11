@@ -93,6 +93,7 @@ export default async function EditSubmissionPage({
   const threadHref = isOfficer
     ? withSubmissionFocusHash(threadBase, submission.id)
     : threadBase;
+  const slugs = await getUserCategorySlugs(submission.submitterId);
 
   return (
     <div className="space-y-8">
@@ -107,7 +108,7 @@ export default async function EditSubmissionPage({
       <PageHeader
         eyebrow={`${category.name} · ${dateIso}`}
         title="Edit submission"
-        description={`${formatDateLong(date)} · status ${formatSubmissionStatusLabel(submission.status)}. Change the CTA day if this ticket landed on the wrong thread.`}
+        description={`${formatDateLong(date)} · status ${formatSubmissionStatusLabel(submission.status)}. Officers can move this ticket to another thread or CTA day.`}
       />
 
       <SubmissionForm
@@ -118,10 +119,10 @@ export default async function EditSubmissionPage({
         threadHref={threadHref}
         pinReturnToSubmission={isOfficer}
         submitterName={submission.submitter.albionName}
-        allowBsShoeTiers={hasBsShoeTierException(
-          await getUserCategorySlugs(submission.submitterId),
-          categorySlug,
-        )}
+        canMoveThread={isOfficer}
+        submitterCategorySlugs={slugs}
+        actorUnlocksAllTiers={actorUnlocksAllItemTiers(session.user.role)}
+        allowBsShoeTiers={hasBsShoeTierException(slugs, categorySlug)}
         unlockAllTiers={
           unlocksAllItemTiers(categorySlug) ||
           actorUnlocksAllItemTiers(session.user.role)

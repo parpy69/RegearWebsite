@@ -165,4 +165,16 @@ describe("submissionUpdateSchema", () => {
   it("still enforces the one-item minimum when items are provided", () => {
     expect(submissionUpdateSchema.safeParse({ items: [] }).success).toBe(false);
   });
+
+  it("accepts a thread-category slug for officer moves", () => {
+    expect(submissionUpdateSchema.parse({ categorySlug: "healer" }).categorySlug).toBe(
+      "healer",
+    );
+  });
+
+  it("rejects roster-only flags as a move target", () => {
+    expect(
+      submissionUpdateSchema.safeParse({ categorySlug: "t10-regear" }).success,
+    ).toBe(false);
+  });
 });

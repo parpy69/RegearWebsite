@@ -65,5 +65,23 @@ describe("formatEditEntry", () => {
     expect(
       formatEditEntry({ kind: "moved", fromDate: "2026-09-03", toDate: "2026-09-02" }),
     ).toBe("Moved CTA day 2026-09-03 → 2026-09-02");
+    expect(
+      formatEditEntry({
+        kind: "moved",
+        fromDate: "2026-09-03",
+        toDate: "2026-09-03",
+        fromCategory: "DPS",
+        toCategory: "Healer",
+      }),
+    ).toBe("Moved DPS → Healer");
+    expect(
+      formatEditEntry({
+        kind: "moved",
+        fromDate: "2026-09-03",
+        toDate: "2026-09-02",
+        fromCategory: "DPS",
+        toCategory: "Healer",
+      }),
+    ).toBe("Moved DPS 2026-09-03 → Healer 2026-09-02");
   });
 });

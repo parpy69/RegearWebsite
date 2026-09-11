@@ -12,7 +12,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { parseDateOnly, todayInTimezone, formatDateOnly } from "@/lib/date";
-import { isThreadCategorySlug, T10_REGEAR_SLUG } from "@/lib/category-seeds";
+import { isThreadCategorySlug, T10_REGEAR_SLUG, getCategorySeed } from "@/lib/category-seeds";
 import { getCategoryBySlug } from "@/lib/categories";
 import { getOrCreateThread, findThread } from "@/lib/threads";
 import { getItemsByIds } from "@/lib/items";
@@ -135,7 +135,8 @@ export const submissionMetadataSchema = z.object({
 export type SubmissionMetadataInput = z.infer<typeof submissionMetadataSchema>;
 
 // Update accepts a subset — items/notes optional. Optional `date` moves the
-// submission to that calendar day's thread (same category).
+// submission to that calendar day's thread. Optional `categorySlug` (officer+)
+// moves it to another category thread (e.g. DPS → Healer).
 // `keepScreenshotIds` names the surviving screenshots after the edit; anything
 // not listed is deleted. Combined with the new files uploaded in the same
 // multipart request this gives the client full control over the final set.
@@ -144,6 +145,11 @@ export const submissionUpdateSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD")
     .refine((v) => parseDateOnly(v) !== null, "date must be a valid calendar date")
+    .optional(),
+  categorySlug: z
+    .string()
+    .min(1)
+    .refine(isThreadCategorySlug, "Unknown category")
     .optional(),
   items: submissionItemsSchema.optional(),
   notes: z.string().max(MAX_NOTES_LENGTH).optional().nullable(),
@@ -545,35 +551,58 @@ export async function updateSubmission(
     );
   }
 
-  // Optional move to another calendar day (same category).
-  let nextThreadId: string | undefined;
-  if (patch.date !== undefined) {
-    const currentIso = formatDateOnly(existing.regearThread.date);
-    if (patch.date !== currentIso) {
-      const nextDate = parseDateOnly(patch.date);
-      if (!nextDate) throw new SubmissionError(400, "Invalid date.");
-      assertNotFuture(nextDate);
+  // Optional move to another calendar day and/or category thread.
+  const currentSlug = existing.regearThread.category.slug;
+  const currentIso = formatDateOnly(existing.regearThread.date);
+  const nextSlug = patch.categorySlug ?? currentSlug;
+  const nextIso = patch.date ?? currentIso;
 
-      const moved = await getOrCreateThread(
-        existing.regearThread.category.slug,
-        nextDate,
+  if (patch.categorySlug !== undefined && patch.categorySlug !== currentSlug) {
+    if (!hasAtLeastRole(actor.role, "OFFICER")) {
+      throw new SubmissionError(
+        403,
+        "Only officers can move a ticket to another thread.",
       );
-      if (!moved) throw new SubmissionError(400, "Unknown category.");
-      assertThreadOpenForMember(moved.thread, actor);
-      nextThreadId = moved.thread.id;
     }
   }
+
+  let nextThreadId: string | undefined;
+  let nextCategoryName: string | undefined;
+  if (nextSlug !== currentSlug || nextIso !== currentIso) {
+    const nextDate = parseDateOnly(nextIso);
+    if (!nextDate) throw new SubmissionError(400, "Invalid date.");
+    assertNotFuture(nextDate);
+
+    const moved = await getOrCreateThread(nextSlug, nextDate);
+    if (!moved) throw new SubmissionError(400, "Unknown category.");
+    assertThreadOpenForMember(moved.thread, actor);
+    nextThreadId = moved.thread.id;
+    nextCategoryName = moved.category.name;
+  }
+
+  const itemThreadSlug = nextSlug;
 
   if (patch.items) {
     await assertItemsExist(patch.items);
     await assertItemsAllowedOnThread(
       patch.items,
-      existing.regearThread.category.slug,
+      itemThreadSlug,
       existing.submitterId,
     );
     await assertItemTiersAllowed(patch.items, {
       submitterId: existing.submitterId,
-      threadSlug: existing.regearThread.category.slug,
+      threadSlug: itemThreadSlug,
+      actorRole: actor.role,
+    });
+  } else if (nextSlug !== currentSlug) {
+    await assertItemsAllowedOnThread(
+      existing.items,
+      itemThreadSlug,
+      existing.submitterId,
+    );
+    await assertItemTiersAllowed(existing.items, {
+      submitterId: existing.submitterId,
+      threadSlug: itemThreadSlug,
       actorRole: actor.role,
     });
   }
@@ -675,10 +704,16 @@ export async function updateSubmission(
     editEntries.push(...diffSubmissionItems(before, after));
   }
   if (nextThreadId) {
+    const fromCat =
+      getCategorySeed(currentSlug)?.name ?? currentSlug;
+    const toCat =
+      nextCategoryName ?? getCategorySeed(nextSlug)?.name ?? nextSlug;
     editEntries.push({
       kind: "moved",
-      fromDate: formatDateOnly(existing.regearThread.date),
-      toDate: patch.date ?? formatDateOnly(existing.regearThread.date),
+      fromDate: currentIso,
+      toDate: nextIso,
+      fromCategory: fromCat,
+      toCategory: toCat,
     });
   }
   if (patch.notes !== undefined) {

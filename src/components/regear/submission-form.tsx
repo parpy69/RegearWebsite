@@ -22,6 +22,13 @@ import {
   uploadMediaViaBlob,
 } from "@/lib/client-upload";
 import { storeTicketMovedNotice } from "@/lib/ticket-moved-notice";
+import { THREAD_CATEGORY_SEEDS } from "@/lib/category-seeds";
+import {
+  hasBsShoeTierException,
+  unlocksAllItemTiers,
+} from "@/lib/item-tier-locks";
+import { withSubmissionFocusHash } from "@/lib/submission-focus";
+import { cn } from "@/lib/utils";
 
 export interface SubmissionFormInitial {
   id?: string;
@@ -49,6 +56,12 @@ interface SubmissionFormProps {
   allowBsShoeTiers?: boolean;
   /** Gucci Return — every item unlocked T7–T11. */
   unlockAllTiers?: boolean;
+  /** ADMIN/OWNER edit unlock. Combined with Gucci unlock from selected thread. */
+  actorUnlocksAllTiers?: boolean;
+  /** Submitter's combat-role slugs — used when the officer switches threads. */
+  submitterCategorySlugs?: string[];
+  /** Officer+ can move the ticket to another category thread. */
+  canMoveThread?: boolean;
   initial?: SubmissionFormInitial;
 }
 
@@ -62,10 +75,14 @@ export function SubmissionForm({
   submitterName,
   allowBsShoeTiers = false,
   unlockAllTiers = false,
+  actorUnlocksAllTiers = false,
+  submitterCategorySlugs = [],
+  canMoveThread = false,
   initial,
 }: SubmissionFormProps) {
   const router = useRouter();
   const [date, setDate] = useState(initialDate);
+  const [threadSlug, setThreadSlug] = useState(categorySlug);
   const [items, setItems] = useState<SelectedItem[]>(initial?.items ?? []);
   const initialExisting = initial?.existingScreenshots ?? [];
   const [screenshots, setScreenshots] = useState<ScreenshotSelection>({
@@ -89,6 +106,14 @@ export function SubmissionForm({
 
   const isEdit = mode === "edit";
   const canSubmit = items.length > 0 && Boolean(date);
+  const selectedThreadName =
+    THREAD_CATEGORY_SEEDS.find((c) => c.slug === threadSlug)?.name ??
+    categoryName;
+  const bsTiers =
+    hasBsShoeTierException(submitterCategorySlugs, threadSlug) ||
+    allowBsShoeTiers;
+  const unlockTiers =
+    unlocksAllItemTiers(threadSlug) || unlockAllTiers || actorUnlocksAllTiers;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -120,6 +145,7 @@ export function SubmissionForm({
       };
       const metaEdit = {
         date,
+        categorySlug: canMoveThread ? threadSlug : undefined,
         items: itemsPayload,
         notes: notes.trim() || null,
         location: location.trim() || null,
@@ -182,13 +208,19 @@ export function SubmissionForm({
         return;
       }
 
-      // After save: members follow the ticket if the CTA day moved.
-      // Officers stay on the thread they were working (don't yank them to Aug 24).
+      // After save: members follow the ticket. Officers stay on this day
+      // unless they moved the ticket to another category thread.
       let destHref = threadHref;
       if (isEdit) {
         const movedDay = date !== initialDate;
+        const movedThread = threadSlug !== categorySlug;
         if (pinReturnToSubmission) {
-          if (movedDay && submitterName) {
+          if (movedThread && initial?.id) {
+            destHref = withSubmissionFocusHash(
+              `/regear/${threadSlug}/${date}`,
+              initial.id,
+            );
+          } else if (movedDay && submitterName) {
             storeTicketMovedNotice({
               submitterName,
               fromIso: initialDate,
@@ -196,8 +228,8 @@ export function SubmissionForm({
               categoryName,
               createdAt: Date.now(),
             });
+            destHref = threadHref.split("#")[0]!;
           }
-          destHref = movedDay ? threadHref.split("#")[0]! : threadHref;
         } else {
           try {
             const data = (await res.json()) as {
@@ -208,16 +240,16 @@ export function SubmissionForm({
             };
             const thread = data.submission?.regearThread;
             const raw = thread?.date;
-            const slug = thread?.category?.slug ?? categorySlug;
+            const slug = thread?.category?.slug ?? threadSlug;
             if (typeof raw === "string" && slug) {
               const iso = raw.slice(0, 10);
               destHref = `/regear/${slug}/${iso}`;
-            } else if (movedDay) {
-              destHref = `/regear/${categorySlug}/${date}`;
+            } else if (movedDay || movedThread) {
+              destHref = `/regear/${threadSlug}/${date}`;
             }
           } catch {
-            if (movedDay) {
-              destHref = `/regear/${categorySlug}/${date}`;
+            if (movedDay || movedThread) {
+              destHref = `/regear/${threadSlug}/${date}`;
             }
           }
         }
@@ -242,26 +274,56 @@ export function SubmissionForm({
             {isEdit ? "Editing submission" : "Submitting to"}
           </div>
           {isEdit ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="cta-date">
-                CTA day · {categoryName}
-              </Label>
-              <Input
-                id="cta-date"
-                type="date"
-                required
-                disabled={submitting}
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="max-w-xs font-mono"
-              />
-              <p className="text-xs text-muted-foreground">
-                Wrong thread? Change the date — this ticket moves to that day&apos;s{" "}
-                {categoryName} thread
-                {pinReturnToSubmission
-                  ? ". You’ll stay on this day’s thread after saving."
-                  : "."}
-              </p>
+            <div className="space-y-4">
+              {canMoveThread ? (
+                <div className="space-y-1.5">
+                  <Label>Thread</Label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {THREAD_CATEGORY_SEEDS.map((c) => {
+                      const active = c.slug === threadSlug;
+                      return (
+                        <button
+                          key={c.slug}
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => setThreadSlug(c.slug)}
+                          className={cn(
+                            "inline-flex h-9 items-center rounded-md border px-3 text-xs font-semibold uppercase tracking-widest transition-colors",
+                            active
+                              ? "border-primary bg-primary text-primary-foreground shadow-glow"
+                              : "border-border bg-surface/60 text-muted-foreground hover:bg-surface-raised/70 hover:text-foreground",
+                            "disabled:cursor-not-allowed disabled:opacity-50",
+                          )}
+                        >
+                          {c.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+              <div className="space-y-1.5">
+                <Label htmlFor="cta-date">
+                  CTA day · {selectedThreadName}
+                </Label>
+                <Input
+                  id="cta-date"
+                  type="date"
+                  required
+                  disabled={submitting}
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="max-w-xs font-mono"
+                />
+                <p className="text-xs text-muted-foreground">
+                  {canMoveThread
+                    ? "Wrong thread or day? Switch the category or date — this ticket moves there on save."
+                    : `Wrong day? Change the date — this ticket moves to that day’s ${selectedThreadName} thread.`}
+                  {pinReturnToSubmission && !canMoveThread
+                    ? " You’ll stay on this day’s thread after saving."
+                    : ""}
+                </p>
+              </div>
             </div>
           ) : (
             <div className="text-lg font-semibold text-foreground">
@@ -300,9 +362,9 @@ export function SubmissionForm({
             value={items}
             onChange={setItems}
             disabled={submitting}
-            allowBsShoeTiers={allowBsShoeTiers}
-            unlockAllTiers={unlockAllTiers}
-            threadSlug={categorySlug}
+            allowBsShoeTiers={bsTiers}
+            unlockAllTiers={unlockTiers}
+            threadSlug={threadSlug}
           />
         </CardContent>
       </Card>

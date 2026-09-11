@@ -15,7 +15,7 @@ export type SubmissionEditEntry =
   | { kind: "removed"; name: string; tier: number; quantity: number }
   | { kind: "tier"; name: string; fromTier: number; toTier: number; quantity: number }
   | { kind: "qty"; name: string; tier: number; from: number; to: number }
-  | { kind: "moved"; fromDate: string; toDate: string }
+  | { kind: "moved"; fromDate: string; toDate: string; fromCategory?: string; toCategory?: string }
   | {
       kind: "field";
       field: "notes" | "location" | "deathTime";
@@ -139,8 +139,17 @@ export function formatEditEntry(entry: SubmissionEditEntry): string {
       return `${entry.name} T${entry.fromTier} → T${entry.toTier}`;
     case "qty":
       return `${entry.name} T${entry.tier} ×${entry.from} → ×${entry.to}`;
-    case "moved":
+    case "moved": {
+      const fromCat = entry.fromCategory;
+      const toCat = entry.toCategory;
+      const catChanged = Boolean(fromCat && toCat && fromCat !== toCat);
+      const dayChanged = entry.fromDate !== entry.toDate;
+      if (catChanged && dayChanged) {
+        return `Moved ${fromCat} ${entry.fromDate} → ${toCat} ${entry.toDate}`;
+      }
+      if (catChanged) return `Moved ${fromCat} → ${toCat}`;
       return `Moved CTA day ${entry.fromDate} → ${entry.toDate}`;
+    }
     case "field": {
       const label = FIELD_LABEL[entry.field];
       if (!entry.from && entry.to) return `Set ${label.toLowerCase()} to “${entry.to}”`;

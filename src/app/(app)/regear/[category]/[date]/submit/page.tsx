@@ -96,6 +96,7 @@ export default async function SubmitPage({
         threadHref={threadHref}
         allowBsShoeTiers={allowBsShoeTiers}
         unlockAllTiers={unlocksAllItemTiers(categorySlug)}
+        submitterCategorySlugs={slugs}
       />
     </div>
   );
