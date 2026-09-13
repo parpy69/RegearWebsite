@@ -53,7 +53,7 @@ export const officerNav: NavItem[] = [
     href: "/admin/requests",
     label: "Requests",
     icon: "user-check",
-    roles: ["ADMIN", "OWNER"],
+    roles: ["OFFICER", "ADMIN", "OWNER"],
   },
   {
     href: "/admin/users",

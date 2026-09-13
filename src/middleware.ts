@@ -31,7 +31,7 @@ const protectedPrefixes = [
   "/verify",
 ] as const;
 
-const authPages = new Set(["/login", "/register"]);
+const authPages = new Set(["/login", "/register", "/forgot"]);
 
 function isProtected(pathname: string): boolean {
   return protectedPrefixes.some(

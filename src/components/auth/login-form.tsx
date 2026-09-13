@@ -15,6 +15,7 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const resetOk = params.get("reset") === "1";
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -78,7 +79,21 @@ export function LoginForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
+        <p className="pt-0.5 text-right text-xs">
+          <Link
+            href="/forgot"
+            className="text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+          >
+            Forgot? Ask an Officer
+          </Link>
+        </p>
       </div>
+
+      {resetOk && !error ? (
+        <p className="rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-foreground">
+          Password updated. Sign in with your new password.
+        </p>
+      ) : null}
 
       {error ? (
         <p

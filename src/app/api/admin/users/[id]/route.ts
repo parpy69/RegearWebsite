@@ -35,6 +35,7 @@ export const DELETE = withMinRole<Ctx>(
         role: true,
         status: true,
         membershipRequests: { select: { screenshotUrl: true } },
+        passwordResetRequests: { select: { screenshotUrl: true } },
       },
     });
     if (!target) return jsonError(404, "User not found");
@@ -60,7 +61,10 @@ export const DELETE = withMinRole<Ctx>(
       }
     }
 
-    for (const req of target.membershipRequests) {
+    for (const req of [
+      ...target.membershipRequests,
+      ...target.passwordResetRequests,
+    ]) {
       await deleteByUrl(req.screenshotUrl).catch(() => {});
     }
 

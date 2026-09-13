@@ -64,6 +64,13 @@ enum MembershipRequestStatus {
  * strongly typed so `/admin/audit` can render human-readable rows without
  * having to parse free-form strings.
  */
+enum PasswordResetRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REDEEMED
+}
+
 enum AuditAction {
   USER_IGN_CHANGED
   USER_ROLE_CHANGED
@@ -74,6 +81,9 @@ enum AuditAction {
   MEMBERSHIP_APPROVED
   MEMBERSHIP_REJECTED
   SUBMISSION_REVIEWED
+  PASSWORD_RESET_APPROVED
+  PASSWORD_RESET_REJECTED
+  PASSWORD_RESET_REDEEMED
 }
 
 // -----------------------------------------------------------------------------
@@ -117,6 +127,8 @@ model User {
   officerNotesWritten       SubmissionOfficerNote[]  @relation("OfficerNoteAuthor")
   membershipRequests        GuildMembershipRequest[] @relation("MembershipRequestSubmitter")
   membershipRequestReviews  GuildMembershipRequest[] @relation("MembershipRequestReviewer")
+  passwordResetRequests     PasswordResetRequest[]   @relation("PasswordResetSubmitter")
+  passwordResetReviews      PasswordResetRequest[]   @relation("PasswordResetReviewer")
   auditActions              AuditLog[]               @relation("AuditActor")
   auditTargets              AuditLog[]               @relation("AuditTarget")
   lockedThreads             RegearThread[]           @relation("ThreadLocker")
@@ -379,6 +391,37 @@ model GuildMembershipRequest {
   reviewNote    String?
   createdAt     DateTime                 @default(now())
   updatedAt     DateTime                 @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+/**
+ * Player-submitted "I forgot my password" request. Public (no session) —
+ * they cannot log in. Officers approve on /admin/requests and get a
+ * one-time code to DM in-game / Discord. The player redeems it on /reset.
+ *
+ * Screenshot is the same character-select proof as membership verification.
+ * `codeHash` is bcrypt of the issued code; plaintext is returned once on
+ * approve and never stored.
+ */
+model PasswordResetRequest {
+  id            String                      @id @default(cuid())
+  user          User                        @relation("PasswordResetSubmitter", fields: [userId], references: [id], onDelete: Cascade)
+  userId        String
+  ignAtRequest  String
+  screenshotUrl String                      @unique
+  note          String?
+  status        PasswordResetRequestStatus  @default(PENDING)
+  reviewedBy    User?                       @relation("PasswordResetReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedById  String?
+  reviewedAt    DateTime?
+  reviewNote    String?
+  codeHash      String?
+  codeExpiresAt DateTime?
+  redeemedAt    DateTime?
+  createdAt     DateTime                    @default(now())
+  updatedAt     DateTime                    @updatedAt
 
   @@index([userId, createdAt])
   @@index([status])

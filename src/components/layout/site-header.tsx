@@ -36,13 +36,22 @@ export async function SiteHeader() {
   const allHrefs = [...primary, ...officer].map((n) => n.href);
 
   const showRequestsBadge =
-    isActive && (role === UserRole.ADMIN || role === UserRole.OWNER);
+    isActive && role != null && hasAtLeastRole(role, "OFFICER");
+  const isAdminStaff =
+    isActive && role != null && hasAtLeastRole(role, "ADMIN");
   const showMemberSearch =
     isActive && role != null && hasAtLeastRole(role, "OFFICER");
   const pendingRequests = showRequestsBadge
-    ? await prisma.guildMembershipRequest.count({
-        where: { status: "PENDING" },
-      })
+    ? await Promise.all([
+        isAdminStaff
+          ? prisma.guildMembershipRequest.count({
+              where: { status: "PENDING" },
+            })
+          : Promise.resolve(0),
+        prisma.passwordResetRequest.count({
+          where: { status: "PENDING" },
+        }),
+      ]).then(([membership, resets]) => membership + resets)
     : 0;
 
   const dashboardUnread =

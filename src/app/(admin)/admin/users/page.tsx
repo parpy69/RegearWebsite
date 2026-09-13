@@ -90,11 +90,17 @@ export default async function UsersPage({
     listAssignableCategories(),
   ]);
 
-  const pendingRequestCount = isAdminStaff
-    ? await prisma.guildMembershipRequest.count({
-        where: { status: "PENDING" },
-      })
-    : 0;
+  const [pendingMembershipCount, pendingResetCount] = await Promise.all([
+    isAdminStaff
+      ? prisma.guildMembershipRequest.count({
+          where: { status: "PENDING" },
+        })
+      : Promise.resolve(0),
+    prisma.passwordResetRequest.count({
+      where: { status: "PENDING" },
+    }),
+  ]);
+  const pendingRequestCount = pendingMembershipCount + pendingResetCount;
 
   const pendingCount = statusFilter
     ? 0
@@ -127,11 +133,18 @@ export default async function UsersPage({
         >
           <div>
             <div className="text-sm font-medium text-primary">
-              {pendingRequestCount} verification request
+              {pendingRequestCount} request
               {pendingRequestCount === 1 ? "" : "s"} awaiting review
             </div>
             <div className="text-xs text-muted-foreground">
-              Open the Requests page to approve or reject with screenshots.
+              {pendingResetCount > 0
+                ? `${pendingResetCount} password reset${pendingResetCount === 1 ? "" : "s"}`
+                : null}
+              {pendingResetCount > 0 && pendingMembershipCount > 0 ? " · " : null}
+              {pendingMembershipCount > 0
+                ? `${pendingMembershipCount} membership${pendingMembershipCount === 1 ? "" : "s"}`
+                : null}
+              {" — open Requests to review screenshots."}
             </div>
           </div>
           <span className="text-xs uppercase tracking-widest text-primary">

@@ -92,6 +92,12 @@ export function renderAudit(row: {
       return `${actor} rejected ${target}'s membership request`;
     case "SUBMISSION_REVIEWED":
       return `${actor} marked ${target}'s submission ${meta.status ?? "?"}`;
+    case "PASSWORD_RESET_APPROVED":
+      return `${actor} approved a password reset for ${target}`;
+    case "PASSWORD_RESET_REJECTED":
+      return `${actor} rejected ${target}'s password reset request`;
+    case "PASSWORD_RESET_REDEEMED":
+      return `${target} redeemed a password reset`;
     default: {
       const _exhaustive: never = row.action;
       return String(_exhaustive);

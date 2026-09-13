@@ -22,11 +22,9 @@ const ALLOWED_KINDS: readonly MediaKind[] = [
  * Auth required + per-file ACL:
  *   - `screenshots` / `videos`  → attached to a RegearSubmission. Submitter
  *     or OFFICER/ADMIN may fetch.
- *   - `verifications`           → attached to a GuildMembershipRequest. The
- *     requesting user or an ADMIN may fetch. (OFFICERs deliberately NOT
- *     included — verification screenshots may contain private character info
- *     the user is trusting the admin team with, not the whole officer group.
- *     Adjust here if guild policy differs.)
+ *   - `verifications`           → GuildMembershipRequest (submitter or ADMIN)
+ *     or PasswordResetRequest (submitter or OFFICER+). Membership shots stay
+ *     admin-only; reset shots are the identity proof officers review.
  *
  * `withSession` (not `withAuth`) so a PENDING user can still see their own
  * uploaded screenshot on the /verify page — they're not ACTIVE yet.
@@ -40,16 +38,27 @@ export const GET = withSession<Ctx>(async (_req, { session, params }) => {
   const urlToMatch = `/api/uploads/${kind}/${filename}`;
 
   if (kind === "verifications") {
-    const request = await prisma.guildMembershipRequest.findFirst({
-      where: { screenshotUrl: urlToMatch },
-      select: { userId: true },
-    });
-    if (!request) {
+    const [membership, reset] = await Promise.all([
+      prisma.guildMembershipRequest.findFirst({
+        where: { screenshotUrl: urlToMatch },
+        select: { userId: true },
+      }),
+      prisma.passwordResetRequest.findFirst({
+        where: { screenshotUrl: urlToMatch },
+        select: { userId: true },
+      }),
+    ]);
+    if (!membership && !reset) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
-    const isOwner = request.userId === session.user.id;
-    const isAdmin = hasAtLeastRole(session.user.role, "ADMIN");
-    if (!isOwner && !isAdmin) {
+    const isOwner =
+      membership?.userId === session.user.id ||
+      reset?.userId === session.user.id;
+    const canSeeMembership =
+      Boolean(membership) && hasAtLeastRole(session.user.role, "ADMIN");
+    const canSeeReset =
+      Boolean(reset) && hasAtLeastRole(session.user.role, "OFFICER");
+    if (!isOwner && !canSeeMembership && !canSeeReset) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
   } else {

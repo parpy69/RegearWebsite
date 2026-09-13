@@ -4,7 +4,8 @@ import { Container } from "@/components/ui/container";
 
 /**
  * Shared shell for /admin/* routes.
- * Role gates live on each page (Users = OFFICER+, Requests = ADMIN+).
+ * Role gates live on each page (Users / Requests = OFFICER+;
+ * membership approve stays ADMIN+).
  */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireMinRole(UserRole.OFFICER);
