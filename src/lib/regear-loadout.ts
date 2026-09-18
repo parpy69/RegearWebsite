@@ -86,7 +86,7 @@ export const REGEAR_LOADOUTS: RegearLoadout[] = [
           {
             label: "Dragonslayer Jacket",
             normal: "T9",
-            t10: "T10 Only",
+            t10: "",
             highlightNormal: true,
           },
         ],
