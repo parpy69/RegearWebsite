@@ -103,11 +103,11 @@ export default async function OfficerQueuePage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <Link
-          href="/officer/overview"
+          href="/overview"
           className="inline-flex items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Guild overview
+          Overview
         </Link>
         <Link
           href={`/regear/${categorySlug}/${dateIso}`}

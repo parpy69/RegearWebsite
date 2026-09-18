@@ -23,6 +23,12 @@ export const primaryNav: NavItem[] = [
     roles: ["MEMBER", "OFFICER", "ADMIN", "OWNER"],
   },
   {
+    href: "/overview",
+    label: "Overview",
+    icon: "clipboard",
+    roles: ["MEMBER", "OFFICER", "ADMIN", "OWNER"],
+  },
+  {
     href: "/bracket",
     label: "Bracket",
     icon: "trophy",
@@ -35,12 +41,6 @@ export const officerNav: NavItem[] = [
     href: "/officer",
     label: "Queue",
     icon: "package-check",
-    roles: ["OFFICER", "ADMIN", "OWNER"],
-  },
-  {
-    href: "/officer/overview",
-    label: "Overview",
-    icon: "dashboard",
     roles: ["OFFICER", "ADMIN", "OWNER"],
   },
   {

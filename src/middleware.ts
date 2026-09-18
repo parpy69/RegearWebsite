@@ -25,6 +25,7 @@ const protectedPrefixes = [
   "/submit",
   "/submissions",
   "/regear",
+  "/overview",
   "/bracket",
   "/officer",
   "/admin",

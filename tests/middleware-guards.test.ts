@@ -22,6 +22,7 @@ const guards: Guard[] = [
   { match: (p) => p === "/submit" || p.startsWith("/submit/") },
   { match: (p) => p === "/submissions" || p.startsWith("/submissions/") },
   { match: (p) => p === "/regear" || p.startsWith("/regear/") },
+  { match: (p) => p === "/overview" || p.startsWith("/overview/") },
   { match: (p) => p === "/officer" || p.startsWith("/officer/"), minRole: "OFFICER" },
   { match: (p) => p === "/admin" || p.startsWith("/admin/"), minRole: "ADMIN" },
   { match: (p) => p === "/verify" || p.startsWith("/verify/"), allowInactive: true },
@@ -62,6 +63,11 @@ describe("middleware guard decisions", () => {
     { path: "/dashboard", role: "MEMBER", status: "ACTIVE", expected: "allow" },
     { path: "/dashboard", role: "OFFICER", status: "ACTIVE", expected: "allow" },
     { path: "/dashboard", role: "ADMIN", status: "ACTIVE", expected: "allow" },
+
+    { path: "/overview", role: null, status: null, expected: "redirect:login" },
+    { path: "/overview", role: "MEMBER", status: "ACTIVE", expected: "allow" },
+    { path: "/overview", role: "OFFICER", status: "ACTIVE", expected: "allow" },
+    { path: "/overview", role: "MEMBER", status: "PENDING", expected: "redirect:verify" },
 
     { path: "/submit", role: null, status: null, expected: "redirect:login" },
     { path: "/submit", role: "MEMBER", status: "ACTIVE", expected: "allow" },
