@@ -7,6 +7,8 @@ export interface LoadoutRow {
   label: string;
   normal: string;
   t10: string;
+  /** Highlight the Normal cell (e.g. BS-only offhands). */
+  highlightNormal?: boolean;
 }
 
 export interface LoadoutExceptionGroup {
@@ -41,12 +43,22 @@ export const REGEAR_LOADOUTS: RegearLoadout[] = [
         rows: [
           { label: "Mistwalker Jacket", normal: "T8", t10: "T9" },
           { label: "Royal Jacket", normal: "T8", t10: "T9" },
-          { label: "Blueflame Torch", normal: "T8", t10: "T8" },
-          { label: "Unbreakable Ward", normal: "T8", t10: "T8" },
+          {
+            label: "Blueflame Torch",
+            normal: "T9",
+            t10: "BS Only",
+            highlightNormal: true,
+          },
+          {
+            label: "Unbreakable Ward",
+            normal: "T9",
+            t10: "BS Only",
+            highlightNormal: true,
+          },
         ],
       },
     ],
-    note: "Mistwalker Jacket is for Bombsquad only or Approved.",
+    note: "Mistwalker Jacket / Dragonslayer Jacket is for Bombsquad only or Approved.",
   },
   {
     id: "dps",
@@ -69,9 +81,18 @@ export const REGEAR_LOADOUTS: RegearLoadout[] = [
         ],
       },
       {
-        rows: [{ label: "Mistwalker Jacket", normal: "T8", t10: "T8" }],
+        rows: [
+          { label: "Mistwalker Jacket", normal: "T8", t10: "T8" },
+          {
+            label: "Dragonslayer Jacket",
+            normal: "T9",
+            t10: "T10 Only",
+            highlightNormal: true,
+          },
+        ],
       },
     ],
+    note: "Dragonslayer Jacket is for T10 Regear roles only.",
   },
   {
     id: "tank",
@@ -89,7 +110,7 @@ export const REGEAR_LOADOUTS: RegearLoadout[] = [
           { label: "Black Monk Staff (BMS)", normal: "T7", t10: "" },
           { label: "Staff of Balance (SOB)", normal: "T7", t10: "" },
           { label: "Incubus Mace", normal: "T7", t10: "" },
-          { label: "Icle", normal: "T7", t10: "" },
+          { label: "Icicle", normal: "T7", t10: "" },
           { label: "Hoarfrost", normal: "T7", t10: "" },
         ],
       },

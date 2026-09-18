@@ -54,8 +54,12 @@ const THEME: Record<
   },
 };
 
+function isTierValue(value: string): boolean {
+  return /^T\d+$/i.test(value);
+}
+
 function t10Highlighted(row: LoadoutRow): boolean {
-  return row.t10.length > 0 && row.t10 !== row.normal;
+  return isTierValue(row.t10) && row.t10 !== row.normal;
 }
 
 export function RegearLoadoutBoard() {
@@ -134,17 +138,25 @@ function LoadoutTable({
         <tr className={cn("border-b text-[0.65rem] uppercase tracking-widest", theme.line, theme.muted)}>
           <th className="px-3 py-1.5 text-left font-semibold">{labelHeader}</th>
           <th className="w-[22%] px-1 py-1.5 text-center font-semibold">Normal</th>
-          <th className="w-[22%] px-1 py-1.5 text-center font-semibold">T10</th>
+          <th className="w-[28%] px-1 py-1.5 text-center font-semibold">T10</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr key={row.label} className={cn("border-b last:border-b-0", theme.line)}>
             <td className="px-3 py-1.5 font-medium">{row.label}</td>
-            <td className="px-1 py-1.5 text-center tabular-nums">{row.normal}</td>
             <td
               className={cn(
                 "px-1 py-1.5 text-center tabular-nums",
+                row.highlightNormal && theme.highlight,
+              )}
+            >
+              {row.normal}
+            </td>
+            <td
+              className={cn(
+                "px-1 py-1.5 text-center",
+                isTierValue(row.t10) ? "tabular-nums" : "text-[0.7rem] font-semibold",
                 t10Highlighted(row) && theme.highlight,
               )}
             >
