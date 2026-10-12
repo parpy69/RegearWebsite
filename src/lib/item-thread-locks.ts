@@ -82,7 +82,10 @@ export function itemVisibleInSearch(
   return itemAllowedOnThread(itemName, threadSlug, opts);
 }
 
-export function formatItemThreadRestriction(itemName: string): string {
+export function formatItemThreadRestriction(
+  itemName: string,
+  _threadSlug?: string,
+): string {
   const allowed = THREAD_LOCKS.get(lockKey(itemName));
   if (!allowed || allowed.length === 0) {
     return `${itemName} is not available on this thread.`;
