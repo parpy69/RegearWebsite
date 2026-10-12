@@ -37,12 +37,6 @@ restrictTo(DRAGONSLAYER_JACKET_THREADS, [
   "Dragon Slayer Jacket",
 ]);
 
-/** Extra roster flag required on specific threads (DPS Dragonslayer = T10). */
-const T10_ON_THREAD = new Map<string, readonly string[]>();
-for (const name of ["Dragonslayer Jacket", "Dragon Slayer Jacket"]) {
-  T10_ON_THREAD.set(lockKey(name), [DPS_SLUG]);
-}
-
 restrictTo([TANK_SLUG], [
   "Dragonslayer Hood",
   "Dragon Slayer Hood",
@@ -58,34 +52,24 @@ const THREAD_LABEL: Record<string, string> = {
 };
 
 export interface ItemThreadAccessOpts {
-  /** Submitter has the T10 regear roster flag. */
+  /** Kept so callers can pass roster flags without changing signatures. */
   hasT10?: boolean;
-}
-
-export function itemRequiresT10OnThread(
-  itemName: string,
-  threadSlug: string,
-): boolean {
-  return T10_ON_THREAD.get(lockKey(itemName))?.includes(threadSlug) ?? false;
 }
 
 /** Unrestricted items are always allowed. Restricted ones need a matching thread. */
 export function itemAllowedOnThread(
   itemName: string,
   threadSlug: string,
-  opts: ItemThreadAccessOpts = {},
+  _opts: ItemThreadAccessOpts = {},
 ): boolean {
   const allowed = THREAD_LOCKS.get(lockKey(itemName));
   if (!allowed) return true;
-  if (!allowed.includes(threadSlug)) return false;
-  if (itemRequiresT10OnThread(itemName, threadSlug) && !opts.hasT10) return false;
-  return true;
+  return allowed.includes(threadSlug);
 }
 
 /**
  * Search hide: restricted items stay out unless the picker is on a legal thread.
  * Missing/unknown thread → hide (don't leak onto Tank/DPS/etc.).
- * DPS Dragonslayer also needs T10 approval (`hasT10`).
  */
 export function itemVisibleInSearch(
   itemName: string,
@@ -98,20 +82,11 @@ export function itemVisibleInSearch(
   return itemAllowedOnThread(itemName, threadSlug, opts);
 }
 
-export function formatItemThreadRestriction(
-  itemName: string,
-  threadSlug?: string,
-): string {
-  if (threadSlug && itemRequiresT10OnThread(itemName, threadSlug)) {
-    return `${itemName} on DPS is only available with T10 regear approval.`;
-  }
+export function formatItemThreadRestriction(itemName: string): string {
   const allowed = THREAD_LOCKS.get(lockKey(itemName));
   if (!allowed || allowed.length === 0) {
     return `${itemName} is not available on this thread.`;
   }
-  const labels = allowed.map((s) => {
-    const base = THREAD_LABEL[s] ?? s;
-    return s === DPS_SLUG ? `${base} (T10 approved)` : base;
-  });
+  const labels = allowed.map((s) => THREAD_LABEL[s] ?? s);
   return `${itemName} is only available on ${labels.join(", ")}.`;
 }

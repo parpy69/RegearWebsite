@@ -92,7 +92,7 @@ export const REGEAR_LOADOUTS: RegearLoadout[] = [
         ],
       },
     ],
-    note: "Dragonslayer Jacket is for T10 Regear roles only.",
+    note: "Dragonslayer Jacket on DPS is regeared at T9.",
   },
   {
     id: "tank",

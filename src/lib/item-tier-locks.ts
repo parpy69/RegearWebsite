@@ -241,7 +241,7 @@ function addGucci(tiers: readonly number[], names: readonly string[]): void {
 }
 addGucci(T10, ["Dragonslayer Jacket", "Dragon Slayer Jacket"]);
 
-/** DPS thread — T10-approved players only; jacket itself is T9. */
+/** DPS thread — jacket itself is T9 (any DPS submitter). */
 const DPS_LOCKS = new Map<string, readonly number[]>();
 for (const name of ["Dragonslayer Jacket", "Dragon Slayer Jacket"]) {
   DPS_LOCKS.set(lockKey(name), T9);
