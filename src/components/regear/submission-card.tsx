@@ -64,6 +64,7 @@ export function SubmissionCard({
   const reviewAction = formatReviewActionBy(
     submission.status,
     submission.reviewedBy?.albionName,
+    submission.reviewedAt,
   );
   const officerNotes = toClientOfficerNotes(officerNotesForDisplay(submission));
   const submittedAt = new Date(submission.createdAt).toLocaleString(undefined, {
@@ -227,6 +228,7 @@ export function SubmissionCard({
               notes={officerNotes}
               currentUserId={currentUserId}
               reviewerName={submission.reviewedBy?.albionName}
+              reviewedAt={submission.reviewedAt}
               submitterName={submission.submitter.albionName}
               canReopen={canReopen}
               canDelete={canDelete}

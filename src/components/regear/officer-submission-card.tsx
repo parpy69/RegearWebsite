@@ -108,6 +108,7 @@ export function OfficerSubmissionCard({
   const reviewAction = formatReviewActionBy(
     status,
     submission.reviewedBy?.albionName,
+    submission.reviewedAt,
   );
 
   useEffect(() => {

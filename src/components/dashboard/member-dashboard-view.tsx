@@ -451,6 +451,7 @@ function SubmissionRow({
   const reviewAction = formatReviewActionBy(
     submission.status,
     submission.reviewedBy?.albionName,
+    submission.reviewedAt,
   );
   const officerNotes = officerNotesForDisplay(submission);
   const submittedAt = new Date(submission.createdAt).toLocaleString(undefined, {

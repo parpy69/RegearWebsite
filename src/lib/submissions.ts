@@ -70,15 +70,32 @@ export function formatSubmissionStatusLabel(status: SubmissionStatus | string): 
   return status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
 }
 
-/** e.g. "Approved by Skadi" / "Denied by Skadi" — null when still pending. */
+function formatDeliveredAt(value: Date | string): string | null {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/** e.g. "Approved by Skadi" / "Delivered by Skadi · Sep 9, 4:12 PM". */
 export function formatReviewActionBy(
   status: SubmissionStatus | string,
   reviewerName: string | null | undefined,
+  reviewedAt?: Date | string | null,
 ): string | null {
   if (!reviewerName) return null;
   if (status === "APPROVED") return `Approved by ${reviewerName}`;
   if (status === "REJECTED") return `Denied by ${reviewerName}`;
-  if (status === "REGEARED") return `Delivered by ${reviewerName}`;
+  if (status === "REGEARED") {
+    const when = reviewedAt ? formatDeliveredAt(reviewedAt) : null;
+    return when
+      ? `Delivered by ${reviewerName} · ${when}`
+      : `Delivered by ${reviewerName}`;
+  }
   return null;
 }
 

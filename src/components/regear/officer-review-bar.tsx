@@ -16,6 +16,7 @@ interface Props {
   notes: OfficerNoteClient[];
   currentUserId: string;
   reviewerName?: string | null;
+  reviewedAt?: Date | string | null;
   submitterName?: string;
   /** Reopen (status → PENDING) is admin-only. Officers keep Approve/Deny/Edit. */
   canReopen?: boolean;
@@ -47,6 +48,7 @@ export function OfficerReviewBar({
   notes,
   currentUserId,
   reviewerName,
+  reviewedAt,
   submitterName,
   canReopen = false,
   canDelete = false,
@@ -180,7 +182,7 @@ export function OfficerReviewBar({
     setDraft(note.body);
   }
 
-  const reviewAction = formatReviewActionBy(status, reviewerName);
+  const reviewAction = formatReviewActionBy(status, reviewerName, reviewedAt);
   const delivered = status === "REGEARED";
   const deliveredDisabled = pending || status === "REJECTED";
 
