@@ -18,6 +18,10 @@ export interface ItemTierLockOptions {
   unlockAllTiers?: boolean;
   /** Daily thread slug — used for per-item Gucci overrides. */
   threadSlug?: string;
+  /** Submitter has the T10 regear roster flag. Required to pick T10/T11. */
+  hasT10Regear?: boolean;
+  /** ADMIN/OWNER edit — can still set T10/T11 without the roster flag. */
+  bypassT10Lock?: boolean;
 }
 
 function lockKey(name: string): string {
@@ -270,23 +274,43 @@ export function actorUnlocksAllItemTiers(role?: string | null): boolean {
 }
 
 /** High → low, same order as the dropdown. */
+function applyT10RosterGate(
+  allowed: readonly number[],
+  { hasT10Regear = false, bypassT10Lock = false }: ItemTierLockOptions,
+): readonly number[] {
+  if (bypassT10Lock || hasT10Regear) return allowed;
+  return allowed.filter((t) => t < 10);
+}
+
 export function allowedTiersForItem(
   name: string,
-  {
+  opts: ItemTierLockOptions = {},
+): readonly number[] {
+  const {
     allowBsShoeTiers = false,
     unlockAllTiers = false,
     threadSlug,
-  }: ItemTierLockOptions = {},
-): readonly number[] {
+  } = opts;
   const key = lockKey(name);
   const gucciLock = GUCCI_LOCKS.get(key);
-  if (gucciLock && threadSlug === GUCCI_REGEARS_SLUG) return gucciLock;
-  const dpsLock = DPS_LOCKS.get(key);
-  if (dpsLock && threadSlug === "dps") return dpsLock;
-  if (unlockAllTiers) return ITEM_TIER_OPTIONS;
-  if (allowBsShoeTiers && BS_SHOE_KEYS.has(key)) return T8_T9;
-  if (allowBsShoeTiers && BS_INCUBUS_KEYS.has(key)) return T7_T8;
-  return LOCKS.get(key) ?? ITEM_TIER_OPTIONS;
+  let allowed: readonly number[];
+  if (gucciLock && threadSlug === GUCCI_REGEARS_SLUG) {
+    allowed = gucciLock;
+  } else {
+    const dpsLock = DPS_LOCKS.get(key);
+    if (dpsLock && threadSlug === "dps") {
+      allowed = dpsLock;
+    } else if (unlockAllTiers) {
+      allowed = ITEM_TIER_OPTIONS;
+    } else if (allowBsShoeTiers && BS_SHOE_KEYS.has(key)) {
+      allowed = T8_T9;
+    } else if (allowBsShoeTiers && BS_INCUBUS_KEYS.has(key)) {
+      allowed = T7_T8;
+    } else {
+      allowed = LOCKS.get(key) ?? ITEM_TIER_OPTIONS;
+    }
+  }
+  return applyT10RosterGate(allowed, opts);
 }
 
 export function isItemTierLockedToOne(
@@ -301,6 +325,7 @@ export function snapItemTier(
   allowed: readonly number[],
   preferred?: number,
 ): number {
+  if (allowed.length === 0) return preferred ?? DEFAULT_ITEM_TIER;
   if (preferred != null && allowed.includes(preferred)) return preferred;
   if (allowed.includes(DEFAULT_ITEM_TIER)) return DEFAULT_ITEM_TIER;
   return Math.min(...allowed);

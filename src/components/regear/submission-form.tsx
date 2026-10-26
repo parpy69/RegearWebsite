@@ -22,7 +22,7 @@ import {
   uploadMediaViaBlob,
 } from "@/lib/client-upload";
 import { storeTicketMovedNotice } from "@/lib/ticket-moved-notice";
-import { THREAD_CATEGORY_SEEDS } from "@/lib/category-seeds";
+import { T10_REGEAR_SLUG, THREAD_CATEGORY_SEEDS } from "@/lib/category-seeds";
 import {
   hasBsShoeTierException,
   unlocksAllItemTiers,
@@ -113,7 +113,8 @@ export function SubmissionForm({
     hasBsShoeTierException(submitterCategorySlugs, threadSlug) ||
     allowBsShoeTiers;
   const unlockTiers =
-    unlocksAllItemTiers(threadSlug) || unlockAllTiers || actorUnlocksAllTiers;
+    unlocksAllItemTiers(threadSlug) || unlockAllTiers;
+  const hasT10Regear = submitterCategorySlugs.includes(T10_REGEAR_SLUG);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -364,6 +365,8 @@ export function SubmissionForm({
             disabled={submitting}
             allowBsShoeTiers={bsTiers}
             unlockAllTiers={unlockTiers}
+            hasT10Regear={hasT10Regear}
+            bypassT10Lock={actorUnlocksAllTiers}
             threadSlug={threadSlug}
           />
         </CardContent>

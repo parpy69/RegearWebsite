@@ -250,9 +250,9 @@ async function assertItemTiersAllowed(
   const slugs = await getUserCategorySlugs(opts.submitterId);
   const lockOpts = {
     allowBsShoeTiers: hasBsShoeTierException(slugs, opts.threadSlug),
-    unlockAllTiers:
-      unlocksAllItemTiers(opts.threadSlug) ||
-      actorUnlocksAllItemTiers(opts.actorRole),
+    unlockAllTiers: unlocksAllItemTiers(opts.threadSlug),
+    bypassT10Lock: actorUnlocksAllItemTiers(opts.actorRole),
+    hasT10Regear: slugs.includes(T10_REGEAR_SLUG),
     threadSlug: opts.threadSlug,
   };
   const ids = Array.from(new Set(items.map((i) => i.itemId)));

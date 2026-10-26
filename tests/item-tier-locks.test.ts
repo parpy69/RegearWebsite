@@ -22,18 +22,26 @@ describe("allowedTiersForItem", () => {
     expect(allowedTiersForItem("Black Monk Stave")).toEqual([7]);
   });
 
-  it("locks Brimstone to T9–T11", () => {
-    expect(allowedTiersForItem("Brimstone")).toEqual([11, 10, 9]);
+  it("locks Brimstone to T9 unless T10 regear is flagged", () => {
+    expect(allowedTiersForItem("Brimstone")).toEqual([9]);
+    expect(
+      allowedTiersForItem("Brimstone", { hasT10Regear: true }),
+    ).toEqual([11, 10, 9]);
   });
 
   it("locks heads like Druid Cowl to T8–T9", () => {
     expect(allowedTiersForItem("Druid Cowl")).toEqual([9, 8]);
   });
 
-  it("locks fists / T9–T10 weapons", () => {
-    expect(allowedTiersForItem("Hellfire Hands")).toEqual([10, 9]);
-    expect(allowedTiersForItem("Aegis Shield")).toEqual([10, 9]);
-    expect(allowedTiersForItem("Astral Aegis Shield")).toEqual([10, 9]);
+  it("locks fists / T9–T10 weapons to T9 without T10 regear", () => {
+    expect(allowedTiersForItem("Hellfire Hands")).toEqual([9]);
+    expect(allowedTiersForItem("Aegis Shield")).toEqual([9]);
+    expect(
+      allowedTiersForItem("Hellfire Hands", { hasT10Regear: true }),
+    ).toEqual([10, 9]);
+    expect(
+      allowedTiersForItem("Astral Aegis Shield", { hasT10Regear: true }),
+    ).toEqual([10, 9]);
   });
 
   it("keeps shoes T8 unless Runho/Rookie BS", () => {
@@ -46,16 +54,22 @@ describe("allowedTiersForItem", () => {
     ).toEqual([9, 8]);
   });
 
-  it("unlocks every tier on Gucci Return", () => {
+  it("unlocks Gucci tiers but still gates T10/T11 on the roster flag", () => {
     expect(
       allowedTiersForItem("Heavy Mace", { unlockAllTiers: true }),
+    ).toEqual([9, 8, 7]);
+    expect(
+      allowedTiersForItem("Heavy Mace", {
+        unlockAllTiers: true,
+        hasT10Regear: true,
+      }),
     ).toEqual([...ITEM_TIER_OPTIONS]);
     expect(
       allowedTiersForItem("Incubus Mace", { unlockAllTiers: true }),
-    ).toEqual([...ITEM_TIER_OPTIONS]);
+    ).toEqual([9, 8, 7]);
     expect(
       allowedTiersForItem("Cultist Robe", { unlockAllTiers: true }),
-    ).toEqual([...ITEM_TIER_OPTIONS]);
+    ).toEqual([9, 8, 7]);
   });
 
   it("locks Dragonslayer Jacket to T8–T9 on BS, T10 on Gucci, T9 on DPS", () => {
@@ -65,11 +79,19 @@ describe("allowedTiersForItem", () => {
         unlockAllTiers: true,
         threadSlug: "gucci-regears",
       }),
+    ).toEqual([]);
+    expect(
+      allowedTiersForItem("Dragonslayer Jacket", {
+        unlockAllTiers: true,
+        threadSlug: "gucci-regears",
+        hasT10Regear: true,
+      }),
     ).toEqual([10]);
     expect(
       allowedTiersForItem("dragon slayer jacket", {
         unlockAllTiers: true,
         threadSlug: "gucci-regears",
+        hasT10Regear: true,
       }),
     ).toEqual([10]);
     expect(
@@ -77,7 +99,7 @@ describe("allowedTiersForItem", () => {
         unlockAllTiers: true,
         threadSlug: "runho-bs",
       }),
-    ).toEqual([...ITEM_TIER_OPTIONS]);
+    ).toEqual([9, 8, 7]);
     expect(
       allowedTiersForItem("Dragonslayer Jacket", {
         unlockAllTiers: true,
@@ -92,9 +114,18 @@ describe("allowedTiersForItem", () => {
     ).toEqual([8]);
   });
 
-  it("locks Energy Shaper and Great Frost Staff to T9–T10", () => {
-    expect(allowedTiersForItem("Energy Shaper")).toEqual([10, 9]);
-    expect(allowedTiersForItem("Great Frost Staff")).toEqual([10, 9]);
+  it("locks Energy Shaper and Great Frost Staff to T9 without T10 regear", () => {
+    expect(allowedTiersForItem("Energy Shaper")).toEqual([9]);
+    expect(allowedTiersForItem("Great Frost Staff")).toEqual([9]);
+    expect(
+      allowedTiersForItem("Energy Shaper", { hasT10Regear: true }),
+    ).toEqual([10, 9]);
+  });
+
+  it("lets ADMIN/OWNER bypass the T10 roster gate", () => {
+    expect(
+      allowedTiersForItem("Hellfire Hands", { bypassT10Lock: true }),
+    ).toEqual([10, 9]);
   });
 
   it("locks Cultist Robe to T9", () => {

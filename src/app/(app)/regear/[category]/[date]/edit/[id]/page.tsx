@@ -123,10 +123,7 @@ export default async function EditSubmissionPage({
         submitterCategorySlugs={slugs}
         actorUnlocksAllTiers={actorUnlocksAllItemTiers(session.user.role)}
         allowBsShoeTiers={hasBsShoeTierException(slugs, categorySlug)}
-        unlockAllTiers={
-          unlocksAllItemTiers(categorySlug) ||
-          actorUnlocksAllItemTiers(session.user.role)
-        }
+        unlockAllTiers={unlocksAllItemTiers(categorySlug)}
         initial={{
           id: submission.id,
           items: submission.items.map((si) => ({
