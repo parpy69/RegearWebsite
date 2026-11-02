@@ -3,7 +3,7 @@
  * both read this so members can't POST a T10 Heavy Mace around the UI.
  */
 import { DEFAULT_ITEM_TIER, ITEM_TIER_OPTIONS } from "@/lib/item-tiers";
-import { GUCCI_REGEARS_SLUG } from "@/lib/category-seeds";
+import { GUCCI_REGEARS_SLUG, T10_REGEAR_SLUG } from "@/lib/category-seeds";
 
 export const RUNHO_BS_SLUG = "runho-bs";
 export const ROOKIE_BS_SLUG = "rookie-bs";
@@ -261,6 +261,13 @@ export function hasBsShoeTierException(
   if (threadSlug === RUNHO_BS_SLUG || threadSlug === ROOKIE_BS_SLUG) return true;
   return categorySlugs.some(
     (s) => s === RUNHO_BS_SLUG || s === ROOKIE_BS_SLUG,
+  );
+}
+
+/** T10/T11 picks: T10 approved roster, or Runho / Rookie BS roster. */
+export function hasT10TierAccess(categorySlugs: readonly string[]): boolean {
+  return categorySlugs.some(
+    (s) => s === T10_REGEAR_SLUG || s === RUNHO_BS_SLUG || s === ROOKIE_BS_SLUG,
   );
 }
 

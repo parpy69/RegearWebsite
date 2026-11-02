@@ -5,6 +5,7 @@ import {
   allowedTiersForItem,
   formatAllowedTiers,
   hasBsShoeTierException,
+  hasT10TierAccess,
   snapItemTier,
   unlocksAllItemTiers,
   actorUnlocksAllItemTiers,
@@ -120,6 +121,13 @@ describe("allowedTiersForItem", () => {
     expect(
       allowedTiersForItem("Energy Shaper", { hasT10Regear: true }),
     ).toEqual([10, 9]);
+  });
+
+  it("grants T10 access to T10 approved, Runho BS and Rookie BS rosters", () => {
+    expect(hasT10TierAccess(["t10-regear"])).toBe(true);
+    expect(hasT10TierAccess(["dps", "runho-bs"])).toBe(true);
+    expect(hasT10TierAccess(["rookie-bs"])).toBe(true);
+    expect(hasT10TierAccess(["dps", "tank", "akorthus-bs"])).toBe(false);
   });
 
   it("lets ADMIN/OWNER bypass the T10 roster gate", () => {

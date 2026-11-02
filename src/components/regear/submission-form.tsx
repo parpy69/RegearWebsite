@@ -22,9 +22,10 @@ import {
   uploadMediaViaBlob,
 } from "@/lib/client-upload";
 import { storeTicketMovedNotice } from "@/lib/ticket-moved-notice";
-import { T10_REGEAR_SLUG, THREAD_CATEGORY_SEEDS } from "@/lib/category-seeds";
+import { THREAD_CATEGORY_SEEDS } from "@/lib/category-seeds";
 import {
   hasBsShoeTierException,
+  hasT10TierAccess,
   unlocksAllItemTiers,
 } from "@/lib/item-tier-locks";
 import { withSubmissionFocusHash } from "@/lib/submission-focus";
@@ -114,7 +115,7 @@ export function SubmissionForm({
     allowBsShoeTiers;
   const unlockTiers =
     unlocksAllItemTiers(threadSlug) || unlockAllTiers;
-  const hasT10Regear = submitterCategorySlugs.includes(T10_REGEAR_SLUG);
+  const hasT10Regear = hasT10TierAccess(submitterCategorySlugs);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
