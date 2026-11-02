@@ -31,6 +31,7 @@ import {
   formatAllowedTiers,
   hasBsShoeTierException,
   hasT10TierAccess,
+  hasBrimstoneT11Access,
   unlocksAllItemTiers,
   actorUnlocksAllItemTiers,
 } from "@/lib/item-tier-locks";
@@ -254,6 +255,7 @@ async function assertItemTiersAllowed(
     unlockAllTiers: unlocksAllItemTiers(opts.threadSlug),
     bypassT10Lock: actorUnlocksAllItemTiers(opts.actorRole),
     hasT10Regear: hasT10TierAccess(slugs),
+    hasBrimstoneT11: hasBrimstoneT11Access(slugs),
     threadSlug: opts.threadSlug,
   };
   const ids = Array.from(new Set(items.map((i) => i.itemId)));

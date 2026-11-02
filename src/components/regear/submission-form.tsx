@@ -26,6 +26,7 @@ import { THREAD_CATEGORY_SEEDS } from "@/lib/category-seeds";
 import {
   hasBsShoeTierException,
   hasT10TierAccess,
+  hasBrimstoneT11Access,
   unlocksAllItemTiers,
 } from "@/lib/item-tier-locks";
 import { withSubmissionFocusHash } from "@/lib/submission-focus";
@@ -116,6 +117,7 @@ export function SubmissionForm({
   const unlockTiers =
     unlocksAllItemTiers(threadSlug) || unlockAllTiers;
   const hasT10Regear = hasT10TierAccess(submitterCategorySlugs);
+  const hasBrimstoneT11 = hasBrimstoneT11Access(submitterCategorySlugs);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -367,6 +369,7 @@ export function SubmissionForm({
             allowBsShoeTiers={bsTiers}
             unlockAllTiers={unlockTiers}
             hasT10Regear={hasT10Regear}
+            hasBrimstoneT11={hasBrimstoneT11}
             bypassT10Lock={actorUnlocksAllTiers}
             threadSlug={threadSlug}
           />

@@ -6,6 +6,7 @@ import {
   formatAllowedTiers,
   hasBsShoeTierException,
   hasT10TierAccess,
+  hasBrimstoneT11Access,
   snapItemTier,
   unlocksAllItemTiers,
   actorUnlocksAllItemTiers,
@@ -128,6 +129,23 @@ describe("allowedTiersForItem", () => {
     expect(hasT10TierAccess(["dps", "runho-bs"])).toBe(true);
     expect(hasT10TierAccess(["rookie-bs"])).toBe(true);
     expect(hasT10TierAccess(["dps", "tank", "akorthus-bs"])).toBe(false);
+  });
+
+  it("gives Akorthus BS T11 Brimstone only", () => {
+    expect(hasBrimstoneT11Access(["akorthus-bs"])).toBe(true);
+    expect(hasBrimstoneT11Access(["runho-bs"])).toBe(false);
+    expect(
+      allowedTiersForItem("Brimstone", { hasBrimstoneT11: true }),
+    ).toEqual([11, 9]);
+    expect(
+      allowedTiersForItem("Hellfire Hands", { hasBrimstoneT11: true }),
+    ).toEqual([9]);
+    expect(
+      allowedTiersForItem("Heavy Mace", {
+        unlockAllTiers: true,
+        hasBrimstoneT11: true,
+      }),
+    ).toEqual([9, 8, 7]);
   });
 
   it("lets ADMIN/OWNER bypass the T10 roster gate", () => {

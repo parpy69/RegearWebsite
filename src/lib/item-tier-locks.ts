@@ -7,6 +7,7 @@ import { GUCCI_REGEARS_SLUG, T10_REGEAR_SLUG } from "@/lib/category-seeds";
 
 export const RUNHO_BS_SLUG = "runho-bs";
 export const ROOKIE_BS_SLUG = "rookie-bs";
+export const AKORTHUS_BS_SLUG = "akorthus-bs";
 
 export interface ItemTierLockOptions {
   /**
@@ -20,6 +21,8 @@ export interface ItemTierLockOptions {
   threadSlug?: string;
   /** Submitter has the T10 regear roster flag. Required to pick T10/T11. */
   hasT10Regear?: boolean;
+  /** Akorthus BS roster: T11 Brimstone only, no other T10/T11. */
+  hasBrimstoneT11?: boolean;
   /** ADMIN/OWNER edit — can still set T10/T11 without the roster flag. */
   bypassT10Lock?: boolean;
 }
@@ -271,6 +274,10 @@ export function hasT10TierAccess(categorySlugs: readonly string[]): boolean {
   );
 }
 
+export function hasBrimstoneT11Access(categorySlugs: readonly string[]): boolean {
+  return categorySlugs.includes(AKORTHUS_BS_SLUG);
+}
+
 export function unlocksAllItemTiers(threadSlug?: string): boolean {
   return threadSlug === GUCCI_REGEARS_SLUG;
 }
@@ -281,11 +288,21 @@ export function actorUnlocksAllItemTiers(role?: string | null): boolean {
 }
 
 /** High → low, same order as the dropdown. */
+const BRIMSTONE_KEYS = new Set(["brimstone"]);
+
 function applyT10RosterGate(
+  key: string,
   allowed: readonly number[],
-  { hasT10Regear = false, bypassT10Lock = false }: ItemTierLockOptions,
+  {
+    hasT10Regear = false,
+    hasBrimstoneT11 = false,
+    bypassT10Lock = false,
+  }: ItemTierLockOptions,
 ): readonly number[] {
   if (bypassT10Lock || hasT10Regear) return allowed;
+  if (hasBrimstoneT11 && BRIMSTONE_KEYS.has(key)) {
+    return allowed.filter((t) => t < 10 || t === 11);
+  }
   return allowed.filter((t) => t < 10);
 }
 
@@ -317,7 +334,7 @@ export function allowedTiersForItem(
       allowed = LOCKS.get(key) ?? ITEM_TIER_OPTIONS;
     }
   }
-  return applyT10RosterGate(allowed, opts);
+  return applyT10RosterGate(key, allowed, opts);
 }
 
 export function isItemTierLockedToOne(

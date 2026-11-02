@@ -38,6 +38,8 @@ interface ItemPickerProps {
   unlockAllTiers?: boolean;
   /** Submitter has T10 regear roster flag — required to pick T10/T11. */
   hasT10Regear?: boolean;
+  /** Akorthus BS — T11 Brimstone only. */
+  hasBrimstoneT11?: boolean;
   /** ADMIN/OWNER edit — T10/T11 without the roster flag. */
   bypassT10Lock?: boolean;
   /** Daily thread — hides items restricted to other categories. */
@@ -67,6 +69,7 @@ export function ItemPicker({
   allowBsShoeTiers = false,
   unlockAllTiers = false,
   hasT10Regear = false,
+  hasBrimstoneT11 = false,
   bypassT10Lock = false,
   threadSlug,
 }: ItemPickerProps) {
@@ -75,10 +78,18 @@ export function ItemPicker({
       allowBsShoeTiers,
       unlockAllTiers,
       hasT10Regear,
+      hasBrimstoneT11,
       bypassT10Lock,
       threadSlug,
     }),
-    [allowBsShoeTiers, unlockAllTiers, hasT10Regear, bypassT10Lock, threadSlug],
+    [
+      allowBsShoeTiers,
+      unlockAllTiers,
+      hasT10Regear,
+      hasBrimstoneT11,
+      bypassT10Lock,
+      threadSlug,
+    ],
   );
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PickerItem[]>([]);
