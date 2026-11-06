@@ -203,6 +203,21 @@ html.light .text-orange-400 {
   color: hsl(24 78% 32%);
 }
 
+html.light .text-yellow-300,
+html.light .text-yellow-400 {
+  color: hsl(45 90% 26%);
+}
+
+html.light .text-rose-300,
+html.light .text-rose-400 {
+  color: hsl(346 70% 38%);
+}
+
+html.light .text-violet-300,
+html.light .text-violet-400 {
+  color: hsl(262 55% 42%);
+}
+
 html.light .text-primary\/80 {
   color: hsl(var(--primary) / 0.92);
 }
