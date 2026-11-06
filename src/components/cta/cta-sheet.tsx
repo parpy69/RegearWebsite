@@ -25,15 +25,18 @@ import { cn } from "@/lib/utils";
 import {
   CTA_ROLES,
   CTA_ROLE_LABEL,
+  MAX_SLOT_ITEMS,
+  isWeaponItem,
   parseCtaRole,
   slotIds,
+  sortBuild,
   type CompSlot,
   type CtaEventView,
   type CtaRole,
   type CtaSignupView,
 } from "@/lib/cta-comp";
 import { CtaCompEditor, type CompDraft } from "./cta-comp-editor";
-import { ItemIcon, ROLE_STYLE, RoleChip } from "./cta-parts";
+import { ItemIcon, ItemSearch, ROLE_STYLE } from "./cta-parts";
 
 const DRAG_MIME = "application/x-cta-player";
 const POLL_MS = 5000;
@@ -169,10 +172,10 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
     });
 
   /** Admin quick-edit straight from the sheet — no need to open Edit comp. */
-  const setSlotRole = (slotId: string, role: CtaRole) => {
+  const updateSlot = (slotId: string, patch: Partial<Omit<CompSlot, "id">>) => {
     const parties = event.parties.map((p) => ({
       ...p,
-      slots: p.slots.map((s) => (s.id === slotId ? { ...s, role } : s)),
+      slots: p.slots.map((s) => (s.id === slotId ? { ...s, ...patch } : s)),
     }));
     setEvent((prev) => ({ ...prev, parties }));
     void call(base, { method: "PATCH", body: { parties } });
@@ -517,7 +520,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                             moving={moving}
                             dropActive={dropTarget === slot.id}
                             dropProps={dropProps(slot.id, slot.id)}
-                            onRoleChange={(role) => setSlotRole(slot.id, role)}
+                            onSlotChange={(patch) => updateSlot(slot.id, patch)}
                             onMoveHere={() =>
                               moving && void move(moving, slot.id)
                             }
@@ -913,7 +916,7 @@ interface SlotRowProps {
   moving: string | null;
   dropActive: boolean;
   dropProps: DropProps;
-  onRoleChange: (role: CtaRole) => void;
+  onSlotChange: (patch: Partial<Omit<CompSlot, "id">>) => void;
   onMoveHere: () => void;
   onStartMove: (userId: string) => void;
   onUnplace: (userId: string) => void;
@@ -930,16 +933,18 @@ function SlotRow({
   moving,
   dropActive,
   dropProps,
-  onRoleChange,
+  onSlotChange,
   onMoveHere,
   onStartMove,
   onUnplace,
 }: SlotRowProps) {
-  const [showNotes, setShowNotes] = useState(false);
+  const [open, setOpen] = useState(false);
   const isMe = player?.userId === meId;
   const isLeader = index === 0;
   const isMoveTarget =
     canArrange && moving !== null && player?.userId !== moving;
+  const weapon = slot.items.find(isWeaponItem) ?? null;
+  const expandable = canEdit || slot.items.length > 0 || Boolean(slot.notes);
 
   return (
     <li
@@ -962,56 +967,74 @@ function SlotRow({
           {index + 1}
         </span>
 
-        {canEdit ? (
-          <select
-            value={slot.role}
-            disabled={busy}
-            onChange={(e) => onRoleChange(e.target.value as CtaRole)}
-            aria-label={`Role for spot ${index + 1}`}
-            className={cn(
-              "h-5 w-[5.5rem] shrink-0 cursor-pointer rounded border px-0.5 text-[0.6rem] font-semibold uppercase tracking-wider",
-              ROLE_STYLE[slot.role].chip,
-            )}
-          >
-            {CTA_ROLES.map((role) => (
-              <option
-                key={role}
-                value={role}
-                className="bg-surface-raised text-foreground"
-              >
-                {CTA_ROLE_LABEL[role]}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <RoleChip
-            role={slot.role}
-            className="w-[5.5rem] shrink-0 justify-center px-0.5 py-0 text-[0.6rem]"
-          />
-        )}
-
-        <div className="flex min-w-0 flex-1 items-center gap-1">
-          {slot.items.map((item, i) => (
-            <ItemIcon key={`${item.id}-${i}`} item={item} size={22} />
-          ))}
-          <span className="truncate text-xs text-foreground">
-            {slot.label}
-          </span>
-          {slot.notes ? (
-            <button
-              type="button"
-              onClick={() => setShowNotes((v) => !v)}
-              aria-expanded={showNotes}
-              title="How to play"
-              className={cn(
-                "shrink-0 rounded p-0.5 transition-colors hover:text-primary",
-                showNotes ? "text-primary" : "text-muted-foreground",
-              )}
+        <span
+          title={CTA_ROLE_LABEL[slot.role]}
+          className={cn(
+            "relative h-3.5 w-3.5 shrink-0 rounded-sm",
+            ROLE_STYLE[slot.role].dot,
+            canEdit &&
+              "cursor-pointer ring-offset-1 ring-offset-surface hover:ring-1 hover:ring-foreground/60",
+          )}
+        >
+          {canEdit ? (
+            <select
+              value={slot.role}
+              disabled={busy}
+              onChange={(e) =>
+                onSlotChange({ role: e.target.value as CtaRole })
+              }
+              aria-label={`Role for spot ${index + 1}`}
+              className="absolute inset-0 cursor-pointer opacity-0"
             >
-              <ScrollText className="h-3.5 w-3.5" />
-            </button>
+              {CTA_ROLES.map((role) => (
+                <option key={role} value={role}>
+                  {CTA_ROLE_LABEL[role]}
+                </option>
+              ))}
+            </select>
           ) : null}
-        </div>
+        </span>
+
+        <button
+          type="button"
+          disabled={!expandable}
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          title={slot.items.map((i) => i.name).join(" · ") || undefined}
+          className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-left disabled:cursor-default"
+        >
+          {slot.items.map((item, i) => (
+            <ItemIcon
+              key={`${item.id}-${i}`}
+              item={item}
+              size={isWeaponItem(item) ? 24 : 18}
+            />
+          ))}
+          {weapon ? (
+            <span className="shrink-0 truncate text-xs font-semibold text-foreground">
+              {weapon.name}
+            </span>
+          ) : null}
+          {slot.label ? (
+            <span className="truncate text-xs text-muted-foreground">
+              {slot.label}
+            </span>
+          ) : null}
+          {!weapon && !slot.label && slot.items.length === 0 && canEdit ? (
+            <span className="text-[0.7rem] text-muted-foreground/70">
+              + Set build
+            </span>
+          ) : null}
+          {slot.notes ? (
+            <ScrollText
+              className={cn(
+                "h-3.5 w-3.5 shrink-0",
+                open ? "text-primary" : "text-muted-foreground",
+              )}
+              aria-label="Has notes"
+            />
+          ) : null}
+        </button>
 
         <div className="flex w-36 shrink-0 justify-end">
           {player ? (
@@ -1066,12 +1089,105 @@ function SlotRow({
         </div>
       </div>
 
-      {showNotes && slot.notes ? (
-        <p className="whitespace-pre-wrap px-3 pb-2 pl-12 text-xs text-muted-foreground">
+      {open ? (
+        <SlotDetails
+          slot={slot}
+          canEdit={canEdit}
+          busy={busy}
+          onSlotChange={onSlotChange}
+        />
+      ) : null}
+    </li>
+  );
+}
+
+/** Expanded build + notes. Admins edit in place; text saves on blur. */
+function SlotDetails({
+  slot,
+  canEdit,
+  busy,
+  onSlotChange,
+}: {
+  slot: CompSlot;
+  canEdit: boolean;
+  busy: boolean;
+  onSlotChange: (patch: Partial<Omit<CompSlot, "id">>) => void;
+}) {
+  const [label, setLabel] = useState(slot.label);
+  const [notes, setNotes] = useState(slot.notes);
+
+  const commitText = () => {
+    const next = { label: label.trim(), notes: notes.trim() };
+    if (next.label !== slot.label || next.notes !== slot.notes)
+      onSlotChange(next);
+  };
+
+  return (
+    <div className="space-y-2 border-t border-border/40 bg-surface/40 px-3 py-2 pl-12">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {slot.items.map((item, i) => (
+          <div
+            key={`${item.id}-${i}`}
+            className="group relative flex items-center gap-1.5 rounded border border-border bg-surface-raised/60 py-0.5 pl-0.5 pr-2"
+          >
+            <ItemIcon item={item} size={32} />
+            <span className="text-xs text-foreground">{item.name}</span>
+            {canEdit ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  onSlotChange({ items: slot.items.filter((_, j) => j !== i) })
+                }
+                aria-label={`Remove ${item.name}`}
+                className="absolute -right-1.5 -top-1.5 hidden rounded-full bg-destructive p-0.5 text-white group-hover:block"
+              >
+                <X className="h-2.5 w-2.5" />
+              </button>
+            ) : null}
+          </div>
+        ))}
+        {slot.items.length === 0 && !canEdit ? (
+          <span className="text-xs text-muted-foreground">No build set.</span>
+        ) : null}
+      </div>
+
+      {canEdit ? (
+        <div className="grid gap-2 md:grid-cols-2">
+          <div className="space-y-2">
+            {slot.items.length < MAX_SLOT_ITEMS ? (
+              <ItemSearch
+                disabled={busy}
+                onPick={(item) =>
+                  onSlotChange({ items: sortBuild([...slot.items, item]) })
+                }
+              />
+            ) : null}
+            <input
+              value={label}
+              maxLength={60}
+              onChange={(e) => setLabel(e.target.value)}
+              onBlur={commitText}
+              placeholder="Label (e.g. Defend sneak BS)"
+              className="h-8 w-full rounded-md border border-border bg-surface-raised/60 px-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+            />
+          </div>
+          <textarea
+            value={notes}
+            maxLength={1000}
+            onChange={(e) => setNotes(e.target.value)}
+            onBlur={commitText}
+            rows={3}
+            placeholder="How to play this spot…"
+            className="w-full resize-y rounded-md border border-border bg-surface-raised/60 px-2 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+          />
+        </div>
+      ) : slot.notes ? (
+        <p className="whitespace-pre-wrap text-xs text-muted-foreground">
           {slot.notes}
         </p>
       ) : null}
-    </li>
+    </div>
   );
 }
 

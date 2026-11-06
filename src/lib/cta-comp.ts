@@ -174,6 +174,20 @@ export interface CtaSignupView {
 
 export const ctaRoleSchema = z.enum(CTA_ROLES);
 
+const WEAPON_ID = /^T\d+_(MAIN|2H)_/;
+
+export function isWeaponItem(item: CompItem): boolean {
+  return WEAPON_ID.test(item.id);
+}
+
+/** Weapons first (in pick order), then the rest of the build. */
+export function sortBuild(items: CompItem[]): CompItem[] {
+  return [
+    ...items.filter(isWeaponItem),
+    ...items.filter((i) => !isWeaponItem(i)),
+  ];
+}
+
 export function parseCtaRole(value: unknown): CtaRole | null {
   const parsed = ctaRoleSchema.safeParse(value);
   return parsed.success ? parsed.data : null;

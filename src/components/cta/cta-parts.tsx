@@ -11,26 +11,34 @@ import {
   type CtaRole,
 } from "@/lib/cta-comp";
 
-export const ROLE_STYLE: Record<CtaRole, { chip: string; edge: string }> = {
+export const ROLE_STYLE: Record<
+  CtaRole,
+  { chip: string; edge: string; dot: string }
+> = {
   TANK: {
     chip: "bg-sky-500/15 text-sky-400 border-sky-500/40",
     edge: "border-l-sky-500",
+    dot: "bg-sky-500",
   },
   HEALER: {
     chip: "bg-emerald-500/15 text-emerald-400 border-emerald-500/40",
     edge: "border-l-emerald-500",
+    dot: "bg-emerald-500",
   },
   SUPPORT: {
     chip: "bg-yellow-400/15 text-yellow-400 border-yellow-400/40",
     edge: "border-l-yellow-400",
+    dot: "bg-yellow-400",
   },
   DPS: {
     chip: "bg-rose-500/15 text-rose-400 border-rose-500/40",
     edge: "border-l-rose-500",
+    dot: "bg-rose-500",
   },
   BATTLEMOUNT: {
     chip: "bg-violet-500/15 text-violet-400 border-violet-500/40",
     edge: "border-l-violet-500",
+    dot: "bg-violet-500",
   },
 };
 

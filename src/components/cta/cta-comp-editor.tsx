@@ -12,6 +12,7 @@ import {
   PARTY_SIZE,
   newParty,
   newSlot,
+  sortBuild,
   type CompParty,
   type CompSlot,
   type CtaRole,
@@ -248,7 +249,7 @@ export function CtaCompEditor({ draft, onChange, occupants, disabled }: Props) {
                           disabled={disabled}
                           onPick={(item) =>
                             updateSlot(party.id, slot.id, {
-                              items: [...slot.items, item],
+                              items: sortBuild([...slot.items, item]),
                             })
                           }
                         />

@@ -9,7 +9,23 @@ import {
   normalizeParties,
   parseCtaRole,
   slotIds,
+  sortBuild,
 } from "../src/lib/cta-comp";
+
+describe("sortBuild", () => {
+  it("puts weapons (MAIN / 2H) first, keeping pick order", () => {
+    const head = { id: "T8_HEAD_PLATE_SET1", name: "Soldier Helmet" };
+    const ram = { id: "T8_2H_RAM_KEEPER", name: "Grovekeeper" };
+    const hallow = { id: "T8_MAIN_HOLYSTAFF_AVALON@3", name: "Hallowfall" };
+    const cape = { id: "T8_CAPEITEM_FW_MARTLOCK", name: "Martlock Cape" };
+    expect(sortBuild([head, ram, cape, hallow]).map((i) => i.name)).toEqual([
+      "Grovekeeper",
+      "Hallowfall",
+      "Soldier Helmet",
+      "Martlock Cape",
+    ]);
+  });
+});
 
 describe("parseCtaRole", () => {
   it("accepts known roles and maps anything else to any (null)", () => {
