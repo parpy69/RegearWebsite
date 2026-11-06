@@ -338,26 +338,29 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
             <Badge>
               {bySlot.size} / {totalSlots} placed
             </Badge>
-            {pool.length > 0 ? (
+            {canArrange && pool.length > 0 ? (
               <Badge tone="muted">{pool.length} waiting</Badge>
             ) : null}
-            {lateCount > 0 ? (
+            {canArrange && lateCount > 0 ? (
               <span className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs font-medium text-amber-400">
                 <Clock className="h-3 w-3" />
                 {lateCount} late
               </span>
             ) : null}
-            {CTA_ROLES.filter((r) => roleCounts[r].total > 0).map((r) => (
-              <span
-                key={r}
-                className={cn(
-                  "rounded border px-1.5 py-0.5 text-xs font-medium",
-                  ROLE_STYLE[r].chip,
-                )}
-              >
-                {CTA_ROLE_LABEL[r]} {roleCounts[r].filled}/{roleCounts[r].total}
-              </span>
-            ))}
+            {(canArrange ? CTA_ROLES : [])
+              .filter((r) => roleCounts[r].total > 0)
+              .map((r) => (
+                <span
+                  key={r}
+                  className={cn(
+                    "rounded border px-1.5 py-0.5 text-xs font-medium",
+                    ROLE_STYLE[r].chip,
+                  )}
+                >
+                  {CTA_ROLE_LABEL[r]} {roleCounts[r].filled}/
+                  {roleCounts[r].total}
+                </span>
+              ))}
           </div>
         </div>
 
