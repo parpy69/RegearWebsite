@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Gift, ScrollText, Trophy } from "lucide-react";
 import { PageHeader } from "@/components/ui/container";
+import { useVisibilityInterval } from "@/lib/use-visibility-interval";
 import { cn } from "@/lib/utils";
 import {
   BRACKET_SIZES,
@@ -28,7 +29,8 @@ import {
 } from "@/lib/bracket";
 
 const DRAG_MIME = "application/x-oc-team";
-const LIVE_MS = 1500;
+/** Same-browser tabs sync instantly over BroadcastChannel; this is cross-device. */
+const LIVE_MS = 12_000;
 const LIVE_CH = "oc-bracket";
 
 function sameBracket(a: BracketState, b: BracketState): boolean {
@@ -151,14 +153,12 @@ export function TournamentBracket({ initial, canEdit }: Props) {
     }
   }, [applyRemote]);
 
+  useVisibilityInterval(() => void pull(), LIVE_MS);
+
   useEffect(() => {
     void pull();
-    const id = window.setInterval(() => void pull(), LIVE_MS);
-    const onVis = () => {
-      if (document.visibilityState === "visible") void pull();
-    };
-    window.addEventListener("focus", onVis);
-    document.addEventListener("visibilitychange", onVis);
+    const onFocus = () => void pull();
+    window.addEventListener("focus", onFocus);
 
     let ch: BroadcastChannel | null = null;
     try {
@@ -176,9 +176,7 @@ export function TournamentBracket({ initial, canEdit }: Props) {
     }
 
     return () => {
-      window.clearInterval(id);
-      window.removeEventListener("focus", onVis);
-      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", onFocus);
       ch?.close();
     };
   }, [pull, applyRemote]);

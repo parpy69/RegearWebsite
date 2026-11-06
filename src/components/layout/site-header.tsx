@@ -71,6 +71,7 @@ export async function SiteHeader() {
                 key={item.href}
                 {...item}
                 siblings={allHrefs}
+                viewport="desktop"
                 initialBadge={
                   item.href === DASHBOARD_HREF ? dashboardUnread : undefined
                 }
@@ -87,6 +88,7 @@ export async function SiteHeader() {
                 key={item.href}
                 {...item}
                 siblings={allHrefs}
+                viewport="desktop"
                 initialBadge={
                   item.href === REQUESTS_HREF ? pendingRequests : undefined
                 }

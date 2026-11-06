@@ -81,6 +81,7 @@ export function MobileNav({
               key={item.href}
               {...item}
               siblings={allHrefs}
+              viewport="mobile"
               onClick={() => setOpen(false)}
               initialBadge={
                 item.href === DASHBOARD_HREF ? dashboardUnread : undefined
@@ -100,6 +101,7 @@ export function MobileNav({
                   key={item.href}
                   {...item}
                   siblings={allHrefs}
+                  viewport="mobile"
                   onClick={() => setOpen(false)}
                   initialBadge={
                     item.href === REQUESTS_HREF ? pendingRequests : undefined

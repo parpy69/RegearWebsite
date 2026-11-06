@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/container";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { useVisibilityInterval } from "@/lib/use-visibility-interval";
 import { cn } from "@/lib/utils";
 import {
   CTA_ROLES,
@@ -87,19 +88,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
     }
   }, [event.id]);
 
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") void pull();
-    }, POLL_MS);
-    const onVis = () => {
-      if (document.visibilityState === "visible") void pull();
-    };
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      window.clearInterval(id);
-      document.removeEventListener("visibilitychange", onVis);
-    };
-  }, [pull]);
+  useVisibilityInterval(() => void pull(), POLL_MS);
 
   async function call(
     url: string,

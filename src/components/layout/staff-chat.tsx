@@ -12,6 +12,7 @@ import {
 import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { blobUploadsEnabled, uploadMediaViaBlob } from "@/lib/client-upload";
+import { useVisibilityInterval } from "@/lib/use-visibility-interval";
 import { cn } from "@/lib/utils";
 import {
   mentionHighlightTokens,
@@ -23,8 +24,9 @@ import {
   type StaffPerson,
 } from "@/lib/staff-chat-types";
 
-const POLL_OPEN_MS = 2000;
-const POLL_CLOSED_MS = 4000;
+const POLL_OPEN_MS = 5000;
+/** Closed = just the unread pill. */
+const POLL_CLOSED_MS = 60_000;
 const STORAGE_OPEN = "staff-chat-open";
 const STORAGE_SEEN = "staff-chat-seen";
 const ACCEPTED = ["image/png", "image/jpeg", "image/webp"] as const;
@@ -262,12 +264,9 @@ export function StaffChat({
 
   useEffect(() => {
     void load();
-    const id = window.setInterval(
-      () => void load(),
-      open ? POLL_OPEN_MS : POLL_CLOSED_MS,
-    );
-    return () => window.clearInterval(id);
-  }, [load, open]);
+  }, [load]);
+
+  useVisibilityInterval(() => void load(), open ? POLL_OPEN_MS : POLL_CLOSED_MS);
 
   useEffect(() => {
     if (!open || !stick.current || editingId) return;

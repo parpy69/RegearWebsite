@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, Package } from "lucide-react";
+import { useVisibilityInterval } from "@/lib/use-visibility-interval";
 import { cn } from "@/lib/utils";
 import {
   TALLY_DROP_BOARD_REFRESH,
@@ -55,14 +56,12 @@ export function TallyDropBoard() {
 
   useEffect(() => {
     void load();
-    const id = window.setInterval(() => void load(), POLL_MS);
     const onRefresh = () => void load();
     window.addEventListener(TALLY_DROP_BOARD_REFRESH, onRefresh);
-    return () => {
-      window.clearInterval(id);
-      window.removeEventListener(TALLY_DROP_BOARD_REFRESH, onRefresh);
-    };
+    return () => window.removeEventListener(TALLY_DROP_BOARD_REFRESH, onRefresh);
   }, [load]);
+
+  useVisibilityInterval(() => void load(), POLL_MS);
 
   function toggle(next: boolean) {
     setOpen(next);

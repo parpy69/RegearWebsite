@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { useMinWidthMd } from "@/lib/use-min-width-md";
+import { useVisibilityInterval } from "@/lib/use-visibility-interval";
 import { cn } from "@/lib/utils";
 
 /**
@@ -26,7 +28,8 @@ function isActive(href: string, pathname: string, siblings: readonly string[]): 
   return true;
 }
 
-const POLL_MS = 15_000;
+/** Focus + route changes refresh instantly; this is just the idle fallback. */
+const POLL_MS = 90_000;
 
 export function NavLink({
   href,
@@ -36,6 +39,7 @@ export function NavLink({
   siblings = [],
   initialBadge = 0,
   liveBadgeUrl,
+  viewport,
 }: {
   href: string;
   label: string;
@@ -46,13 +50,22 @@ export function NavLink({
   initialBadge?: number;
   /** When set, polls this JSON `{ count: number }` endpoint for a live badge. */
   liveBadgeUrl?: string;
+  /**
+   * Header and mobile menu both mount the same links. Only the copy for the
+   * current viewport polls, so each badge costs one request, not two.
+   */
+  viewport?: "desktop" | "mobile";
 }) {
   const pathname = usePathname() ?? "";
   const active = isActive(href, pathname, siblings);
   const [badge, setBadge] = useState(initialBadge);
+  const isMd = useMinWidthMd();
+  const onScreen =
+    !viewport || (isMd !== null && isMd === (viewport === "desktop"));
+  const polls = Boolean(liveBadgeUrl) && onScreen;
 
   const refreshBadge = useCallback(async () => {
-    if (!liveBadgeUrl) return;
+    if (!liveBadgeUrl || !onScreen) return;
     try {
       const res = await fetch(liveBadgeUrl, { cache: "no-store" });
       if (!res.ok) return;
@@ -68,37 +81,29 @@ export function NavLink({
     } catch {
       // ignore transient network blips
     }
-  }, [liveBadgeUrl]);
+  }, [liveBadgeUrl, onScreen]);
 
   useEffect(() => {
     setBadge(initialBadge);
   }, [initialBadge]);
 
+  useVisibilityInterval(() => void refreshBadge(), POLL_MS, polls);
+
   useEffect(() => {
-    if (!liveBadgeUrl) return;
-
-    void refreshBadge();
-    const id = window.setInterval(() => void refreshBadge(), POLL_MS);
-
+    if (!polls) return;
     const onFocus = () => void refreshBadge();
-    const onVis = () => {
-      if (document.visibilityState === "visible") void refreshBadge();
-    };
     window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onVis);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [polls, refreshBadge]);
 
-    return () => {
-      window.clearInterval(id);
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onVis);
-    };
-  }, [liveBadgeUrl, refreshBadge]);
-
-  // Re-check when leaving/entering the requests page (approve/reject → refresh).
+  // Re-check on navigation (approve/reject on the requests page → refresh).
+  // The SSR seed already covers the first paint, so this skips the mount.
+  const lastPath = useRef(pathname);
   useEffect(() => {
-    if (!liveBadgeUrl) return;
+    if (!polls || lastPath.current === pathname) return;
+    lastPath.current = pathname;
     void refreshBadge();
-  }, [pathname, liveBadgeUrl, refreshBadge]);
+  }, [pathname, polls, refreshBadge]);
 
   const showBadge = badge > 0;
 
