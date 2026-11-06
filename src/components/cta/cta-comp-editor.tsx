@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Crown, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -137,7 +137,7 @@ export function CtaCompEditor({ draft, onChange, occupants, disabled }: Props) {
             </Button>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="space-y-2">
             {party.slots.map((slot, slotIndex) => {
               const occupant = occupants.get(slot.id);
               return (
@@ -149,7 +149,13 @@ export function CtaCompEditor({ draft, onChange, occupants, disabled }: Props) {
                   )}
                 >
                   <div className="flex items-center gap-2">
-                    <span className="w-5 text-xs font-semibold text-muted-foreground">
+                    <span className="flex w-9 shrink-0 items-center justify-end gap-1 text-xs font-semibold tabular-nums text-muted-foreground">
+                      {slotIndex === 0 ? (
+                        <Crown
+                          className="h-3.5 w-3.5 text-amber-400"
+                          aria-label="Party leader"
+                        />
+                      ) : null}
                       {slotIndex + 1}
                     </span>
                     <select
@@ -188,7 +194,9 @@ export function CtaCompEditor({ draft, onChange, occupants, disabled }: Props) {
                       </IconBtn>
                       <IconBtn
                         label="Move down"
-                        disabled={disabled || slotIndex === party.slots.length - 1}
+                        disabled={
+                          disabled || slotIndex === party.slots.length - 1
+                        }
                         onClick={() => moveSlot(party.id, slotIndex, 1)}
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
@@ -209,55 +217,60 @@ export function CtaCompEditor({ draft, onChange, occupants, disabled }: Props) {
                     </div>
                   </div>
 
-                  {slot.items.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {slot.items.map((item, i) => (
-                        <button
-                          key={`${item.id}-${i}`}
-                          type="button"
+                  <div className="grid gap-2 pl-11 md:grid-cols-2">
+                    <div className="space-y-2">
+                      {slot.items.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {slot.items.map((item, i) => (
+                            <button
+                              key={`${item.id}-${i}`}
+                              type="button"
+                              disabled={disabled}
+                              title={`Remove ${item.name}`}
+                              onClick={() =>
+                                updateSlot(party.id, slot.id, {
+                                  items: slot.items.filter((_, j) => j !== i),
+                                })
+                              }
+                              className="group relative"
+                            >
+                              <ItemIcon item={item} size={36} />
+                              <span className="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full bg-destructive text-destructive-foreground group-hover:flex">
+                                <X className="h-3 w-3" />
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {slot.items.length < MAX_SLOT_ITEMS ? (
+                        <ItemSearch
                           disabled={disabled}
-                          title={`Remove ${item.name}`}
-                          onClick={() =>
+                          onPick={(item) =>
                             updateSlot(party.id, slot.id, {
-                              items: slot.items.filter((_, j) => j !== i),
+                              items: [...slot.items, item],
                             })
                           }
-                          className="group relative"
-                        >
-                          <ItemIcon item={item} size={36} />
-                          <span className="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full bg-destructive text-destructive-foreground group-hover:flex">
-                            <X className="h-3 w-3" />
-                          </span>
-                        </button>
-                      ))}
+                        />
+                      ) : null}
                     </div>
-                  ) : null}
 
-                  {slot.items.length < MAX_SLOT_ITEMS ? (
-                    <ItemSearch
+                    <Textarea
+                      value={slot.notes}
+                      maxLength={1000}
                       disabled={disabled}
-                      onPick={(item) =>
-                        updateSlot(party.id, slot.id, {
-                          items: [...slot.items, item],
-                        })
+                      onChange={(e) =>
+                        updateSlot(party.id, slot.id, { notes: e.target.value })
                       }
+                      placeholder="How to play this spot…"
+                      className="min-h-16 text-xs"
                     />
-                  ) : null}
-
-                  <Textarea
-                    value={slot.notes}
-                    maxLength={1000}
-                    disabled={disabled}
-                    onChange={(e) =>
-                      updateSlot(party.id, slot.id, { notes: e.target.value })
-                    }
-                    placeholder="How to play this spot…"
-                    className="min-h-16 text-xs"
-                  />
+                  </div>
 
                   {occupant ? (
                     <p className="text-[0.7rem] text-muted-foreground">
-                      Signed up: <span className="text-foreground">{occupant}</span>
+                      Signed up:{" "}
+                      <span className="text-foreground">{occupant}</span>
                     </p>
                   ) : null}
                 </div>
@@ -290,9 +303,7 @@ export function CtaCompEditor({ draft, onChange, occupants, disabled }: Props) {
           type="button"
           variant="secondary"
           disabled={disabled}
-          onClick={() =>
-            setParties((prev) => [...prev, newParty(prev.length)])
-          }
+          onClick={() => setParties((prev) => [...prev, newParty(prev.length)])}
         >
           <Plus className="h-4 w-4" />
           Add party

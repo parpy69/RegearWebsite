@@ -177,7 +177,7 @@ export async function deleteCtaEvent(id: string): Promise<void> {
   await prisma.ctaEvent.delete({ where: { id } });
 }
 
-/** Claim a spot. Already signed up elsewhere on this CTA → switch to it. */
+/** Claim an empty spot. One per person — leave your current spot first. */
 export async function signUpForSlot(
   eventId: string,
   userId: string,
@@ -194,12 +194,11 @@ export async function signUpForSlot(
   const holder = view.signups.find((s) => s.slotId === slotId);
   if (holder?.userId === userId) return;
   if (holder) throw new CtaError(409, `${holder.albionName} already has that spot.`);
+  if (view.signups.some((s) => s.userId === userId)) {
+    throw new CtaError(409, "Leave your current spot first.");
+  }
   try {
-    await prisma.ctaSignup.upsert({
-      where: { eventId_userId: { eventId, userId } },
-      create: { eventId, userId, slotId },
-      update: { slotId },
-    });
+    await prisma.ctaSignup.create({ data: { eventId, userId, slotId } });
   } catch (err) {
     if (isUniqueViolation(err)) {
       throw new CtaError(409, "Someone just took that spot.");

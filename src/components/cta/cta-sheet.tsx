@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Copy,
+  Crown,
   GripVertical,
   Lock,
   LockOpen,
   Move,
   Pencil,
+  ScrollText,
   Trash2,
   X,
 } from "lucide-react";
@@ -26,6 +28,7 @@ import {
   slotIds,
   type CompSlot,
   type CtaEventView,
+  type CtaRole,
   type CtaSignupView,
 } from "@/lib/cta-comp";
 import { CtaCompEditor, type CompDraft } from "./cta-comp-editor";
@@ -61,7 +64,10 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
   }, [event.signups]);
 
   const mine = event.signups.find((s) => s.userId === me.id) ?? null;
-  const totalSlots = useMemo(() => slotIds(event.parties).size, [event.parties]);
+  const totalSlots = useMemo(
+    () => slotIds(event.parties).size,
+    [event.parties],
+  );
 
   const roleCounts = useMemo(() => {
     const counts = Object.fromEntries(
@@ -137,6 +143,16 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
           body: { action: "remove", userId: player.userId },
         }),
     });
+
+  /** Admin quick-edit straight from the sheet — no need to open Edit comp. */
+  const setSlotRole = (slotId: string, role: CtaRole) => {
+    const parties = event.parties.map((p) => ({
+      ...p,
+      slots: p.slots.map((s) => (s.id === slotId ? { ...s, role } : s)),
+    }));
+    setEvent((prev) => ({ ...prev, parties }));
+    void call(base, { method: "PATCH", body: { parties } });
+  };
 
   const toggleOpen = () =>
     call(base, { method: "PATCH", body: { signupsOpen: !event.signupsOpen } });
@@ -244,7 +260,11 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
           canEdit ? (
             draft ? (
               <>
-                <Button variant="secondary" disabled={busy} onClick={() => setDraft(null)}>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => setDraft(null)}
+                >
                   Cancel
                 </Button>
                 <Button loading={busy} onClick={() => void saveEdit()}>
@@ -253,7 +273,11 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
               </>
             ) : (
               <>
-                <Button variant="secondary" disabled={busy} onClick={toggleOpen}>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={toggleOpen}
+                >
                   {event.signupsOpen ? (
                     <Lock className="h-4 w-4" />
                   ) : (
@@ -261,7 +285,11 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                   )}
                   {event.signupsOpen ? "Close sign-ups" : "Open sign-ups"}
                 </Button>
-                <Button variant="secondary" disabled={busy} onClick={() => void duplicate()}>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void duplicate()}
+                >
                   <Copy className="h-4 w-4" />
                   Duplicate
                 </Button>
@@ -281,7 +309,11 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
       {error ? (
         <div className="flex items-center justify-between rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive">
           {error}
-          <button type="button" onClick={() => setError(null)} aria-label="Dismiss">
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            aria-label="Dismiss"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -310,7 +342,12 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                   {spotLabel(event, mine.slotId)}
                 </span>
               </span>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void leave()}>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void leave()}
+              >
                 Leave spot
               </Button>
             </div>
@@ -337,51 +374,62 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
             </div>
           ) : null}
 
-          {event.parties.map((party, partyIndex) => {
-            const filled = party.slots.filter((s) => bySlot.has(s.id)).length;
-            return (
-              <section key={party.id} className="space-y-3">
-                <h2 className="flex items-baseline gap-3 font-display text-xl font-semibold text-foreground">
-                  {party.name || `Party ${partyIndex + 1}`}
-                  <span className="text-sm font-normal text-muted-foreground">
-                    {filled} / {party.slots.length}
-                  </span>
-                </h2>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {party.slots.map((slot, slotIndex) => (
-                    <SlotCard
-                      key={slot.id}
-                      slot={slot}
-                      index={slotIndex}
-                      player={bySlot.get(slot.id) ?? null}
-                      meId={me.id}
-                      mine={mine}
-                      open={event.signupsOpen}
-                      canArrange={canArrange}
-                      busy={busy}
-                      moving={moving}
-                      dropActive={dropTarget === slot.id}
-                      onSignUp={() => void signUp(slot.id)}
-                      onLeave={() => void leave()}
-                      onMoveHere={() => moving && void move(moving, slot.id)}
-                      onStartMove={(userId) => setMoving(userId)}
-                      onRemove={remove}
-                      onDragOver={(e) => {
-                        if (!canArrange || !e.dataTransfer.types.includes(DRAG_MIME)) return;
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = "move";
-                        setDropTarget(slot.id);
-                      }}
-                      onDragLeave={() =>
-                        setDropTarget((cur) => (cur === slot.id ? null : cur))
-                      }
-                      onDrop={(e) => onDrop(e, slot.id)}
-                    />
-                  ))}
-                </div>
-              </section>
-            );
-          })}
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            {event.parties.map((party, partyIndex) => {
+              const filled = party.slots.filter((s) => bySlot.has(s.id)).length;
+              return (
+                <section
+                  key={party.id}
+                  className="surface-panel overflow-hidden"
+                >
+                  <h2 className="flex items-baseline gap-3 border-b border-border px-4 py-3 font-display text-lg font-semibold text-foreground">
+                    {party.name || `Party ${partyIndex + 1}`}
+                    <span className="text-sm font-normal text-muted-foreground">
+                      {filled} / {party.slots.length}
+                    </span>
+                  </h2>
+                  <ol className="divide-y divide-border/60">
+                    {party.slots.map((slot, slotIndex) => (
+                      <SlotRow
+                        key={slot.id}
+                        slot={slot}
+                        index={slotIndex}
+                        player={bySlot.get(slot.id) ?? null}
+                        meId={me.id}
+                        mine={mine}
+                        open={event.signupsOpen}
+                        canArrange={canArrange}
+                        canEdit={canEdit}
+                        busy={busy}
+                        moving={moving}
+                        dropActive={dropTarget === slot.id}
+                        onRoleChange={(role) => setSlotRole(slot.id, role)}
+                        onSignUp={() => void signUp(slot.id)}
+                        onLeave={() => void leave()}
+                        onMoveHere={() => moving && void move(moving, slot.id)}
+                        onStartMove={(userId) => setMoving(userId)}
+                        onRemove={remove}
+                        onDragOver={(e) => {
+                          if (
+                            !canArrange ||
+                            !e.dataTransfer.types.includes(DRAG_MIME)
+                          )
+                            return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = "move";
+                          setDropTarget(slot.id);
+                        }}
+                        onDragLeave={() =>
+                          setDropTarget((cur) => (cur === slot.id ? null : cur))
+                        }
+                        onDrop={(e) => onDrop(e, slot.id)}
+                      />
+                    ))}
+                  </ol>
+                </section>
+              );
+            })}
+          </div>
         </>
       )}
 
@@ -401,7 +449,7 @@ function spotLabel(event: CtaEventView, slotId: string): string {
   return "a spot";
 }
 
-interface SlotCardProps {
+interface SlotRowProps {
   slot: CompSlot;
   index: number;
   player: CtaSignupView | null;
@@ -409,9 +457,11 @@ interface SlotCardProps {
   mine: CtaSignupView | null;
   open: boolean;
   canArrange: boolean;
+  canEdit: boolean;
   busy: boolean;
   moving: string | null;
   dropActive: boolean;
+  onRoleChange: (role: CtaRole) => void;
   onSignUp: () => void;
   onLeave: () => void;
   onMoveHere: () => void;
@@ -422,7 +472,7 @@ interface SlotCardProps {
   onDrop: (e: React.DragEvent) => void;
 }
 
-function SlotCard({
+function SlotRow({
   slot,
   index,
   player,
@@ -430,9 +480,11 @@ function SlotCard({
   mine,
   open,
   canArrange,
+  canEdit,
   busy,
   moving,
   dropActive,
+  onRoleChange,
   onSignUp,
   onLeave,
   onMoveHere,
@@ -441,122 +493,181 @@ function SlotCard({
   onDragOver,
   onDragLeave,
   onDrop,
-}: SlotCardProps) {
+}: SlotRowProps) {
+  const [showNotes, setShowNotes] = useState(false);
   const isMe = player?.userId === meId;
-  const canSignUp = !player && (open || canArrange);
-  const isMoveTarget = moving !== null && player?.userId !== moving;
+  const isLeader = index === 0;
+  const isMoveTarget =
+    canArrange && moving !== null && player?.userId !== moving;
+  const canSignUp = !player && !mine && (open || canArrange);
 
   return (
-    <div
+    <li
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
       className={cn(
-        "surface-panel flex flex-col gap-2 border-l-4 p-3 transition-colors",
+        "border-l-4 transition-colors",
         ROLE_STYLE[slot.role].edge,
-        isMe && "ring-1 ring-primary/60",
-        dropActive && "bg-primary/10 ring-2 ring-primary",
+        isMe && "bg-primary/5",
+        dropActive && "bg-primary/15",
       )}
     >
-      <div className="flex items-center gap-2">
-        <span className="w-5 text-xs font-semibold text-muted-foreground">{index + 1}</span>
-        <RoleChip role={slot.role} />
-        <span className="truncate text-sm font-medium text-foreground">
-          {slot.label}
+      <div className="flex min-h-12 items-center gap-2 px-3 py-1.5">
+        <span className="flex w-9 shrink-0 items-center justify-end gap-1 text-xs font-semibold tabular-nums text-muted-foreground">
+          {isLeader ? (
+            <Crown
+              className="h-3.5 w-3.5 text-amber-400"
+              aria-label="Party leader"
+            />
+          ) : null}
+          {index + 1}
         </span>
-      </div>
 
-      {slot.items.length > 0 ? (
-        <div className="flex flex-wrap gap-1">
-          {slot.items.map((item, i) => (
-            <ItemIcon key={`${item.id}-${i}`} item={item} size={36} />
-          ))}
-        </div>
-      ) : null}
-
-      {slot.notes ? (
-        <details className="group text-xs">
-          <summary className="cursor-pointer select-none text-primary/90 hover:text-primary">
-            How to play
-          </summary>
-          <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{slot.notes}</p>
-        </details>
-      ) : null}
-
-      <div className="mt-auto pt-1">
-        {player ? (
-          <div
-            draggable={canArrange}
-            onDragStart={(e) => {
-              e.dataTransfer.setData(DRAG_MIME, player.userId);
-              e.dataTransfer.effectAllowed = "move";
-            }}
+        {canEdit ? (
+          <select
+            value={slot.role}
+            disabled={busy}
+            onChange={(e) => onRoleChange(e.target.value as CtaRole)}
+            aria-label={`Role for spot ${index + 1}`}
             className={cn(
-              "flex items-center gap-1.5 rounded-md border border-border bg-surface-raised/70 px-2 py-1.5 text-sm",
-              canArrange && "cursor-grab active:cursor-grabbing",
-              moving === player.userId && "border-warning ring-1 ring-warning",
+              "h-6 shrink-0 cursor-pointer rounded border px-1 text-[0.65rem] font-semibold uppercase tracking-wider",
+              ROLE_STYLE[slot.role].chip,
             )}
           >
-            {canArrange ? (
-              <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            ) : null}
-            <span
+            {CTA_ROLES.map((role) => (
+              <option
+                key={role}
+                value={role}
+                className="bg-surface-raised text-foreground"
+              >
+                {CTA_ROLE_LABEL[role]}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <RoleChip role={slot.role} className="shrink-0" />
+        )}
+
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          {slot.items.map((item, i) => (
+            <ItemIcon key={`${item.id}-${i}`} item={item} size={28} />
+          ))}
+          <span className="truncate text-sm text-foreground">
+            {slot.label || (isLeader ? "Party leader" : "")}
+          </span>
+          {slot.notes ? (
+            <button
+              type="button"
+              onClick={() => setShowNotes((v) => !v)}
+              aria-expanded={showNotes}
+              title="How to play"
               className={cn(
-                "flex-1 truncate font-medium",
-                isMe ? "text-primary" : "text-foreground",
+                "shrink-0 rounded p-1 transition-colors hover:text-primary",
+                showNotes ? "text-primary" : "text-muted-foreground",
               )}
             >
-              {player.albionName}
+              <ScrollText className="h-3.5 w-3.5" />
+            </button>
+          ) : null}
+        </div>
+
+        <div className="flex w-44 shrink-0 justify-end">
+          {player ? (
+            <div
+              draggable={canArrange}
+              onDragStart={(e) => {
+                e.dataTransfer.setData(DRAG_MIME, player.userId);
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              className={cn(
+                "flex w-full items-center gap-1 rounded-md border border-border bg-surface-raised/70 px-2 py-1 text-sm",
+                canArrange && "cursor-grab active:cursor-grabbing",
+                moving === player.userId &&
+                  "border-warning ring-1 ring-warning",
+              )}
+            >
+              {canArrange ? (
+                <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              ) : null}
+              <span
+                className={cn(
+                  "flex-1 truncate font-medium",
+                  isMe ? "text-primary" : "text-foreground",
+                )}
+              >
+                {player.albionName}
+              </span>
+              {isMoveTarget ? (
+                <SmallBtn disabled={busy} onClick={onMoveHere}>
+                  Swap
+                </SmallBtn>
+              ) : isMe ? (
+                <SmallBtn disabled={busy} onClick={onLeave}>
+                  Leave
+                </SmallBtn>
+              ) : null}
+              {canArrange && !moving ? (
+                <>
+                  <button
+                    type="button"
+                    title="Move"
+                    aria-label={`Move ${player.albionName}`}
+                    disabled={busy}
+                    onClick={() => onStartMove(player.userId)}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    <Move className="h-3.5 w-3.5" />
+                  </button>
+                  {!isMe ? (
+                    <button
+                      type="button"
+                      title="Remove"
+                      aria-label={`Remove ${player.albionName}`}
+                      disabled={busy}
+                      onClick={() => onRemove(player)}
+                      className="text-muted-foreground hover:text-destructive"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+          ) : isMoveTarget ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full"
+              disabled={busy}
+              onClick={onMoveHere}
+            >
+              Move here
+            </Button>
+          ) : canSignUp ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="w-full"
+              disabled={busy}
+              onClick={onSignUp}
+            >
+              Sign up
+            </Button>
+          ) : (
+            <span className="w-full rounded-md border border-dashed border-border px-2 py-1 text-center text-xs text-muted-foreground">
+              Open
             </span>
-            {isMoveTarget && canArrange ? (
-              <SmallBtn disabled={busy} onClick={onMoveHere}>
-                Swap here
-              </SmallBtn>
-            ) : null}
-            {canArrange && !moving ? (
-              <>
-                <button
-                  type="button"
-                  title="Move"
-                  aria-label={`Move ${player.albionName}`}
-                  disabled={busy}
-                  onClick={() => onStartMove(player.userId)}
-                  className="text-muted-foreground hover:text-foreground"
-                >
-                  <Move className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  title="Remove"
-                  aria-label={`Remove ${player.albionName}`}
-                  disabled={busy}
-                  onClick={() => onRemove(player)}
-                  className="text-muted-foreground hover:text-destructive"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </>
-            ) : isMe && !canArrange ? (
-              <SmallBtn disabled={busy} onClick={onLeave}>
-                Leave
-              </SmallBtn>
-            ) : null}
-          </div>
-        ) : isMoveTarget && canArrange ? (
-          <Button size="sm" variant="outline" className="w-full" disabled={busy} onClick={onMoveHere}>
-            Move here
-          </Button>
-        ) : canSignUp ? (
-          <Button size="sm" variant="secondary" className="w-full" disabled={busy} onClick={onSignUp}>
-            {mine ? "Switch here" : "Sign up"}
-          </Button>
-        ) : (
-          <div className="rounded-md border border-dashed border-border px-2 py-1.5 text-center text-xs text-muted-foreground">
-            Open spot
-          </div>
-        )}
+          )}
+        </div>
       </div>
-    </div>
+
+      {showNotes && slot.notes ? (
+        <p className="whitespace-pre-wrap px-3 pb-2.5 pl-14 text-xs text-muted-foreground">
+          {slot.notes}
+        </p>
+      ) : null}
+    </li>
   );
 }
 
