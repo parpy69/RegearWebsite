@@ -1187,8 +1187,6 @@ function SlotRow({
   const isLeader = index === 0;
   const isMoveTarget =
     canArrange && moving !== null && player?.userId !== moving;
-  const expandable = canEdit || slot.items.length > 0 || Boolean(slot.notes);
-
   return (
     <li
       {...dropProps}
@@ -1261,13 +1259,11 @@ function SlotRow({
           ) : null}
         </span>
 
-        <button
-          type="button"
-          disabled={!expandable}
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
+        <BuildCell
+          expandable={canEdit}
+          open={open}
+          onToggle={() => setOpen((v) => !v)}
           title={slot.items.map((i) => i.name).join(" · ") || undefined}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left disabled:cursor-default"
         >
           {/* Icons shrink, then clip, when the row is narrow (zoomed in) — never over the label. */}
           <span className="flex min-w-0 flex-1 items-center gap-1 overflow-x-clip">
@@ -1291,7 +1287,7 @@ function SlotRow({
               {slot.label}
             </span>
           ) : null}
-          {slot.notes ? (
+          {slot.notes && canEdit ? (
             <ScrollText
               className={cn(
                 "h-3.5 w-3.5 shrink-0",
@@ -1300,7 +1296,7 @@ function SlotRow({
               aria-label="Has notes"
             />
           ) : null}
-        </button>
+        </BuildCell>
 
         <div className="flex w-36 shrink-0 justify-end">
           {player ? (
@@ -1354,7 +1350,7 @@ function SlotRow({
         </div>
       </div>
 
-      {open ? (
+      {open && canEdit ? (
         <SlotDetails
           slot={slot}
           canEdit={canEdit}
@@ -1363,6 +1359,44 @@ function SlotRow({
         />
       ) : null}
     </li>
+  );
+}
+
+/**
+ * Staff get a toggle for the build editor; members get a plain div so the
+ * icons' hover zoom still works (disabled buttons swallow pointer events).
+ */
+function BuildCell({
+  expandable,
+  open,
+  onToggle,
+  title,
+  children,
+}: {
+  expandable: boolean;
+  open: boolean;
+  onToggle: () => void;
+  title?: string;
+  children: React.ReactNode;
+}) {
+  const className = "flex min-w-0 flex-1 items-center gap-1.5 text-left";
+  if (!expandable) {
+    return (
+      <div title={title} className={className}>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      title={title}
+      className={className}
+    >
+      {children}
+    </button>
   );
 }
 
