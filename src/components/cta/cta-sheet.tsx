@@ -980,50 +980,58 @@ function SignupPool({
             {pool.length} waiting
           </span>
         </div>
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find player or note…"
-            className="h-7 w-full rounded border border-border bg-surface-raised/60 pl-6 pr-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-          />
-        </div>
-        <div className="flex flex-wrap gap-1">
-          {tabs.map((f) => {
-            const active = filter === f;
-            const role = f === "ALL" || f === "ANY" ? null : f;
-            return (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFilter(f)}
-                title={
-                  role
-                    ? `${openByRole[role]} open ${CTA_ROLE_LABEL[role]} spots`
-                    : undefined
-                }
-                className={cn(
-                  "rounded border px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wider transition-opacity",
-                  role
-                    ? ROLE_STYLE[role].chip
-                    : "border-border text-muted-foreground",
-                  active
-                    ? "ring-1 ring-foreground/60"
-                    : "opacity-60 hover:opacity-100",
-                )}
-              >
-                {f === "ALL" ? "All" : f === "ANY" ? "Any" : CTA_ROLE_LABEL[f]}{" "}
-                <span className="tabular-nums">{countBy.get(f) ?? 0}</span>
-                {role ? (
-                  <span className="font-normal normal-case opacity-80">
-                    /{openByRole[role]}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+        {canArrange ? (
+          <>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Find player or note…"
+                className="h-7 w-full rounded border border-border bg-surface-raised/60 pl-6 pr-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {tabs.map((f) => {
+                const active = filter === f;
+                const role = f === "ALL" || f === "ANY" ? null : f;
+                return (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setFilter(f)}
+                    title={
+                      role
+                        ? `${openByRole[role]} open ${CTA_ROLE_LABEL[role]} spots`
+                        : undefined
+                    }
+                    className={cn(
+                      "rounded border px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wider transition-opacity",
+                      role
+                        ? ROLE_STYLE[role].chip
+                        : "border-border text-muted-foreground",
+                      active
+                        ? "ring-1 ring-foreground/60"
+                        : "opacity-60 hover:opacity-100",
+                    )}
+                  >
+                    {f === "ALL"
+                      ? "All"
+                      : f === "ANY"
+                        ? "Any"
+                        : CTA_ROLE_LABEL[f]}{" "}
+                    <span className="tabular-nums">{countBy.get(f) ?? 0}</span>
+                    {role ? (
+                      <span className="font-normal normal-case opacity-80">
+                        /{openByRole[role]}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : null}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
