@@ -58,9 +58,18 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
 
   const bySlot = useMemo(() => {
     const map = new Map<string, CtaSignupView>();
-    for (const s of event.signups) map.set(s.slotId, s);
+    for (const s of event.signups) if (s.slotId) map.set(s.slotId, s);
     return map;
   }, [event.signups]);
+
+  /** Signed up, not placed yet — staff drag these into spots. */
+  const pool = useMemo(
+    () =>
+      event.signups
+        .filter((s) => s.slotId === null)
+        .sort((a, b) => a.albionName.localeCompare(b.albionName)),
+    [event.signups],
+  );
 
   const mine = event.signups.find((s) => s.userId === me.id) ?? null;
   const totalSlots = useMemo(
@@ -121,10 +130,10 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
   }
 
   const base = `/api/cta/${event.id}`;
-  const signUp = (slotId: string) =>
-    call(`${base}/signup`, { method: "POST", body: { slotId } });
+  const signUp = () => call(`${base}/signup`, { method: "POST" });
   const leave = () => call(`${base}/signup`, { method: "DELETE" });
-  const move = (userId: string, toSlotId: string) => {
+  /** `toSlotId` null = back to the sign-up list. */
+  const move = (userId: string, toSlotId: string | null) => {
     setMoving(null);
     return call(`${base}/arrange`, {
       method: "POST",
@@ -133,8 +142,8 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
   };
   const remove = (player: CtaSignupView) =>
     confirm.ask({
-      title: "Remove from sheet?",
-      message: `${player.albionName} will lose their spot.`,
+      title: "Remove from this CTA?",
+      message: `${player.albionName} is taken off the sign-up list. They can sign up again.`,
       confirmLabel: "Remove",
       onConfirm: () =>
         call(`${base}/arrange`, {
@@ -192,7 +201,9 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
   async function saveEdit() {
     if (!draft) return;
     const kept = slotIds(draft.parties);
-    const dropped = event.signups.filter((s) => !kept.has(s.slotId));
+    const dropped = event.signups.filter(
+      (s) => s.slotId !== null && !kept.has(s.slotId),
+    );
     const save = async () => {
       const next = await call(base, {
         method: "PATCH",
@@ -202,24 +213,39 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
     };
     if (dropped.length === 0) return save();
     confirm.ask({
-      title: "Remove signed-up spots?",
-      message: `${dropped.map((s) => s.albionName).join(", ")} will lose their spot.`,
+      title: "Delete spots with people in them?",
+      message: `${dropped.map((s) => s.albionName).join(", ")} will go back to the sign-up list.`,
       confirmLabel: "Save anyway",
       onConfirm: save,
     });
   }
 
-  function onDrop(e: React.DragEvent, slotId: string) {
+  function onDrop(e: React.DragEvent, slotId: string | null) {
     e.preventDefault();
     setDropTarget(null);
     const userId = e.dataTransfer.getData(DRAG_MIME);
     if (userId) void move(userId, slotId);
   }
 
+  /** Drop-target wiring shared by spots and the sign-up list. */
+  const dropProps = (key: string, slotId: string | null) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!canArrange || !e.dataTransfer.types.includes(DRAG_MIME)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      setDropTarget(key);
+    },
+    onDragLeave: () => setDropTarget((cur) => (cur === key ? null : cur)),
+    onDrop: (e: React.DragEvent) => onDrop(e, slotId),
+  });
+
   const occupantNames = useMemo(
-    () => new Map(event.signups.map((s) => [s.slotId, s.albionName])),
-    [event.signups],
+    () => new Map(Array.from(bySlot, ([id, s]) => [id, s.albionName] as const)),
+    [bySlot],
   );
+  const movingPlayer = moving
+    ? (event.signups.find((s) => s.userId === moving) ?? null)
+    : null;
 
   return (
     <div className="-mt-4 space-y-3">
@@ -260,81 +286,90 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                 {CTA_ROLE_LABEL[r]} {roleCounts[r].filled}/{roleCounts[r].total}
               </span>
             ))}
-            {mine && !draft ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 py-0.5 pl-2.5 pr-1 text-xs text-foreground">
-                Your spot:{" "}
-                <span className="font-semibold">
-                  {spotLabel(event, mine.slotId)}
-                </span>
-                <SmallBtn disabled={busy} onClick={() => void leave()}>
-                  Leave
-                </SmallBtn>
-              </span>
-            ) : null}
           </div>
         </div>
 
-        {canEdit ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {draft ? (
-              <>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => setDraft(null)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  size="sm"
-                  loading={busy}
-                  onClick={() => void saveEdit()}
-                >
-                  Save comp
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={toggleOpen}
-                >
-                  {event.signupsOpen ? (
-                    <Lock className="h-3.5 w-3.5" />
-                  ) : (
-                    <LockOpen className="h-3.5 w-3.5" />
-                  )}
-                  {event.signupsOpen ? "Close sign-ups" : "Open sign-ups"}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => void duplicate()}
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  Duplicate
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={deleteEvent}
-                  aria-label="Delete CTA"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-                <Button size="sm" disabled={busy} onClick={startEdit}>
-                  <Pencil className="h-3.5 w-3.5" />
-                  Edit comp
-                </Button>
-              </>
-            )}
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {draft ? null : mine ? (
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 pl-3 pr-1 text-xs text-foreground">
+              {mine.slotId ? (
+                <>
+                  Your spot:
+                  <span className="font-semibold">
+                    {spotLabel(event, mine.slotId)}
+                  </span>
+                </>
+              ) : (
+                "Signed up · waiting to be placed"
+              )}
+              <SmallBtn disabled={busy} onClick={() => void leave()}>
+                Leave
+              </SmallBtn>
+            </span>
+          ) : event.signupsOpen || canArrange ? (
+            <Button size="sm" loading={busy} onClick={() => void signUp()}>
+              Sign up
+            </Button>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              Sign-ups are closed
+            </span>
+          )}
+
+          {canEdit && draft ? (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => setDraft(null)}
+              >
+                Cancel
+              </Button>
+              <Button size="sm" loading={busy} onClick={() => void saveEdit()}>
+                Save comp
+              </Button>
+            </>
+          ) : canEdit ? (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={toggleOpen}
+              >
+                {event.signupsOpen ? (
+                  <Lock className="h-3.5 w-3.5" />
+                ) : (
+                  <LockOpen className="h-3.5 w-3.5" />
+                )}
+                {event.signupsOpen ? "Close sign-ups" : "Open sign-ups"}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void duplicate()}
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Duplicate
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={deleteEvent}
+                aria-label="Delete CTA"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+              <Button size="sm" disabled={busy} onClick={startEdit}>
+                <Pencil className="h-3.5 w-3.5" />
+                Edit comp
+              </Button>
+            </>
+          ) : null}
+        </div>
       </header>
 
       {error ? (
@@ -365,20 +400,46 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
             </div>
           ) : null}
 
-          {moving ? (
-            <div className="surface-panel flex items-center justify-between border-warning/50 bg-warning/5 px-5 py-3 text-sm">
+          {movingPlayer ? (
+            <div className="surface-panel flex flex-wrap items-center justify-between gap-2 border-warning/50 bg-warning/5 px-4 py-2 text-sm">
               <span>
-                Moving{" "}
-                <span className="font-semibold">
-                  {event.signups.find((s) => s.userId === moving)?.albionName}
-                </span>{" "}
-                — tap a spot to drop them there (taken spots swap).
+                Placing{" "}
+                <span className="font-semibold">{movingPlayer.albionName}</span>{" "}
+                — tap a spot (taken spots swap).
               </span>
-              <Button size="sm" variant="ghost" onClick={() => setMoving(null)}>
-                Cancel
-              </Button>
+              <div className="flex gap-1">
+                {movingPlayer.slotId ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => void move(movingPlayer.userId, null)}
+                  >
+                    Back to list
+                  </Button>
+                ) : null}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setMoving(null)}
+                >
+                  Cancel
+                </Button>
+              </div>
             </div>
           ) : null}
+
+          <SignupPool
+            pool={pool}
+            meId={me.id}
+            canArrange={canArrange}
+            busy={busy}
+            moving={moving}
+            dropActive={dropTarget === "pool"}
+            dropProps={dropProps("pool", null)}
+            onStartMove={setMoving}
+            onRemove={remove}
+          />
 
           {event.parties.length === 0 ? (
             <div className="surface-panel px-5 py-10 text-center text-sm text-muted-foreground">
@@ -409,33 +470,16 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                         index={slotIndex}
                         player={bySlot.get(slot.id) ?? null}
                         meId={me.id}
-                        mine={mine}
-                        open={event.signupsOpen}
                         canArrange={canArrange}
                         canEdit={canEdit}
                         busy={busy}
                         moving={moving}
                         dropActive={dropTarget === slot.id}
+                        dropProps={dropProps(slot.id, slot.id)}
                         onRoleChange={(role) => setSlotRole(slot.id, role)}
-                        onSignUp={() => void signUp(slot.id)}
-                        onLeave={() => void leave()}
                         onMoveHere={() => moving && void move(moving, slot.id)}
-                        onStartMove={(userId) => setMoving(userId)}
-                        onRemove={remove}
-                        onDragOver={(e) => {
-                          if (
-                            !canArrange ||
-                            !e.dataTransfer.types.includes(DRAG_MIME)
-                          )
-                            return;
-                          e.preventDefault();
-                          e.dataTransfer.dropEffect = "move";
-                          setDropTarget(slot.id);
-                        }}
-                        onDragLeave={() =>
-                          setDropTarget((cur) => (cur === slot.id ? null : cur))
-                        }
-                        onDrop={(e) => onDrop(e, slot.id)}
+                        onStartMove={setMoving}
+                        onUnplace={(userId) => void move(userId, null)}
                       />
                     ))}
                   </ol>
@@ -462,27 +506,184 @@ function spotLabel(event: CtaEventView, slotId: string): string {
   return "a spot";
 }
 
+interface DropProps {
+  onDragOver: (e: React.DragEvent) => void;
+  onDragLeave: () => void;
+  onDrop: (e: React.DragEvent) => void;
+}
+
+/** Staff-only drag handle. Members see the same chip, inert. */
+function PlayerChip({
+  player,
+  meId,
+  canArrange,
+  moving,
+  className,
+  children,
+}: {
+  player: CtaSignupView;
+  meId: string;
+  canArrange: boolean;
+  moving: string | null;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  const isMe = player.userId === meId;
+  return (
+    <div
+      draggable={canArrange}
+      onDragStart={(e) => {
+        e.dataTransfer.setData(DRAG_MIME, player.userId);
+        e.dataTransfer.effectAllowed = "move";
+      }}
+      className={cn(
+        "flex h-6 items-center gap-1 rounded border border-border bg-surface-raised/70 px-1.5 text-xs",
+        canArrange && "cursor-grab active:cursor-grabbing",
+        moving === player.userId && "border-warning ring-1 ring-warning",
+        className,
+      )}
+    >
+      {canArrange ? (
+        <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+      ) : null}
+      <span
+        className={cn(
+          "flex-1 truncate font-medium",
+          isMe ? "text-primary" : "text-foreground",
+        )}
+      >
+        {player.albionName}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function IconAction({
+  label,
+  onClick,
+  disabled,
+  danger,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "text-muted-foreground disabled:opacity-40",
+        danger ? "hover:text-destructive" : "hover:text-foreground",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function SignupPool({
+  pool,
+  meId,
+  canArrange,
+  busy,
+  moving,
+  dropActive,
+  dropProps,
+  onStartMove,
+  onRemove,
+}: {
+  pool: CtaSignupView[];
+  meId: string;
+  canArrange: boolean;
+  busy: boolean;
+  moving: string | null;
+  dropActive: boolean;
+  dropProps: DropProps;
+  onStartMove: (userId: string) => void;
+  onRemove: (player: CtaSignupView) => void;
+}) {
+  return (
+    <section
+      {...dropProps}
+      className={cn(
+        "surface-panel relative left-1/2 w-[min(100rem,calc(100vw-2rem))] -translate-x-1/2 px-3 py-2 transition-colors",
+        dropActive && "bg-primary/10 ring-2 ring-primary",
+      )}
+    >
+      <div className="mb-1.5 flex items-baseline gap-2">
+        <h2 className="font-display text-sm font-semibold text-foreground">
+          Signed up
+        </h2>
+        <span className="text-xs text-muted-foreground">
+          {pool.length} waiting
+          {canArrange
+            ? " · drag into a spot, or drag a spot back here"
+            : " for a spot"}
+        </span>
+      </div>
+      {pool.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Nobody waiting.</p>
+      ) : (
+        <ul className="flex flex-wrap gap-1.5">
+          {pool.map((p) => (
+            <li key={p.userId} className="w-40">
+              <PlayerChip
+                player={p}
+                meId={meId}
+                canArrange={canArrange}
+                moving={moving}
+              >
+                {canArrange && !moving ? (
+                  <>
+                    <IconAction
+                      label={`Place ${p.albionName}`}
+                      disabled={busy}
+                      onClick={() => onStartMove(p.userId)}
+                    >
+                      <Move className="h-3.5 w-3.5" />
+                    </IconAction>
+                    <IconAction
+                      label={`Remove ${p.albionName} from this CTA`}
+                      disabled={busy}
+                      danger
+                      onClick={() => onRemove(p)}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </IconAction>
+                  </>
+                ) : null}
+              </PlayerChip>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 interface SlotRowProps {
   slot: CompSlot;
   index: number;
   player: CtaSignupView | null;
   meId: string;
-  mine: CtaSignupView | null;
-  open: boolean;
   canArrange: boolean;
   canEdit: boolean;
   busy: boolean;
   moving: string | null;
   dropActive: boolean;
+  dropProps: DropProps;
   onRoleChange: (role: CtaRole) => void;
-  onSignUp: () => void;
-  onLeave: () => void;
   onMoveHere: () => void;
   onStartMove: (userId: string) => void;
-  onRemove: (player: CtaSignupView) => void;
-  onDragOver: (e: React.DragEvent) => void;
-  onDragLeave: () => void;
-  onDrop: (e: React.DragEvent) => void;
+  onUnplace: (userId: string) => void;
 }
 
 function SlotRow({
@@ -490,35 +691,26 @@ function SlotRow({
   index,
   player,
   meId,
-  mine,
-  open,
   canArrange,
   canEdit,
   busy,
   moving,
   dropActive,
+  dropProps,
   onRoleChange,
-  onSignUp,
-  onLeave,
   onMoveHere,
   onStartMove,
-  onRemove,
-  onDragOver,
-  onDragLeave,
-  onDrop,
+  onUnplace,
 }: SlotRowProps) {
   const [showNotes, setShowNotes] = useState(false);
   const isMe = player?.userId === meId;
   const isLeader = index === 0;
   const isMoveTarget =
     canArrange && moving !== null && player?.userId !== moving;
-  const canSignUp = !player && !mine && (open || canArrange);
 
   return (
     <li
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
+      {...dropProps}
       className={cn(
         "border-l-4 transition-colors",
         ROLE_STYLE[slot.role].edge,
@@ -590,66 +782,38 @@ function SlotRow({
 
         <div className="flex w-36 shrink-0 justify-end">
           {player ? (
-            <div
-              draggable={canArrange}
-              onDragStart={(e) => {
-                e.dataTransfer.setData(DRAG_MIME, player.userId);
-                e.dataTransfer.effectAllowed = "move";
-              }}
-              className={cn(
-                "flex h-6 w-full items-center gap-1 rounded border border-border bg-surface-raised/70 px-1.5 text-xs",
-                canArrange && "cursor-grab active:cursor-grabbing",
-                moving === player.userId &&
-                  "border-warning ring-1 ring-warning",
-              )}
+            <PlayerChip
+              player={player}
+              meId={meId}
+              canArrange={canArrange}
+              moving={moving}
+              className="w-full"
             >
-              {canArrange ? (
-                <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-              ) : null}
-              <span
-                className={cn(
-                  "flex-1 truncate font-medium",
-                  isMe ? "text-primary" : "text-foreground",
-                )}
-              >
-                {player.albionName}
-              </span>
               {isMoveTarget ? (
                 <SmallBtn disabled={busy} onClick={onMoveHere}>
                   Swap
                 </SmallBtn>
-              ) : isMe ? (
-                <SmallBtn disabled={busy} onClick={onLeave}>
-                  Leave
-                </SmallBtn>
               ) : null}
               {canArrange && !moving ? (
                 <>
-                  <button
-                    type="button"
-                    title="Move"
-                    aria-label={`Move ${player.albionName}`}
+                  <IconAction
+                    label={`Move ${player.albionName}`}
                     disabled={busy}
                     onClick={() => onStartMove(player.userId)}
-                    className="text-muted-foreground hover:text-foreground"
                   >
                     <Move className="h-3.5 w-3.5" />
-                  </button>
-                  {!isMe ? (
-                    <button
-                      type="button"
-                      title="Remove"
-                      aria-label={`Remove ${player.albionName}`}
-                      disabled={busy}
-                      onClick={() => onRemove(player)}
-                      className="text-muted-foreground hover:text-destructive"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  ) : null}
+                  </IconAction>
+                  <IconAction
+                    label={`Send ${player.albionName} back to the sign-up list`}
+                    disabled={busy}
+                    danger
+                    onClick={() => onUnplace(player.userId)}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </IconAction>
                 </>
               ) : null}
-            </div>
+            </PlayerChip>
           ) : isMoveTarget ? (
             <Button
               size="sm"
@@ -659,16 +823,6 @@ function SlotRow({
               onClick={onMoveHere}
             >
               Move here
-            </Button>
-          ) : canSignUp ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              className="h-6 w-full rounded px-2 text-xs"
-              disabled={busy}
-              onClick={onSignUp}
-            >
-              Sign up
             </Button>
           ) : (
             <span className="flex h-6 w-full items-center justify-center rounded border border-dashed border-border text-[0.7rem] text-muted-foreground">

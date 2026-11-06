@@ -12,7 +12,8 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("move"),
     userId: z.string().min(1).max(40),
-    toSlotId: z.string().trim().min(1).max(40),
+    /** null = back to the sign-up list. */
+    toSlotId: z.string().trim().min(1).max(40).nullable(),
   }),
   z.object({
     action: z.literal("remove"),
@@ -20,7 +21,7 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
 ]);
 
-/** OFFICER+: move / swap players between spots, or pull them off the sheet. */
+/** OFFICER+: place / swap / unplace signed-up players, or remove them. */
 export const POST = withCta<Ctx>("arrange", async (req, { params }) => {
   const { id } = await params;
   const body = await parseJson(req, bodySchema);

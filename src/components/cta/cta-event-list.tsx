@@ -40,7 +40,9 @@ export function CtaEventList({
       message: "CTAs already made from it keep their comp.",
       confirmLabel: "Delete",
       onConfirm: async () => {
-        const res = await fetch(`/api/cta/presets/${preset.id}`, { method: "DELETE" });
+        const res = await fetch(`/api/cta/presets/${preset.id}`, {
+          method: "DELETE",
+        });
         const body = await res.json().catch(() => ({}));
         if (res.ok && body.presets) {
           setPresets(body.presets);
@@ -112,17 +114,21 @@ export function CtaEventList({
               className="h-10 w-full rounded-md border border-input bg-surface/70 px-3 text-sm text-foreground"
             >
               <optgroup label="Blank">
-                {Array.from({ length: MAX_PARTIES }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={`blank:${n}`}>
-                    Blank · {n} {n === 1 ? "party" : "parties"} ({n * PARTY_SIZE})
-                  </option>
-                ))}
+                {Array.from({ length: MAX_PARTIES }, (_, i) => i + 1).map(
+                  (n) => (
+                    <option key={n} value={`blank:${n}`}>
+                      Blank · {n} {n === 1 ? "party" : "parties"} (
+                      {n * PARTY_SIZE})
+                    </option>
+                  ),
+                )}
               </optgroup>
               {presets.length > 0 ? (
                 <optgroup label="Presets">
                   {presets.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} · {p.partyCount} {p.partyCount === 1 ? "party" : "parties"}
+                      {p.name} · {p.partyCount}{" "}
+                      {p.partyCount === 1 ? "party" : "parties"}
                     </option>
                   ))}
                 </optgroup>
@@ -142,7 +148,9 @@ export function CtaEventList({
       {canEdit ? (
         <div className="surface-panel space-y-3 p-5">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-display text-lg font-semibold text-foreground">Presets</h2>
+            <h2 className="font-display text-lg font-semibold text-foreground">
+              Presets
+            </h2>
             <span className="text-xs text-muted-foreground">
               Save one from any CTA via Edit comp → Save as preset
             </span>
@@ -160,7 +168,8 @@ export function CtaEventList({
                 >
                   <span className="font-medium text-foreground">{p.name}</span>
                   <span className="text-xs text-muted-foreground">
-                    {p.partyCount} {p.partyCount === 1 ? "party" : "parties"} · {p.slotCount} spots
+                    {p.partyCount} {p.partyCount === 1 ? "party" : "parties"} ·{" "}
+                    {p.slotCount} spots
                   </span>
                   <button
                     type="button"
@@ -198,11 +207,14 @@ export function CtaEventList({
                   </Badge>
                 </div>
                 {ev.startsAt ? (
-                  <span className="text-sm text-muted-foreground">{ev.startsAt}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {ev.startsAt}
+                  </span>
                 ) : null}
                 <span className="mt-auto inline-flex items-center gap-1.5 text-sm text-foreground">
                   <UsersRound className="h-4 w-4 text-primary" />
-                  {ev.signupCount} / {ev.slotCount} signed up
+                  {ev.signupCount} signed up · {ev.placedCount} / {ev.slotCount}{" "}
+                  placed
                 </span>
               </Link>
             </li>

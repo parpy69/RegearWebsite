@@ -38,7 +38,7 @@ export function canViewCta(role: Role): boolean {
   return hasAtLeastRole(role, CTA_VIEW_MIN_ROLE);
 }
 
-/** Drag people between spots / parties, or pull them off a spot. */
+/** Place signed-up people into spots, move them around, or remove them. */
 export function canArrangeCta(role: Role): boolean {
   return canViewCta(role) && hasAtLeastRole(role, "OFFICER");
 }
@@ -162,7 +162,8 @@ export function albionItemImage(id: string, size = 64): string {
 }
 
 export interface CtaSignupView {
-  slotId: string;
+  /** null = on the sign-up list, not placed in a spot yet. */
+  slotId: string | null;
   userId: string;
   albionName: string;
 }
@@ -193,5 +194,6 @@ export interface CtaEventSummary {
   signupsOpen: boolean;
   slotCount: number;
   signupCount: number;
+  placedCount: number;
   createdAt: string;
 }

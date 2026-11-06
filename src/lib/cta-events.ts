@@ -42,21 +42,28 @@ export async function listCtaEvents(): Promise<CtaEventSummary[]> {
       signupsOpen: true,
       parties: true,
       createdAt: true,
-      _count: { select: { signups: true } },
+      signups: { select: { slotId: true } },
     },
   });
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    startsAt: row.startsAt,
-    signupsOpen: row.signupsOpen,
-    slotCount: slotIds(normalizeParties(row.parties)).size,
-    signupCount: row._count.signups,
-    createdAt: row.createdAt.toISOString(),
-  }));
+  return rows.map((row) => {
+    const live = slotIds(normalizeParties(row.parties));
+    return {
+      id: row.id,
+      title: row.title,
+      startsAt: row.startsAt,
+      signupsOpen: row.signupsOpen,
+      slotCount: live.size,
+      signupCount: row.signups.length,
+      placedCount: row.signups.filter((s) => s.slotId && live.has(s.slotId))
+        .length,
+      createdAt: row.createdAt.toISOString(),
+    };
+  });
 }
 
-export async function getCtaEventView(id: string): Promise<CtaEventView | null> {
+export async function getCtaEventView(
+  id: string,
+): Promise<CtaEventView | null> {
   const row = await prisma.ctaEvent.findUnique({
     where: { id },
     include: {
@@ -79,13 +86,12 @@ export async function getCtaEventView(id: string): Promise<CtaEventView | null> 
     notes: row.notes,
     signupsOpen: row.signupsOpen,
     parties,
-    signups: row.signups
-      .filter((s) => live.has(s.slotId))
-      .map((s) => ({
-        slotId: s.slotId,
-        userId: s.userId,
-        albionName: s.user.albionName,
-      })),
+    // A spot deleted from the comp drops its player back onto the list.
+    signups: row.signups.map((s) => ({
+      slotId: s.slotId && live.has(s.slotId) ? s.slotId : null,
+      userId: s.userId,
+      albionName: s.user.albionName,
+    })),
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -163,11 +169,12 @@ export async function updateCtaEvent(
     await prisma.ctaEvent.update({ where: { id }, data });
     return;
   }
-  // Spots that were deleted from the comp take their sign-ups with them.
+  // People in spots that were deleted go back onto the sign-up list.
   await prisma.$transaction([
     prisma.ctaEvent.update({ where: { id }, data }),
-    prisma.ctaSignup.deleteMany({
+    prisma.ctaSignup.updateMany({
       where: { eventId: id, slotId: { notIn: [...slotIds(parties)] } },
+      data: { slotId: null },
     }),
   ]);
 }
@@ -177,33 +184,21 @@ export async function deleteCtaEvent(id: string): Promise<void> {
   await prisma.ctaEvent.delete({ where: { id } });
 }
 
-/** Claim an empty spot. One per person — leave your current spot first. */
-export async function signUpForSlot(
+/** Join the sign-up list. Staff place people into spots afterwards. */
+export async function signUpForCta(
   eventId: string,
   userId: string,
-  slotId: string,
   opts: { ignoreClosed?: boolean } = {},
 ): Promise<void> {
   const view = await requireView(eventId);
+  if (view.signups.some((s) => s.userId === userId)) return;
   if (!view.signupsOpen && !opts.ignoreClosed) {
     throw new CtaError(403, "Sign-ups are closed for this CTA.");
   }
-  if (!slotIds(view.parties).has(slotId)) {
-    throw new CtaError(404, "That spot no longer exists.");
-  }
-  const holder = view.signups.find((s) => s.slotId === slotId);
-  if (holder?.userId === userId) return;
-  if (holder) throw new CtaError(409, `${holder.albionName} already has that spot.`);
-  if (view.signups.some((s) => s.userId === userId)) {
-    throw new CtaError(409, "Leave your current spot first.");
-  }
   try {
-    await prisma.ctaSignup.create({ data: { eventId, userId, slotId } });
+    await prisma.ctaSignup.create({ data: { eventId, userId, slotId: null } });
   } catch (err) {
-    if (isUniqueViolation(err)) {
-      throw new CtaError(409, "Someone just took that spot.");
-    }
-    throw err;
+    if (!isUniqueViolation(err)) throw err;
   }
 }
 
@@ -212,22 +207,25 @@ export async function leaveCta(eventId: string, userId: string): Promise<void> {
 }
 
 /**
- * Staff move. Empty target → move; occupied target → swap the two players.
- * Works across parties since slot ids are unique per event.
+ * Staff placement. `toSlotId` null → back to the sign-up list. Occupied
+ * target → swap, so the occupant takes the mover's old place (spot or list).
  */
 export async function moveSignup(
   eventId: string,
   userId: string,
-  toSlotId: string,
+  toSlotId: string | null,
 ): Promise<void> {
   const view = await requireView(eventId);
-  if (!slotIds(view.parties).has(toSlotId)) {
+  if (toSlotId !== null && !slotIds(view.parties).has(toSlotId)) {
     throw new CtaError(404, "That spot no longer exists.");
   }
   const mover = view.signups.find((s) => s.userId === userId);
   if (!mover) throw new CtaError(404, "That player isn't signed up anymore.");
   if (mover.slotId === toSlotId) return;
-  const target = view.signups.find((s) => s.slotId === toSlotId);
+  const target =
+    toSlotId === null
+      ? undefined
+      : view.signups.find((s) => s.slotId === toSlotId);
   const where = (uid: string) => ({ eventId_userId: { eventId, userId: uid } });
   try {
     if (!target) {

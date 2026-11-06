@@ -577,12 +577,15 @@ model CtaPreset {
   updatedAt   DateTime @updatedAt
 }
 
-/** One person per spot, one spot per person per event. */
+/**
+ * One row per person per event. `slotId` null = signed up, waiting for staff
+ * to place them. Postgres allows many NULLs under the unique index.
+ */
 model CtaSignup {
   id        String   @id @default(cuid())
   event     CtaEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
   eventId   String
-  slotId    String
+  slotId    String?
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
   createdAt DateTime @default(now())
