@@ -13,6 +13,7 @@ import {
   Move,
   Pencil,
   ScrollText,
+  Search,
   Trash2,
   X,
 } from "lucide-react";
@@ -68,7 +69,11 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
     () =>
       event.signups
         .filter((s) => s.slotId === null)
-        .sort((a, b) => a.albionName.localeCompare(b.albionName)),
+        .sort(
+          (a, b) =>
+            ROLE_ORDER.get(a.role)! - ROLE_ORDER.get(b.role)! ||
+            a.albionName.localeCompare(b.albionName),
+        ),
     [event.signups],
   );
 
@@ -460,64 +465,72 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
             </div>
           ) : null}
 
-          <SignupPool
-            pool={pool}
-            openByRole={openByRole}
-            meId={me.id}
-            canArrange={canArrange}
-            busy={busy}
-            moving={moving}
-            dropActive={dropTarget === "pool"}
-            dropProps={dropProps("pool", null)}
-            onStartMove={setMoving}
-            onRemove={remove}
-          />
+          {/* Breaks out of the 80rem page container so the list + 3 parties fit side by side. */}
+          <div className="relative left-1/2 flex w-[min(115rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-3 lg:flex-row lg:items-start">
+            <SignupPool
+              pool={pool}
+              openByRole={openByRole}
+              meId={me.id}
+              canArrange={canArrange}
+              busy={busy}
+              moving={moving}
+              dropActive={dropTarget === "pool"}
+              dropProps={dropProps("pool", null)}
+              onStartMove={setMoving}
+              onRemove={remove}
+            />
 
-          {event.parties.length === 0 ? (
-            <div className="surface-panel px-5 py-10 text-center text-sm text-muted-foreground">
-              No parties yet.{canEdit ? " Hit Edit comp to build one." : ""}
+            <div className="min-w-0 flex-1 space-y-3">
+              {event.parties.length === 0 ? (
+                <div className="surface-panel px-5 py-10 text-center text-sm text-muted-foreground">
+                  No parties yet.{canEdit ? " Hit Edit comp to build one." : ""}
+                </div>
+              ) : null}
+
+              <div className="grid items-start gap-3 md:grid-cols-2 2xl:grid-cols-3">
+                {event.parties.map((party, partyIndex) => {
+                  const filled = party.slots.filter((s) =>
+                    bySlot.has(s.id),
+                  ).length;
+                  return (
+                    <section
+                      key={party.id}
+                      className="surface-panel overflow-hidden"
+                    >
+                      <h2 className="flex items-baseline gap-2 border-b border-border px-3 py-1.5 font-display text-sm font-semibold text-foreground">
+                        {party.name || `Party ${partyIndex + 1}`}
+                        <span className="text-xs font-normal text-muted-foreground">
+                          {filled} / {party.slots.length}
+                        </span>
+                      </h2>
+                      <ol className="divide-y divide-border/40">
+                        {party.slots.map((slot, slotIndex) => (
+                          <SlotRow
+                            key={slot.id}
+                            slot={slot}
+                            index={slotIndex}
+                            player={bySlot.get(slot.id) ?? null}
+                            meId={me.id}
+                            canArrange={canArrange}
+                            canEdit={canEdit}
+                            busy={busy}
+                            moving={moving}
+                            dropActive={dropTarget === slot.id}
+                            dropProps={dropProps(slot.id, slot.id)}
+                            onRoleChange={(role) => setSlotRole(slot.id, role)}
+                            onMoveHere={() =>
+                              moving && void move(moving, slot.id)
+                            }
+                            onStartMove={setMoving}
+                            onUnplace={(userId) => void move(userId, null)}
+                          />
+                        ))}
+                      </ol>
+                    </section>
+                  );
+                })}
+              </div>
             </div>
-          ) : null}
-
-          {/* Breaks out of the 80rem page container so 3 parties fit side by side. */}
-          <div className="relative left-1/2 grid w-[min(100rem,calc(100vw-2rem))] -translate-x-1/2 items-start gap-3 lg:grid-cols-2 xl:grid-cols-3">
-            {event.parties.map((party, partyIndex) => {
-              const filled = party.slots.filter((s) => bySlot.has(s.id)).length;
-              return (
-                <section
-                  key={party.id}
-                  className="surface-panel overflow-hidden"
-                >
-                  <h2 className="flex items-baseline gap-2 border-b border-border px-3 py-1.5 font-display text-sm font-semibold text-foreground">
-                    {party.name || `Party ${partyIndex + 1}`}
-                    <span className="text-xs font-normal text-muted-foreground">
-                      {filled} / {party.slots.length}
-                    </span>
-                  </h2>
-                  <ol className="divide-y divide-border/40">
-                    {party.slots.map((slot, slotIndex) => (
-                      <SlotRow
-                        key={slot.id}
-                        slot={slot}
-                        index={slotIndex}
-                        player={bySlot.get(slot.id) ?? null}
-                        meId={me.id}
-                        canArrange={canArrange}
-                        canEdit={canEdit}
-                        busy={busy}
-                        moving={moving}
-                        dropActive={dropTarget === slot.id}
-                        dropProps={dropProps(slot.id, slot.id)}
-                        onRoleChange={(role) => setSlotRole(slot.id, role)}
-                        onMoveHere={() => moving && void move(moving, slot.id)}
-                        onStartMove={setMoving}
-                        onUnplace={(userId) => void move(userId, null)}
-                      />
-                    ))}
-                  </ol>
-                </section>
-              );
-            })}
           </div>
         </>
       )}
@@ -701,71 +714,131 @@ function SignupPool({
   onStartMove: (userId: string) => void;
   onRemove: (player: CtaSignupView) => void;
 }) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<PoolFilter>("ALL");
+
+  const countBy = useMemo(() => {
+    const counts = new Map<PoolFilter, number>([["ALL", pool.length]]);
+    for (const p of pool) {
+      const key = p.role ?? "ANY";
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [pool]);
+
+  const q = query.trim().toLowerCase();
+  const visible = pool.filter(
+    (p) =>
+      (filter === "ALL" || (p.role ?? "ANY") === filter) &&
+      (!q || p.albionName.toLowerCase().includes(q)),
+  );
+  const tabs = POOL_FILTERS.filter(
+    (f) =>
+      f === "ALL" ||
+      f === filter ||
+      (countBy.get(f) ?? 0) > 0 ||
+      (f !== "ANY" && openByRole[f] > 0),
+  );
+
   return (
-    <section
+    <aside
       {...dropProps}
       className={cn(
-        "surface-panel relative left-1/2 w-[min(100rem,calc(100vw-2rem))] -translate-x-1/2 px-3 py-2 transition-colors",
+        "surface-panel flex max-h-80 shrink-0 flex-col overflow-hidden transition-colors lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:w-60",
         dropActive && "bg-primary/10 ring-2 ring-primary",
       )}
     >
-      <div className="mb-1.5 flex items-baseline gap-2">
-        <h2 className="font-display text-sm font-semibold text-foreground">
-          Signed up
-        </h2>
-        <span className="text-xs text-muted-foreground">
-          {pool.length} waiting
-          {canArrange
-            ? " · drag into a spot, or drag a spot back here"
-            : " for a spot"}
-        </span>
-      </div>
-      {pool.length === 0 ? (
-        <p className="text-xs text-muted-foreground">Nobody waiting.</p>
-      ) : (
-        <div className="space-y-1.5">
-          {POOL_GROUPS.map((role) => {
-            const group = pool.filter((p) => p.role === role);
-            if (group.length === 0) return null;
+      <div className="space-y-1.5 border-b border-border px-2.5 py-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="font-display text-sm font-semibold text-foreground">
+            Signed up
+          </h2>
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {pool.length} waiting
+          </span>
+        </div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Find player…"
+            className="h-7 w-full rounded border border-border bg-surface-raised/60 pl-6 pr-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+          />
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {tabs.map((f) => {
+            const active = filter === f;
+            const role = f === "ALL" || f === "ANY" ? null : f;
             return (
-              <div key={role ?? "any"} className="flex items-start gap-2">
-                <div className="flex w-28 shrink-0 items-center gap-1 pt-0.5">
-                  {role ? (
-                    <RoleChip role={role} className="px-1 py-0 text-[0.6rem]" />
-                  ) : (
-                    <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Any role
-                    </span>
-                  )}
-                  <span className="text-[0.65rem] tabular-nums text-muted-foreground">
-                    {group.length}
-                    {role ? ` · ${openByRole[role]} open` : ""}
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFilter(f)}
+                title={
+                  role
+                    ? `${openByRole[role]} open ${CTA_ROLE_LABEL[role]} spots`
+                    : undefined
+                }
+                className={cn(
+                  "rounded border px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wider transition-opacity",
+                  role
+                    ? ROLE_STYLE[role].chip
+                    : "border-border text-muted-foreground",
+                  active
+                    ? "ring-1 ring-foreground/60"
+                    : "opacity-60 hover:opacity-100",
+                )}
+              >
+                {f === "ALL" ? "All" : f === "ANY" ? "Any" : CTA_ROLE_LABEL[f]}{" "}
+                <span className="tabular-nums">{countBy.get(f) ?? 0}</span>
+                {role ? (
+                  <span className="font-normal normal-case opacity-80">
+                    /{openByRole[role]}
                   </span>
-                </div>
-                <ul className="flex flex-1 flex-wrap gap-1.5">
-                  {group.map((p) => (
-                    <PoolEntry
-                      key={p.userId}
-                      player={p}
-                      meId={meId}
-                      canArrange={canArrange}
-                      busy={busy}
-                      moving={moving}
-                      onStartMove={onStartMove}
-                      onRemove={onRemove}
-                    />
-                  ))}
-                </ul>
-              </div>
+                ) : null}
+              </button>
             );
           })}
         </div>
-      )}
-    </section>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
+        {visible.length === 0 ? (
+          <p className="px-1 py-2 text-xs text-muted-foreground">
+            {pool.length === 0
+              ? canArrange
+                ? "Nobody waiting. Drag a placed player here to unplace them."
+                : "Nobody waiting."
+              : "No matches."}
+          </p>
+        ) : (
+          <ul className="space-y-0.5">
+            {visible.map((p) => (
+              <PoolEntry
+                key={p.userId}
+                player={p}
+                meId={meId}
+                canArrange={canArrange}
+                busy={busy}
+                moving={moving}
+                showRole={filter === "ALL"}
+                onStartMove={onStartMove}
+                onRemove={onRemove}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+    </aside>
   );
 }
 
-const POOL_GROUPS: (CtaRole | null)[] = [...CTA_ROLES, null];
+type PoolFilter = "ALL" | "ANY" | CtaRole;
+const POOL_FILTERS: PoolFilter[] = ["ALL", ...CTA_ROLES, "ANY"];
+const ROLE_ORDER = new Map<CtaRole | null, number>(
+  [...CTA_ROLES, null].map((r, i) => [r, i]),
+);
 
 function PoolEntry({
   player: p,
@@ -773,6 +846,7 @@ function PoolEntry({
   canArrange,
   busy,
   moving,
+  showRole,
   onStartMove,
   onRemove,
 }: {
@@ -781,17 +855,29 @@ function PoolEntry({
   canArrange: boolean;
   busy: boolean;
   moving: string | null;
+  showRole: boolean;
   onStartMove: (userId: string) => void;
   onRemove: (player: CtaSignupView) => void;
 }) {
   return (
-    <li className="w-40">
+    <li>
       <PlayerChip
         player={p}
         meId={meId}
         canArrange={canArrange}
         moving={moving}
+        className="border-transparent bg-transparent hover:border-border hover:bg-surface-raised/70"
       >
+        {showRole && p.role ? (
+          <span
+            className={cn(
+              "shrink-0 rounded border px-1 text-[0.55rem] font-bold uppercase",
+              ROLE_STYLE[p.role].chip,
+            )}
+          >
+            {CTA_ROLE_LABEL[p.role].slice(0, 4)}
+          </span>
+        ) : null}
         {canArrange && !moving ? (
           <>
             <IconAction
