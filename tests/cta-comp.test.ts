@@ -149,15 +149,16 @@ describe("parseCtaRole", () => {
 });
 
 describe("CTA comp access", () => {
-  it("is admin-only to view for now", () => {
-    expect(canViewCta("MEMBER")).toBe(false);
-    expect(canViewCta("OFFICER")).toBe(false);
+  it("is open to every member", () => {
+    expect(canViewCta("MEMBER")).toBe(true);
+    expect(canViewCta("OFFICER")).toBe(true);
     expect(canViewCta("ADMIN")).toBe(true);
     expect(canViewCta("OWNER")).toBe(true);
   });
 
   it("only lets officers+ arrange and admins+ edit (within view)", () => {
     expect(canArrangeCta("MEMBER")).toBe(false);
+    expect(canArrangeCta("OFFICER")).toBe(true);
     expect(canArrangeCta("ADMIN")).toBe(true);
     expect(canEditCta("ADMIN")).toBe(true);
     expect(canEditCta("OFFICER")).toBe(false);
