@@ -862,6 +862,59 @@ function RolePicker({
   );
 }
 
+/** A placed player's sign-up note, opened on click. */
+function NoteButton({ name, note }: { name: string; note: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <span ref={ref} className="relative flex shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label={`${name}'s note`}
+        title={note}
+        className={cn(
+          "rounded p-0.5 transition-colors hover:bg-primary/15",
+          open ? "text-primary" : "text-primary/80",
+        )}
+      >
+        <MessageSquareText className="h-3.5 w-3.5" />
+      </button>
+      {open ? (
+        <span
+          role="dialog"
+          className="absolute right-0 top-full z-30 mt-1.5 w-60 cursor-auto rounded-md border border-border bg-surface-raised p-2.5 text-left shadow-xl"
+        >
+          <span className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
+            {name}&apos;s note
+          </span>
+          <span className="block whitespace-pre-wrap break-words text-xs font-normal text-foreground">
+            {note}
+          </span>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 function LateToggle({
   checked,
   disabled,
@@ -963,12 +1016,7 @@ function PlayerChip({
         </Clock>
       ) : null}
       {player.note && showNoteIcon ? (
-        <MessageSquareText
-          className="h-3.5 w-3.5 shrink-0 text-primary/80"
-          aria-label={`Note: ${player.note}`}
-        >
-          <title>{player.note}</title>
-        </MessageSquareText>
+        <NoteButton name={player.albionName} note={player.note} />
       ) : null}
       {children}
     </div>

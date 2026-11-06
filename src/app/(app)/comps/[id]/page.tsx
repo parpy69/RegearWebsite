@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireActiveSession } from "@/lib/auth";
 import { canArrangeCta, canEditCta, canViewCta } from "@/lib/cta-comp";
-import { getCtaEventView } from "@/lib/cta-events";
+import { getCtaEventViewFor } from "@/lib/cta-events";
 import { CtaSheet } from "@/components/cta/cta-sheet";
 
 export const metadata: Metadata = { title: "Comp sign-up" };
@@ -16,7 +16,7 @@ export default async function CompSheetPage({
   const { user } = await requireActiveSession();
   if (!canViewCta(user.role)) notFound();
   const { id } = await params;
-  const event = await getCtaEventView(id);
+  const event = await getCtaEventViewFor(id, user);
   if (!event) notFound();
 
   return (

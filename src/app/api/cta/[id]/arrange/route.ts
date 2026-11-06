@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { jsonOk, parseJson } from "@/lib/api";
 import { withCta } from "@/lib/cta-api";
-import { getCtaEventView, leaveCta, moveSignup } from "@/lib/cta-events";
+import { getCtaEventViewFor, leaveCta, moveSignup } from "@/lib/cta-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,14 +21,17 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
 ]);
 
-/** OFFICER+: place / swap / unplace signed-up players, or remove them. */
-export const POST = withCta<Ctx>("arrange", async (req, { params }) => {
-  const { id } = await params;
-  const body = await parseJson(req, bodySchema);
-  if (body.action === "move") {
-    await moveSignup(id, body.userId, body.toSlotId);
-  } else {
-    await leaveCta(id, body.userId);
-  }
-  return jsonOk({ event: await getCtaEventView(id) });
-});
+/** ADMIN+: place / swap / unplace signed-up players, or remove them. */
+export const POST = withCta<Ctx>(
+  "arrange",
+  async (req, { params, session }) => {
+    const { id } = await params;
+    const body = await parseJson(req, bodySchema);
+    if (body.action === "move") {
+      await moveSignup(id, body.userId, body.toSlotId);
+    } else {
+      await leaveCta(id, body.userId);
+    }
+    return jsonOk({ event: await getCtaEventViewFor(id, session.user) });
+  },
+);

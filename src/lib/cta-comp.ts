@@ -50,6 +50,25 @@ export function canEditCta(role: Role): boolean {
   return canViewCta(role) && hasAtLeastRole(role, "ADMIN");
 }
 
+/** Sign-up notes ("x GA or x Siegebow") are for staff; members only see their own. */
+export function canSeeSignupNotes(role: Role): boolean {
+  return hasAtLeastRole(role, "OFFICER");
+}
+
+/** Strip other people's sign-up notes before the view leaves the server. */
+export function redactCtaView(
+  view: CtaEventView,
+  viewer: { id: string; role: Role },
+): CtaEventView {
+  if (canSeeSignupNotes(viewer.role)) return view;
+  return {
+    ...view,
+    signups: view.signups.map((s) =>
+      s.userId === viewer.id || !s.note ? s : { ...s, note: "" },
+    ),
+  };
+}
+
 export interface CompItem {
   /** Albion item id, e.g. `T8_2H_HAMMER_AVALON`. */
   id: string;

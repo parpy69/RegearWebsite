@@ -1,7 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import type { Role } from "@/lib/permissions";
 import {
   MAX_PARTIES,
+  redactCtaView,
   cloneParties,
   newParty,
   normalizeParties,
@@ -108,6 +110,15 @@ export async function getCtaEventView(
     startTime: row.startTime?.toISOString() ?? null,
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+/** What `viewer` may see: other people's sign-up notes are staff-only. */
+export async function getCtaEventViewFor(
+  id: string,
+  viewer: { id: string; role: Role },
+): Promise<CtaEventView | null> {
+  const view = await getCtaEventView(id);
+  return view ? redactCtaView(view, viewer) : null;
 }
 
 async function requireView(id: string): Promise<CtaEventView> {

@@ -3,6 +3,7 @@ import {
   PARTY_SIZE,
   SIGNUP_ROLES,
   applySlotOp,
+  redactCtaView,
   resolveCtaStart,
   canArrangeCta,
   signupRoleSchema,
@@ -126,6 +127,50 @@ describe("resolveCtaStart", () => {
     expect(at("")).toBeUndefined();
     expect(at("Saturday prime")).toBeUndefined();
     expect(at("party 2 at 25:00")).toBeUndefined();
+  });
+});
+
+describe("redactCtaView", () => {
+  const view = {
+    id: "e",
+    title: "t",
+    startsAt: "",
+    notes: "",
+    signupsOpen: true,
+    parties: [],
+    startTime: null,
+    updatedAt: "",
+    signups: [
+      {
+        slotId: null,
+        userId: "me",
+        albionName: "Me",
+        role: null,
+        note: "x GA",
+        late: false,
+      },
+      {
+        slotId: "s1",
+        userId: "other",
+        albionName: "Other",
+        role: null,
+        note: "x Siegebow",
+        late: true,
+      },
+    ],
+  };
+
+  it("hides other people's notes from members, keeps their own", () => {
+    const out = redactCtaView(view, { id: "me", role: "MEMBER" });
+    expect(out.signups.map((s) => s.note)).toEqual(["x GA", ""]);
+    expect(out.signups[1].late).toBe(true);
+  });
+
+  it("shows every note to officers and up", () => {
+    for (const role of ["OFFICER", "ADMIN", "OWNER"] as const) {
+      const out = redactCtaView(view, { id: "me", role });
+      expect(out.signups.map((s) => s.note)).toEqual(["x GA", "x Siegebow"]);
+    }
   });
 });
 

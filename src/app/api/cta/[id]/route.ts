@@ -4,7 +4,7 @@ import { withCta } from "@/lib/cta-api";
 import { compPartiesSchema } from "@/lib/cta-comp";
 import {
   deleteCtaEvent,
-  getCtaEventView,
+  getCtaEventViewFor,
   updateCtaEvent,
 } from "@/lib/cta-events";
 
@@ -22,20 +22,20 @@ const patchSchema = z.object({
   baseUpdatedAt: z.string().datetime().optional(),
 });
 
-export const GET = withCta<Ctx>("view", async (_req, { params }) => {
+export const GET = withCta<Ctx>("view", async (_req, { params, session }) => {
   const { id } = await params;
-  const event = await getCtaEventView(id);
+  const event = await getCtaEventViewFor(id, session.user);
   if (!event) return jsonError(404, "CTA not found.");
   const res = jsonOk({ event });
   res.headers.set("Cache-Control", "no-store, max-age=0");
   return res;
 });
 
-export const PATCH = withCta<Ctx>("edit", async (req, { params }) => {
+export const PATCH = withCta<Ctx>("edit", async (req, { params, session }) => {
   const { id } = await params;
   const body = await parseJson(req, patchSchema);
   await updateCtaEvent(id, body);
-  return jsonOk({ event: await getCtaEventView(id) });
+  return jsonOk({ event: await getCtaEventViewFor(id, session.user) });
 });
 
 export const DELETE = withCta<Ctx>("edit", async (_req, { params }) => {

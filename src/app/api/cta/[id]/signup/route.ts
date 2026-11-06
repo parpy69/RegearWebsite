@@ -6,7 +6,7 @@ import {
   canArrangeCta,
   signupRoleSchema,
 } from "@/lib/cta-comp";
-import { getCtaEventView, leaveCta, signUpForCta } from "@/lib/cta-events";
+import { getCtaEventViewFor, leaveCta, signUpForCta } from "@/lib/cta-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export const POST = withCta<Ctx>("view", async (req, { params, session }) => {
   await signUpForCta(id, session.user.id, parsed.data, {
     ignoreClosed: canArrangeCta(session.user.role),
   });
-  return jsonOk({ event: await getCtaEventView(id) });
+  return jsonOk({ event: await getCtaEventViewFor(id, session.user) });
 });
 
 /** Leave the CTA (list or spot). */
@@ -43,6 +43,6 @@ export const DELETE = withCta<Ctx>(
   async (_req, { params, session }) => {
     const { id } = await params;
     await leaveCta(id, session.user.id);
-    return jsonOk({ event: await getCtaEventView(id) });
+    return jsonOk({ event: await getCtaEventViewFor(id, session.user) });
   },
 );
