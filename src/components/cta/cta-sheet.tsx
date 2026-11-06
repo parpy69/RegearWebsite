@@ -1025,6 +1025,27 @@ function SlotRow({
       )}
     >
       <div className="flex h-9 items-center gap-1.5 px-2">
+        {canEdit ? (
+          <span className="flex w-5 shrink-0 justify-center">
+            {copied && copied.slotId !== slot.id ? (
+              <button
+                type="button"
+                onClick={onPaste}
+                title="Paste copied build here"
+                aria-label={`Paste copied build into spot ${index + 1}`}
+                className="rounded p-0.5 text-primary hover:bg-primary/15"
+              >
+                <ClipboardPaste className="h-3.5 w-3.5" />
+              </button>
+            ) : !copied && slot.items.length > 0 ? (
+              <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover/row:opacity-100">
+                <IconAction label="Copy this build" onClick={onCopy}>
+                  <Copy className="h-3.5 w-3.5" />
+                </IconAction>
+              </span>
+            ) : null}
+          </span>
+        ) : null}
         <span className="flex w-8 shrink-0 items-center justify-end gap-0.5 text-[0.7rem] font-semibold tabular-nums text-muted-foreground">
           {isLeader ? (
             <Crown
@@ -1069,53 +1090,40 @@ function SlotRow({
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           title={slot.items.map((i) => i.name).join(" · ") || undefined}
-          className="flex min-w-0 flex-1 items-center gap-1 text-left disabled:cursor-default"
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left disabled:cursor-default"
         >
-          {slot.items.map((item, i) => (
-            <ItemIcon
-              key={`${item.id}-${i}`}
-              item={item}
-              size={isWeaponItem(item) ? 32 : 26}
-              zoom
-            />
-          ))}
-          {slot.items.length === 0 && canEdit ? (
-            <span className="text-[0.7rem] text-muted-foreground/70">
-              + Set build
-            </span>
-          ) : null}
-          <span className="ml-auto flex min-w-0 items-center gap-1 pl-1">
-            {slot.label ? (
-              <span className="truncate rounded bg-surface-raised/80 px-1.5 py-0.5 text-[0.65rem] text-muted-foreground">
-                {slot.label}
+          {/* Icons shrink, then clip, when the row is narrow (zoomed in) — never over the label. */}
+          <span className="flex min-w-0 flex-1 items-center gap-1 overflow-x-clip">
+            {slot.items.map((item, i) => (
+              <ItemIcon
+                key={`${item.id}-${i}`}
+                item={item}
+                size={isWeaponItem(item) ? 32 : 26}
+                zoom
+                className="min-w-4 shrink object-contain"
+              />
+            ))}
+            {slot.items.length === 0 && canEdit ? (
+              <span className="truncate text-[0.7rem] text-muted-foreground/70">
+                + Set build
               </span>
             ) : null}
-            {slot.notes ? (
-              <ScrollText
-                className={cn(
-                  "h-3.5 w-3.5 shrink-0",
-                  open ? "text-primary" : "text-muted-foreground",
-                )}
-                aria-label="Has notes"
-              />
-            ) : null}
           </span>
-        </button>
-
-        {canEdit && copied && copied.slotId !== slot.id ? (
-          <SmallBtn onClick={onPaste}>
-            <span className="inline-flex items-center gap-1">
-              <ClipboardPaste className="h-3.5 w-3.5" />
-              Paste
+          {slot.label ? (
+            <span className="max-w-[45%] shrink-0 truncate rounded bg-surface-raised/80 px-1.5 py-0.5 text-[0.65rem] text-muted-foreground">
+              {slot.label}
             </span>
-          </SmallBtn>
-        ) : canEdit && !copied && slot.items.length > 0 ? (
-          <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover/row:opacity-100">
-            <IconAction label="Copy this build" onClick={onCopy}>
-              <Copy className="h-3.5 w-3.5" />
-            </IconAction>
-          </span>
-        ) : null}
+          ) : null}
+          {slot.notes ? (
+            <ScrollText
+              className={cn(
+                "h-3.5 w-3.5 shrink-0",
+                open ? "text-primary" : "text-muted-foreground",
+              )}
+              aria-label="Has notes"
+            />
+          ) : null}
+        </button>
 
         <div className="flex w-36 shrink-0 justify-end">
           {player ? (
