@@ -108,7 +108,10 @@ export function CtaCompEditor({ draft, onChange, occupants, disabled }: Props) {
       </div>
 
       {draft.parties.map((party, partyIndex) => (
-        <section key={party.id} className="surface-panel space-y-4 p-5">
+        <section
+          key={party.id}
+          className="surface-panel relative space-y-4 p-5 focus-within:z-20"
+        >
           <div className="flex flex-wrap items-center gap-3">
             <Input
               value={party.name}

@@ -521,7 +521,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                   return (
                     <section
                       key={party.id}
-                      className="surface-panel [&_li:last-child]:rounded-bl-lg"
+                      className="surface-panel relative hover:z-10 focus-within:z-20 [&_li:last-child]:rounded-bl-lg"
                     >
                       <h2 className="flex items-baseline gap-2 border-b border-border px-3 py-1.5 font-display text-sm font-semibold text-foreground">
                         {party.name || `Party ${partyIndex + 1}`}
