@@ -42,7 +42,7 @@ export function canViewCta(role: Role): boolean {
 
 /** Place signed-up people into spots, move them around, or remove them. */
 export function canArrangeCta(role: Role): boolean {
-  return canViewCta(role) && hasAtLeastRole(role, "OFFICER");
+  return canViewCta(role) && hasAtLeastRole(role, "ADMIN");
 }
 
 /** Create events and edit parties, roles, items and notes. */

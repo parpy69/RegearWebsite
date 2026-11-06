@@ -156,9 +156,9 @@ describe("CTA comp access", () => {
     expect(canViewCta("OWNER")).toBe(true);
   });
 
-  it("only lets officers+ arrange and admins+ edit (within view)", () => {
+  it("only lets admins+ arrange and edit (within view)", () => {
     expect(canArrangeCta("MEMBER")).toBe(false);
-    expect(canArrangeCta("OFFICER")).toBe(true);
+    expect(canArrangeCta("OFFICER")).toBe(false);
     expect(canArrangeCta("ADMIN")).toBe(true);
     expect(canEditCta("ADMIN")).toBe(true);
     expect(canEditCta("OFFICER")).toBe(false);
