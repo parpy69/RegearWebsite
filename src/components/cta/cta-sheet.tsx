@@ -607,7 +607,6 @@ function PlayerChip({
   meId,
   canArrange,
   moving,
-  slotRole,
   className,
   children,
 }: {
@@ -615,14 +614,10 @@ function PlayerChip({
   meId: string;
   canArrange: boolean;
   moving: string | null;
-  /** Spot the player sits in; flags them when it's not their preferred role. */
-  slotRole?: CtaRole;
   className?: string;
   children?: React.ReactNode;
 }) {
   const isMe = player.userId === meId;
-  const offRole =
-    slotRole && player.role && player.role !== slotRole ? player.role : null;
   return (
     <div
       draggable={canArrange}
@@ -641,6 +636,11 @@ function PlayerChip({
         <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       ) : null}
       <span
+        title={
+          player.role
+            ? `${player.albionName} · signed up as ${CTA_ROLE_LABEL[player.role]}`
+            : player.albionName
+        }
         className={cn(
           "flex-1 truncate font-medium",
           isMe ? "text-primary" : "text-foreground",
@@ -648,17 +648,6 @@ function PlayerChip({
       >
         {player.albionName}
       </span>
-      {offRole ? (
-        <span
-          title={`Signed up as ${CTA_ROLE_LABEL[offRole]}`}
-          className={cn(
-            "shrink-0 rounded border px-1 text-[0.55rem] font-bold uppercase",
-            ROLE_STYLE[offRole].chip,
-          )}
-        >
-          {CTA_ROLE_LABEL[offRole].slice(0, 4)}
-        </span>
-      ) : null}
       {children}
     </div>
   );
@@ -1040,7 +1029,6 @@ function SlotRow({
               meId={meId}
               canArrange={canArrange}
               moving={moving}
-              slotRole={slot.role}
               className="w-full"
             >
               {isMoveTarget ? (
