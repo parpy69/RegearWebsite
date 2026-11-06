@@ -27,14 +27,15 @@ import {
   CTA_ROLE_LABEL,
   MAX_SLOT_ITEMS,
   SIGNUP_ROLES,
+  applySlotOp,
   isWeaponItem,
   parseCtaRole,
   slotIds,
-  sortBuild,
   type CompSlot,
   type CtaEventView,
   type CtaRole,
   type CtaSignupView,
+  type SlotOp,
 } from "@/lib/cta-comp";
 import { CtaCompEditor, type CompDraft } from "./cta-comp-editor";
 import { ItemIcon, ItemSearch, ROLE_STYLE } from "./cta-parts";
@@ -60,6 +61,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
   const [moving, setMoving] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const pauseRef = useRef(false);
+  const draftBaseRef = useRef<string | undefined>(undefined);
   pauseRef.current = busy || draft !== null;
 
   const bySlot = useMemo(() => {
@@ -126,6 +128,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
   async function call(
     url: string,
     init: { method: string; body?: unknown },
+    onConflict?: () => void,
   ): Promise<CtaEventView | null> {
     setBusy(true);
     setError(null);
@@ -136,6 +139,10 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
         body: init.body ? JSON.stringify(init.body) : undefined,
       });
       const body = await res.json().catch(() => ({}));
+      if (res.status === 409 && onConflict) {
+        onConflict();
+        return null;
+      }
       if (!res.ok) {
         setError(body?.error?.message ?? "Something went wrong.");
         void pull();
@@ -173,13 +180,12 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
     });
 
   /** Admin quick-edit straight from the sheet — no need to open Edit comp. */
-  const updateSlot = (slotId: string, patch: Partial<Omit<CompSlot, "id">>) => {
-    const parties = event.parties.map((p) => ({
-      ...p,
-      slots: p.slots.map((s) => (s.id === slotId ? { ...s, ...patch } : s)),
+  const slotOp = (slotId: string, op: SlotOp) => {
+    setEvent((prev) => ({
+      ...prev,
+      parties: applySlotOp(prev.parties, slotId, op) ?? prev.parties,
     }));
-    setEvent((prev) => ({ ...prev, parties }));
-    void call(base, { method: "PATCH", body: { parties } });
+    void call(`${base}/slots/${slotId}`, { method: "POST", body: op });
   };
 
   const toggleOpen = () =>
@@ -209,6 +215,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
     });
 
   function startEdit() {
+    draftBaseRef.current = event.updatedAt;
     setDraft({
       title: event.title,
       startsAt: event.startsAt,
@@ -224,11 +231,26 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
     const dropped = event.signups.filter(
       (s) => s.slotId !== null && !kept.has(s.slotId),
     );
-    const save = async () => {
-      const next = await call(base, {
-        method: "PATCH",
-        body: { ...draft, title: draft.title.trim() || event.title },
-      });
+    const save = async (force = false) => {
+      const next = await call(
+        base,
+        {
+          method: "PATCH",
+          body: {
+            ...draft,
+            title: draft.title.trim() || event.title,
+            baseUpdatedAt: force ? undefined : draftBaseRef.current,
+          },
+        },
+        () =>
+          confirm.ask({
+            title: "Someone else changed this comp",
+            message:
+              "Another admin saved changes while you were editing. Saving now replaces their changes with yours.",
+            confirmLabel: "Overwrite",
+            onConfirm: () => save(true),
+          }),
+      );
       if (next) setDraft(null);
     };
     if (dropped.length === 0) return save();
@@ -236,7 +258,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
       title: "Delete spots with people in them?",
       message: `${dropped.map((s) => s.albionName).join(", ")} will go back to the sign-up list.`,
       confirmLabel: "Save anyway",
-      onConfirm: save,
+      onConfirm: () => save(),
     });
   }
 
@@ -521,7 +543,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                             moving={moving}
                             dropActive={dropTarget === slot.id}
                             dropProps={dropProps(slot.id, slot.id)}
-                            onSlotChange={(patch) => updateSlot(slot.id, patch)}
+                            onSlotOp={(op) => slotOp(slot.id, op)}
                             onMoveHere={() =>
                               moving && void move(moving, slot.id)
                             }
@@ -906,7 +928,7 @@ interface SlotRowProps {
   moving: string | null;
   dropActive: boolean;
   dropProps: DropProps;
-  onSlotChange: (patch: Partial<Omit<CompSlot, "id">>) => void;
+  onSlotOp: (op: SlotOp) => void;
   onMoveHere: () => void;
   onStartMove: (userId: string) => void;
   onUnplace: (userId: string) => void;
@@ -923,7 +945,7 @@ function SlotRow({
   moving,
   dropActive,
   dropProps,
-  onSlotChange,
+  onSlotOp,
   onMoveHere,
   onStartMove,
   onUnplace,
@@ -970,7 +992,7 @@ function SlotRow({
               value={slot.role}
               disabled={busy}
               onChange={(e) =>
-                onSlotChange({ role: e.target.value as CtaRole })
+                onSlotOp({ op: "set", role: e.target.value as CtaRole })
               }
               aria-label={`Role for spot ${index + 1}`}
               className="absolute inset-0 cursor-pointer opacity-0"
@@ -1080,7 +1102,7 @@ function SlotRow({
           slot={slot}
           canEdit={canEdit}
           busy={busy}
-          onSlotChange={onSlotChange}
+          onSlotOp={onSlotOp}
         />
       ) : null}
     </li>
@@ -1092,20 +1114,33 @@ function SlotDetails({
   slot,
   canEdit,
   busy,
-  onSlotChange,
+  onSlotOp,
 }: {
   slot: CompSlot;
   canEdit: boolean;
   busy: boolean;
-  onSlotChange: (patch: Partial<Omit<CompSlot, "id">>) => void;
+  onSlotOp: (op: SlotOp) => void;
 }) {
   const [label, setLabel] = useState(slot.label);
   const [notes, setNotes] = useState(slot.notes);
+  // Only fields typed in here get sent — untouched ones follow other admins' edits.
+  const dirty = useRef({ label: false, notes: false });
+
+  useEffect(() => {
+    if (!dirty.current.label) setLabel(slot.label);
+  }, [slot.label]);
+  useEffect(() => {
+    if (!dirty.current.notes) setNotes(slot.notes);
+  }, [slot.notes]);
 
   const commitText = () => {
-    const next = { label: label.trim(), notes: notes.trim() };
-    if (next.label !== slot.label || next.notes !== slot.notes)
-      onSlotChange(next);
+    const op: Extract<SlotOp, { op: "set" }> = { op: "set" };
+    if (dirty.current.label && label.trim() !== slot.label)
+      op.label = label.trim();
+    if (dirty.current.notes && notes.trim() !== slot.notes)
+      op.notes = notes.trim();
+    dirty.current = { label: false, notes: false };
+    if (op.label !== undefined || op.notes !== undefined) onSlotOp(op);
   };
 
   return (
@@ -1122,9 +1157,7 @@ function SlotDetails({
               <button
                 type="button"
                 disabled={busy}
-                onClick={() =>
-                  onSlotChange({ items: slot.items.filter((_, j) => j !== i) })
-                }
+                onClick={() => onSlotOp({ op: "removeItem", itemId: item.id })}
                 aria-label={`Remove ${item.name}`}
                 className="absolute -right-1.5 -top-1.5 hidden rounded-full bg-destructive p-0.5 text-white group-hover:block"
               >
@@ -1144,15 +1177,16 @@ function SlotDetails({
             {slot.items.length < MAX_SLOT_ITEMS ? (
               <ItemSearch
                 disabled={busy}
-                onPick={(item) =>
-                  onSlotChange({ items: sortBuild([...slot.items, item]) })
-                }
+                onPick={(item) => onSlotOp({ op: "addItem", item })}
               />
             ) : null}
             <input
               value={label}
               maxLength={60}
-              onChange={(e) => setLabel(e.target.value)}
+              onChange={(e) => {
+                dirty.current.label = true;
+                setLabel(e.target.value);
+              }}
               onBlur={commitText}
               placeholder="Label (e.g. Defend sneak BS)"
               className="h-8 w-full rounded-md border border-border bg-surface-raised/60 px-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
@@ -1161,7 +1195,10 @@ function SlotDetails({
           <textarea
             value={notes}
             maxLength={1000}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => {
+              dirty.current.notes = true;
+              setNotes(e.target.value);
+            }}
             onBlur={commitText}
             rows={3}
             placeholder="How to play this spot…"

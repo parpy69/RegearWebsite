@@ -19,6 +19,7 @@ const patchSchema = z.object({
   notes: z.string().max(4000).optional(),
   signupsOpen: z.boolean().optional(),
   parties: compPartiesSchema.optional(),
+  baseUpdatedAt: z.string().datetime().optional(),
 });
 
 export const GET = withCta<Ctx>("view", async (_req, { params }) => {

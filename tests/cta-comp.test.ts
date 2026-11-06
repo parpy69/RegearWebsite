@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   PARTY_SIZE,
   SIGNUP_ROLES,
+  applySlotOp,
   canArrangeCta,
   signupRoleSchema,
   canEditCta,
@@ -26,6 +27,54 @@ describe("sortBuild", () => {
       "Soldier Helmet",
       "Martlock Cape",
     ]);
+  });
+});
+
+describe("applySlotOp", () => {
+  const mace = { id: "T8_MAIN_MACE", name: "Mace" };
+  const hood = { id: "T8_HEAD_LEATHER_HELL", name: "Hellion Hood" };
+  const comp = () => [
+    {
+      id: "p1",
+      name: "",
+      slots: [
+        {
+          id: "s1",
+          role: "TANK" as const,
+          label: "",
+          notes: "",
+          items: [hood],
+        },
+      ],
+    },
+  ];
+
+  it("merges concurrent edits instead of overwriting them", () => {
+    // Admin A adds a weapon, admin B sets a label — both based on the same comp.
+    const afterA = applySlotOp(comp(), "s1", { op: "addItem", item: mace })!;
+    const afterB = applySlotOp(afterA, "s1", {
+      op: "set",
+      label: "Defend sneak",
+    })!;
+    expect(afterB[0].slots[0].items.map((i) => i.name)).toEqual([
+      "Mace",
+      "Hellion Hood",
+    ]);
+    expect(afterB[0].slots[0].label).toBe("Defend sneak");
+  });
+
+  it("ignores duplicate adds and removes by id", () => {
+    const twice = applySlotOp(comp(), "s1", { op: "addItem", item: hood })!;
+    expect(twice[0].slots[0].items).toHaveLength(1);
+    const removed = applySlotOp(comp(), "s1", {
+      op: "removeItem",
+      itemId: hood.id,
+    })!;
+    expect(removed[0].slots[0].items).toHaveLength(0);
+  });
+
+  it("returns null for a deleted spot", () => {
+    expect(applySlotOp(comp(), "gone", { op: "set", role: "DPS" })).toBeNull();
   });
 });
 

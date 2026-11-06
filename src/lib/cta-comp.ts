@@ -211,6 +211,56 @@ export function parseCtaRole(value: unknown): CtaRole | null {
   return parsed.success ? parsed.data : null;
 }
 
+/**
+ * Single-spot edits from the live sheet. Sent as intents (add / remove one
+ * item, set one field) and applied to the server's current comp, so two
+ * admins editing at once don't overwrite each other.
+ */
+export const slotOpSchema = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("set"),
+    role: ctaRoleSchema.optional(),
+    label: z.string().trim().max(60).optional(),
+    notes: z.string().trim().max(1000).optional(),
+  }),
+  z.object({ op: z.literal("addItem"), item: compItemSchema }),
+  z.object({ op: z.literal("removeItem"), itemId: z.string().max(80) }),
+]);
+export type SlotOp = z.infer<typeof slotOpSchema>;
+
+/** Returns the updated comp, or null if the spot no longer exists. */
+export function applySlotOp(
+  parties: CompParty[],
+  slotId: string,
+  op: SlotOp,
+): CompParty[] | null {
+  let found = false;
+  const next = parties.map((party) => ({
+    ...party,
+    slots: party.slots.map((slot) => {
+      if (slot.id !== slotId) return slot;
+      found = true;
+      if (op.op === "set") {
+        const { op: _op, ...fields } = op;
+        return { ...slot, ...fields };
+      }
+      if (op.op === "addItem") {
+        if (
+          slot.items.length >= MAX_SLOT_ITEMS ||
+          slot.items.some((i) => i.id === op.item.id)
+        ) {
+          return slot;
+        }
+        return { ...slot, items: sortBuild([...slot.items, op.item]) };
+      }
+      const at = slot.items.findIndex((i) => i.id === op.itemId);
+      if (at < 0) return slot;
+      return { ...slot, items: slot.items.filter((_, i) => i !== at) };
+    }),
+  }));
+  return found ? next : null;
+}
+
 export interface CtaEventView {
   id: string;
   title: string;

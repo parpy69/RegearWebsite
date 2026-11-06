@@ -5,8 +5,10 @@ import {
   cloneParties,
   newParty,
   normalizeParties,
+  applySlotOp,
   parseCtaRole,
   slotIds,
+  type SlotOp,
   type CompParty,
   type CtaRole,
   type CtaEventSummary,
@@ -157,12 +159,14 @@ export async function updateCtaEvent(
     notes?: string;
     signupsOpen?: boolean;
     parties?: unknown;
+    /** updatedAt the editor started from; a mismatch means someone else saved. */
+    baseUpdatedAt?: string;
   },
 ): Promise<void> {
   await requireView(id);
   const parties =
     patch.parties === undefined ? undefined : normalizeParties(patch.parties);
-  const data: Prisma.CtaEventUpdateInput = {
+  const data: Prisma.CtaEventUpdateManyMutationInput = {
     title: patch.title,
     startsAt: patch.startsAt,
     notes: patch.notes,
@@ -173,14 +177,54 @@ export async function updateCtaEvent(
     await prisma.ctaEvent.update({ where: { id }, data });
     return;
   }
-  // People in spots that were deleted go back onto the sign-up list.
-  await prisma.$transaction([
-    prisma.ctaEvent.update({ where: { id }, data }),
-    prisma.ctaSignup.updateMany({
+  await prisma.$transaction(async (tx) => {
+    const res = await tx.ctaEvent.updateMany({
+      where: {
+        id,
+        ...(patch.baseUpdatedAt
+          ? { updatedAt: new Date(patch.baseUpdatedAt) }
+          : {}),
+      },
+      data,
+    });
+    if (res.count === 0) {
+      throw new CtaError(
+        409,
+        "Someone else changed this comp while you were editing.",
+      );
+    }
+    // People in spots that were deleted go back onto the sign-up list.
+    await tx.ctaSignup.updateMany({
       where: { eventId: id, slotId: { notIn: [...slotIds(parties)] } },
       data: { slotId: null },
-    }),
-  ]);
+    });
+  });
+}
+
+/**
+ * Apply one spot edit to the current comp. Optimistic concurrency on
+ * updatedAt: if someone else saved in between, re-read and re-apply.
+ */
+export async function applyCtaSlotOp(
+  id: string,
+  slotId: string,
+  op: SlotOp,
+): Promise<void> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await prisma.ctaEvent.findUnique({
+      where: { id },
+      select: { parties: true, updatedAt: true },
+    });
+    if (!row) throw new CtaError(404, "CTA not found.");
+    const next = applySlotOp(normalizeParties(row.parties), slotId, op);
+    if (!next) throw new CtaError(404, "That spot no longer exists.");
+    const res = await prisma.ctaEvent.updateMany({
+      where: { id, updatedAt: row.updatedAt },
+      data: { parties: toJson(next) },
+    });
+    if (res.count === 1) return;
+  }
+  throw new CtaError(409, "Too many edits at once. Try again.");
 }
 
 export async function deleteCtaEvent(id: string): Promise<void> {
