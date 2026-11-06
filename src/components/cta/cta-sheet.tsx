@@ -904,6 +904,7 @@ function PlayerChip({
   canArrange,
   moving,
   showNoteIcon = true,
+  centered = false,
   className,
   children,
 }: {
@@ -913,6 +914,8 @@ function PlayerChip({
   moving: string | null;
   /** Off where the note is already printed (sign-up list). */
   showNoteIcon?: boolean;
+  /** Spots: name centred in the box. The sign-up list stays left-aligned. */
+  centered?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) {
@@ -945,6 +948,7 @@ function PlayerChip({
           .join(" · ")}
         className={cn(
           "flex-1 truncate font-medium",
+          centered && "text-center",
           isMe ? "text-primary" : "text-foreground",
         )}
       >
@@ -1406,6 +1410,7 @@ function SlotRow({
               meId={meId}
               canArrange={canArrange}
               moving={moving}
+              centered
               className="w-full"
             >
               {isMoveTarget ? (
