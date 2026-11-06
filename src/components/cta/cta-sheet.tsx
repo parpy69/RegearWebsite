@@ -1467,23 +1467,14 @@ function SlotRow({
                 </SmallBtn>
               ) : null}
               {canArrange && !moving ? (
-                <>
-                  <IconAction
-                    label={`Move ${player.albionName}`}
-                    disabled={busy}
-                    onClick={() => onStartMove(player.userId)}
-                  >
-                    <Move className="h-3.5 w-3.5" />
-                  </IconAction>
-                  <IconAction
-                    label={`Send ${player.albionName} back to the sign-up list`}
-                    disabled={busy}
-                    danger
-                    onClick={() => onUnplace(player.userId)}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </IconAction>
-                </>
+                <IconAction
+                  label={`Send ${player.albionName} back to the sign-up list`}
+                  disabled={busy}
+                  danger
+                  onClick={() => onUnplace(player.userId)}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </IconAction>
               ) : null}
             </PlayerChip>
           ) : isMoveTarget ? (
