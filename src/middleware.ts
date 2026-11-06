@@ -27,6 +27,7 @@ const protectedPrefixes = [
   "/regear",
   "/overview",
   "/bracket",
+  "/comps",
   "/officer",
   "/admin",
   "/verify",

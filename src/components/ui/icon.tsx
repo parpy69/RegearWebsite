@@ -12,6 +12,7 @@ import {
   Trophy,
   UserCheck,
   Users,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ const registry = {
   "shield-check": ShieldCheck,
   swords: Swords,
   trophy: Trophy,
+  party: UsersRound,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof registry;

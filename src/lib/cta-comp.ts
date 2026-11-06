@@ -1,0 +1,182 @@
+/**
+ * CTA party comp sheet — pure shape + helpers shared by client and server.
+ * The comp layout lives as JSON on `CtaEvent.parties`; sign-ups are rows
+ * keyed by `slotId` so two people can never claim the same spot.
+ */
+import { z } from "zod";
+import { hasAtLeastRole, type Role } from "@/lib/permissions";
+
+export const CTA_ROLES = ["TANK", "HEALER", "SUPPORT", "DPS"] as const;
+export type CtaRole = (typeof CTA_ROLES)[number];
+
+export const CTA_ROLE_LABEL: Record<CtaRole, string> = {
+  TANK: "Tank",
+  HEALER: "Healer",
+  SUPPORT: "Support",
+  DPS: "DPS",
+};
+
+/** Albion party cap. */
+export const PARTY_SIZE = 20;
+export const MAX_PARTIES = 10;
+export const MAX_SLOT_ITEMS = 10;
+
+/**
+ * Minimum role that can open the comp pages. ADMIN while it's being built;
+ * flip to "MEMBER" to make it public for CTA masses.
+ */
+export const CTA_VIEW_MIN_ROLE: Role = "ADMIN";
+
+export function canViewCta(role: Role): boolean {
+  return hasAtLeastRole(role, CTA_VIEW_MIN_ROLE);
+}
+
+/** Drag people between spots / parties, or pull them off a spot. */
+export function canArrangeCta(role: Role): boolean {
+  return canViewCta(role) && hasAtLeastRole(role, "OFFICER");
+}
+
+/** Create events and edit parties, roles, items and notes. */
+export function canEditCta(role: Role): boolean {
+  return canViewCta(role) && hasAtLeastRole(role, "ADMIN");
+}
+
+export interface CompItem {
+  /** Albion item id, e.g. `T8_2H_HAMMER_AVALON`. */
+  id: string;
+  name: string;
+}
+
+export interface CompSlot {
+  id: string;
+  role: CtaRole;
+  /** What to bring, e.g. "Hand of Justice" or "Main tank". */
+  label: string;
+  notes: string;
+  items: CompItem[];
+}
+
+export interface CompParty {
+  id: string;
+  name: string;
+  slots: CompSlot[];
+}
+
+const idSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  .regex(/^[A-Za-z0-9_-]+$/);
+
+export const compItemSchema = z.object({
+  id: z
+    .string()
+    .trim()
+    .max(80)
+    .regex(/^T\d+_[A-Z0-9_]+(@\d)?$/),
+  name: z.string().trim().max(80),
+});
+
+export const compSlotSchema = z.object({
+  id: idSchema,
+  role: z.enum(CTA_ROLES),
+  label: z.string().trim().max(60).default(""),
+  notes: z.string().max(1000).default(""),
+  items: z.array(compItemSchema).max(MAX_SLOT_ITEMS).default([]),
+});
+
+export const compPartySchema = z.object({
+  id: idSchema,
+  name: z.string().trim().max(40).default(""),
+  slots: z.array(compSlotSchema).max(PARTY_SIZE),
+});
+
+export const compPartiesSchema = z.array(compPartySchema).max(MAX_PARTIES);
+
+export function newCompId(): string {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+}
+
+export function newSlot(role: CtaRole = "DPS"): CompSlot {
+  return { id: newCompId(), role, label: "", notes: "", items: [] };
+}
+
+export function newParty(index: number): CompParty {
+  return {
+    id: newCompId(),
+    name: `Party ${index + 1}`,
+    slots: Array.from({ length: PARTY_SIZE }, () => newSlot()),
+  };
+}
+
+/**
+ * Parse stored / posted JSON. Drops anything malformed and de-dupes ids so
+ * a bad row can't take down the whole sheet.
+ */
+export function normalizeParties(raw: unknown): CompParty[] {
+  const parsed = compPartiesSchema.safeParse(raw);
+  if (!parsed.success) return [];
+  const seen = new Set<string>();
+  const fresh = (id: string) => {
+    let next = id;
+    while (seen.has(next)) next = newCompId();
+    seen.add(next);
+    return next;
+  };
+  return parsed.data.map((party) => ({
+    ...party,
+    id: fresh(party.id),
+    slots: party.slots.map((slot) => ({ ...slot, id: fresh(slot.id) })),
+  }));
+}
+
+export function slotIds(parties: CompParty[]): Set<string> {
+  const ids = new Set<string>();
+  for (const party of parties) for (const slot of party.slots) ids.add(slot.id);
+  return ids;
+}
+
+/** Fresh ids everywhere — used when duplicating an event's comp. */
+export function cloneParties(parties: CompParty[]): CompParty[] {
+  return parties.map((party) => ({
+    ...party,
+    id: newCompId(),
+    slots: party.slots.map((slot) => ({
+      ...slot,
+      id: newCompId(),
+      items: slot.items.map((item) => ({ ...item })),
+    })),
+  }));
+}
+
+export function albionItemImage(id: string, size = 64): string {
+  return `https://render.albiononline.com/v1/item/${encodeURIComponent(id)}.png?size=${size}`;
+}
+
+export interface CtaSignupView {
+  slotId: string;
+  userId: string;
+  albionName: string;
+}
+
+export interface CtaEventView {
+  id: string;
+  title: string;
+  startsAt: string;
+  notes: string;
+  signupsOpen: boolean;
+  parties: CompParty[];
+  signups: CtaSignupView[];
+  updatedAt: string;
+}
+
+export interface CtaEventSummary {
+  id: string;
+  title: string;
+  startsAt: string;
+  signupsOpen: boolean;
+  slotCount: number;
+  signupCount: number;
+  createdAt: string;
+}

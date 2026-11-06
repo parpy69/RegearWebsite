@@ -1,5 +1,7 @@
 import type { UserRole } from "@prisma/client";
 import type { IconName } from "@/components/ui/icon";
+import { canViewCta } from "@/lib/cta-comp";
+import { ROLES } from "@/lib/permissions";
 
 export interface NavItem {
   href: string;
@@ -33,6 +35,12 @@ export const primaryNav: NavItem[] = [
     label: "Bracket",
     icon: "trophy",
     roles: ["MEMBER", "OFFICER", "ADMIN", "OWNER"],
+  },
+  {
+    href: "/comps",
+    label: "Comps",
+    icon: "party",
+    roles: ROLES.filter(canViewCta),
   },
 ];
 

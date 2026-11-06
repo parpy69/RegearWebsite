@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import {
+  PARTY_SIZE,
+  canArrangeCta,
+  canEditCta,
+  canViewCta,
+  cloneParties,
+  newParty,
+  normalizeParties,
+  slotIds,
+} from "../src/lib/cta-comp";
+
+describe("CTA comp access", () => {
+  it("is admin-only to view for now", () => {
+    expect(canViewCta("MEMBER")).toBe(false);
+    expect(canViewCta("OFFICER")).toBe(false);
+    expect(canViewCta("ADMIN")).toBe(true);
+    expect(canViewCta("OWNER")).toBe(true);
+  });
+
+  it("only lets officers+ arrange and admins+ edit (within view)", () => {
+    expect(canArrangeCta("MEMBER")).toBe(false);
+    expect(canArrangeCta("ADMIN")).toBe(true);
+    expect(canEditCta("ADMIN")).toBe(true);
+    expect(canEditCta("OFFICER")).toBe(false);
+  });
+});
+
+describe("normalizeParties", () => {
+  it("creates a full 20-spot party", () => {
+    const party = newParty(0);
+    expect(party.name).toBe("Party 1");
+    expect(party.slots).toHaveLength(PARTY_SIZE);
+  });
+
+  it("drops malformed JSON instead of throwing", () => {
+    expect(normalizeParties(null)).toEqual([]);
+    expect(normalizeParties([{ id: "a", slots: "nope" }])).toEqual([]);
+  });
+
+  it("de-dupes slot ids so sign-ups can't collide", () => {
+    const parties = normalizeParties([
+      {
+        id: "p1",
+        name: "Party 1",
+        slots: [
+          { id: "s1", role: "TANK", label: "", notes: "", items: [] },
+          { id: "s1", role: "DPS", label: "", notes: "", items: [] },
+        ],
+      },
+    ]);
+    expect(slotIds(parties).size).toBe(2);
+  });
+
+  it("rejects item ids that aren't Albion ids", () => {
+    const bad = normalizeParties([
+      {
+        id: "p1",
+        name: "",
+        slots: [
+          {
+            id: "s1",
+            role: "HEALER",
+            items: [{ id: "javascript:alert(1)", name: "x" }],
+          },
+        ],
+      },
+    ]);
+    expect(bad).toEqual([]);
+  });
+
+  it("cloning gives fresh ids and keeps the build", () => {
+    const src = normalizeParties([
+      {
+        id: "p1",
+        name: "Frontline",
+        slots: [
+          {
+            id: "s1",
+            role: "TANK",
+            label: "Hand of Justice",
+            notes: "Engage on call",
+            items: [{ id: "T8_2H_HAMMER_AVALON", name: "Hand of Justice" }],
+          },
+        ],
+      },
+    ]);
+    const copy = cloneParties(src);
+    expect(copy[0].slots[0].id).not.toBe("s1");
+    expect(copy[0].slots[0].items).toEqual(src[0].slots[0].items);
+    expect(copy[0].slots[0].notes).toBe("Engage on call");
+  });
+});

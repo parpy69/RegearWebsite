@@ -138,6 +138,8 @@ model User {
   tallyDropNoticesCleared   TallyDropNotice[] @relation("TallyDropNoticeClearer")
   staffChatMessages         StaffChatMessage[]
   submissionEdits           SubmissionEditLog[]      @relation("SubmissionEditActor")
+  ctaEventsCreated          CtaEvent[]               @relation("CtaEventCreator")
+  ctaSignups                CtaSignup[]
 
   @@index([role])
   @@index([status])
@@ -539,6 +541,44 @@ model Tournament {
   rules     String   @default("")
   updatedAt DateTime @updatedAt
   updatedById String?
+}
+
+/**
+ * CTA mass sign-up sheet. `parties` is the comp layout JSON (parties →
+ * slots with role, label, items, notes) — see `src/lib/cta-comp.ts`.
+ */
+model CtaEvent {
+  id          String      @id @default(cuid())
+  title       String
+  /// Free text, e.g. "Sat 18:00 UTC".
+  startsAt    String      @default("")
+  notes       String      @default("") @db.Text
+  signupsOpen Boolean     @default(true)
+  parties     Json
+  createdBy   User?       @relation("CtaEventCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  signups     CtaSignup[]
+
+  @@index([createdAt])
+}
+
+/** One person per spot, one spot per person per event. */
+model CtaSignup {
+  id        String   @id @default(cuid())
+  event     CtaEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId   String
+  slotId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([eventId, slotId])
+  @@unique([eventId, userId])
+  @@index([userId])
 }
 
 /**
