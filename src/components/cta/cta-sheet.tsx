@@ -1281,7 +1281,11 @@ function SlotRow({
                 item={item}
                 size={isWeaponItem(item) ? 32 : 26}
                 zoom
-                className="min-w-4 shrink object-contain"
+                className={cn(
+                  "min-w-4 shrink object-contain",
+                  // The strip clips sideways; a centred zoom would lose its left part.
+                  i === 0 && "origin-left",
+                )}
               />
             ))}
             {slot.items.length === 0 && canEdit ? (
