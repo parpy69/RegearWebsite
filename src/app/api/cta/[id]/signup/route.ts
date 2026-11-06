@@ -22,14 +22,15 @@ const bodySchema = z
       .max(SIGNUP_NOTE_MAX)
       .transform((s) => s.replace(/\s+/g, " "))
       .optional(),
+    late: z.boolean().optional(),
   })
   .default({});
 
-/** Join the sign-up list (or change role / note). Spots are assigned by staff. */
+/** Join the sign-up list (or change role / note / late). Spots are assigned by staff. */
 export const POST = withCta<Ctx>("view", async (req, { params, session }) => {
   const { id } = await params;
   const parsed = bodySchema.safeParse(await req.json().catch(() => undefined));
-  if (!parsed.success) return jsonError(400, "Invalid role or note.");
+  if (!parsed.success) return jsonError(400, "Invalid sign-up details.");
   await signUpForCta(id, session.user.id, parsed.data, {
     ignoreClosed: canArrangeCta(session.user.role),
   });

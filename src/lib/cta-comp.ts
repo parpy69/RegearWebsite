@@ -182,6 +182,7 @@ export interface CtaSignupView {
   role: CtaRole | null;
   /** e.g. "x GA or x Siegebow"; "" = none. */
   note: string;
+  late: boolean;
 }
 
 export const SIGNUP_NOTE_MAX = 80;

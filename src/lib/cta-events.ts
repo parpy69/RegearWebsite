@@ -80,6 +80,7 @@ export async function getCtaEventView(
           userId: true,
           role: true,
           note: true,
+          late: true,
           user: { select: { albionName: true } },
         },
       },
@@ -102,6 +103,7 @@ export async function getCtaEventView(
       albionName: s.user.albionName,
       role: parseCtaRole(s.role),
       note: s.note ?? "",
+      late: s.late,
     })),
     startTime: row.startTime?.toISOString() ?? null,
     updatedAt: row.updatedAt.toISOString(),
@@ -253,7 +255,7 @@ export async function deleteCtaEvent(id: string): Promise<void> {
 export async function signUpForCta(
   eventId: string,
   userId: string,
-  fields: { role?: CtaRole | null; note?: string },
+  fields: { role?: CtaRole | null; note?: string; late?: boolean },
   opts: { ignoreClosed?: boolean } = {},
 ): Promise<void> {
   const view = await requireView(eventId);
@@ -261,7 +263,7 @@ export async function signUpForCta(
   if (view.signups.some((s) => s.userId === userId)) {
     await prisma.ctaSignup.updateMany({
       where: { eventId, userId },
-      data: { role: fields.role, note },
+      data: { role: fields.role, note, late: fields.late },
     });
     return;
   }
@@ -276,6 +278,7 @@ export async function signUpForCta(
         slotId: null,
         role: fields.role ?? null,
         note: note ?? null,
+        late: fields.late ?? false,
       },
     });
   } catch (err) {

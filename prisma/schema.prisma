@@ -592,6 +592,8 @@ model CtaSignup {
   role      String?
   /// Free text from the member, e.g. "x GA or x Siegebow".
   note      String?
+  /// Member ticked "I'll be late".
+  late      Boolean  @default(false)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
   createdAt DateTime @default(now())

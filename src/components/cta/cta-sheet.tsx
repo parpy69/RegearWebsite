@@ -13,6 +13,7 @@ import {
   LockOpen,
   Move,
   Pencil,
+  Clock,
   MessageSquareText,
   ScrollText,
   Search,
@@ -124,6 +125,8 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
   );
   const [pickRole, setPickRole] = useState<CtaRole | null>(null);
   const [pickNote, setPickNote] = useState("");
+  const [pickLate, setPickLate] = useState(false);
+  const lateCount = event.signups.filter((s) => s.late).length;
 
   const pull = useCallback(async () => {
     if (pauseRef.current) return;
@@ -170,8 +173,11 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
   }
 
   const base = `/api/cta/${event.id}`;
-  const signUp = (fields: { role?: CtaRole | null; note?: string }) =>
-    call(`${base}/signup`, { method: "POST", body: fields });
+  const signUp = (fields: {
+    role?: CtaRole | null;
+    note?: string;
+    late?: boolean;
+  }) => call(`${base}/signup`, { method: "POST", body: fields });
   const leave = () => call(`${base}/signup`, { method: "DELETE" });
   /** `toSlotId` null = back to the sign-up list. */
   const move = (userId: string, toSlotId: string | null) => {
@@ -335,6 +341,12 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
             {pool.length > 0 ? (
               <Badge tone="muted">{pool.length} waiting</Badge>
             ) : null}
+            {lateCount > 0 ? (
+              <span className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-xs font-medium text-amber-400">
+                <Clock className="h-3 w-3" />
+                {lateCount} late
+              </span>
+            ) : null}
             {CTA_ROLES.filter((r) => roleCounts[r].total > 0).map((r) => (
               <span
                 key={r}
@@ -372,6 +384,11 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                 initial={mine.note}
                 onSave={(note) => void signUp({ note })}
               />
+              <LateToggle
+                checked={mine.late}
+                disabled={busy}
+                onChange={(late) => void signUp({ late })}
+              />
               <SmallBtn disabled={busy} onClick={() => void leave()}>
                 Leave
               </SmallBtn>
@@ -390,15 +407,31 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                 onChange={(e) => setPickNote(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter")
-                    void signUp({ role: pickRole, note: pickNote });
+                    void signUp({
+                      role: pickRole,
+                      note: pickNote,
+                      late: pickLate,
+                    });
                 }}
                 placeholder="Note (e.g. x GA or x Siegebow)"
                 className="h-8 w-56 rounded-md border border-border bg-surface-raised/60 px-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
+              <LateToggle
+                checked={pickLate}
+                disabled={busy}
+                onChange={setPickLate}
+                className="h-8"
+              />
               <Button
                 size="sm"
                 loading={busy}
-                onClick={() => void signUp({ role: pickRole, note: pickNote })}
+                onClick={() =>
+                  void signUp({
+                    role: pickRole,
+                    note: pickNote,
+                    late: pickLate,
+                  })
+                }
               >
                 Sign up
               </Button>
@@ -817,6 +850,41 @@ function RolePicker({
   );
 }
 
+function LateToggle({
+  checked,
+  disabled,
+  onChange,
+  className,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (late: boolean) => void;
+  className?: string;
+}) {
+  return (
+    <label
+      className={cn(
+        "inline-flex h-6 cursor-pointer select-none items-center gap-1.5 rounded-md border px-2 text-xs transition-colors",
+        checked
+          ? "border-amber-500/50 bg-amber-500/10 text-amber-400"
+          : "border-border text-muted-foreground hover:text-foreground",
+        disabled && "cursor-default opacity-60",
+        className,
+      )}
+    >
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="h-3.5 w-3.5 accent-amber-500"
+      />
+      <Clock className="h-3.5 w-3.5" />
+      I&apos;ll be late
+    </label>
+  );
+}
+
 /** Staff-only drag handle. Members see the same chip, inert. */
 function PlayerChip({
   player,
@@ -859,6 +927,7 @@ function PlayerChip({
           player.albionName,
           player.role ? `signed up as ${CTA_ROLE_LABEL[player.role]}` : "",
           player.note ? `“${player.note}”` : "",
+          player.late ? "will be late" : "",
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -869,6 +938,14 @@ function PlayerChip({
       >
         {player.albionName}
       </span>
+      {player.late ? (
+        <Clock
+          className="h-3.5 w-3.5 shrink-0 text-amber-400"
+          aria-label="Will be late"
+        >
+          <title>Will be late</title>
+        </Clock>
+      ) : null}
       {player.note && showNoteIcon ? (
         <MessageSquareText
           className="h-3.5 w-3.5 shrink-0 text-primary/80"
