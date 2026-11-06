@@ -3,6 +3,7 @@ import {
   PARTY_SIZE,
   SIGNUP_ROLES,
   applySlotOp,
+  resolveCtaStart,
   canArrangeCta,
   signupRoleSchema,
   canEditCta,
@@ -93,6 +94,38 @@ describe("applySlotOp", () => {
 
   it("returns null for a deleted spot", () => {
     expect(applySlotOp(comp(), "gone", { op: "set", role: "DPS" })).toBeNull();
+  });
+});
+
+describe("resolveCtaStart", () => {
+  // Friday 12:00 UTC
+  const anchor = new Date("2026-11-06T12:00:00Z");
+  const at = (text: string) => resolveCtaStart(text, anchor)?.toISOString();
+
+  it("reads a bare time as UTC, today if still ahead", () => {
+    expect(at("14:00 UTC")).toBe("2026-11-06T14:00:00.000Z");
+    expect(at("14:00")).toBe("2026-11-06T14:00:00.000Z");
+    expect(at("2pm")).toBe("2026-11-06T14:00:00.000Z");
+    expect(at("2:30 PM GMT")).toBe("2026-11-06T14:30:00.000Z");
+  });
+
+  it("keeps a just-started time today, otherwise rolls to tomorrow", () => {
+    expect(at("11:50 UTC")).toBe("2026-11-06T11:50:00.000Z");
+    expect(at("10:00 UTC")).toBe("2026-11-07T10:00:00.000Z");
+  });
+
+  it("handles weekdays, tomorrow, offsets and explicit dates", () => {
+    expect(at("Sat 18:00 UTC")).toBe("2026-11-07T18:00:00.000Z");
+    expect(at("friday 10:00")).toBe("2026-11-13T10:00:00.000Z");
+    expect(at("tomorrow 14:00")).toBe("2026-11-07T14:00:00.000Z");
+    expect(at("20:00 UTC+2")).toBe("2026-11-06T18:00:00.000Z");
+    expect(at("2026-11-20 14:00 UTC")).toBe("2026-11-20T14:00:00.000Z");
+  });
+
+  it("returns null without a usable time", () => {
+    expect(at("")).toBeUndefined();
+    expect(at("Saturday prime")).toBeUndefined();
+    expect(at("party 2 at 25:00")).toBeUndefined();
   });
 });
 

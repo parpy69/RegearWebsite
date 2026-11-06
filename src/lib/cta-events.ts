@@ -7,6 +7,7 @@ import {
   normalizeParties,
   applySlotOp,
   parseCtaRole,
+  resolveCtaStart,
   slotIds,
   type SlotOp,
   type CompParty,
@@ -43,6 +44,7 @@ export async function listCtaEvents(): Promise<CtaEventSummary[]> {
       id: true,
       title: true,
       startsAt: true,
+      startTime: true,
       signupsOpen: true,
       parties: true,
       createdAt: true,
@@ -60,6 +62,7 @@ export async function listCtaEvents(): Promise<CtaEventSummary[]> {
       signupCount: row.signups.length,
       placedCount: row.signups.filter((s) => s.slotId && live.has(s.slotId))
         .length,
+      startTime: row.startTime?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
     };
   });
@@ -100,6 +103,7 @@ export async function getCtaEventView(
       role: parseCtaRole(s.role),
       note: s.note ?? "",
     })),
+    startTime: row.startTime?.toISOString() ?? null,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -127,6 +131,7 @@ export async function createCtaEvent(
     data: {
       title: input.title,
       startsAt: input.startsAt,
+      startTime: resolveCtaStart(input.startsAt, new Date()),
       parties: toJson(parties),
       createdById,
     },
@@ -144,6 +149,8 @@ export async function duplicateCtaEvent(
     data: {
       title: `${src.title} (copy)`.slice(0, 80),
       startsAt: src.startsAt,
+      // "Sat 18:00 UTC" on a copy means the next Saturday, not the original's.
+      startTime: resolveCtaStart(src.startsAt, new Date()),
       notes: src.notes,
       parties: toJson(cloneParties(src.parties)),
       createdById,
@@ -165,12 +172,17 @@ export async function updateCtaEvent(
     baseUpdatedAt?: string;
   },
 ): Promise<void> {
-  await requireView(id);
+  const current = await requireView(id);
   const parties =
     patch.parties === undefined ? undefined : normalizeParties(patch.parties);
+  const startChanged =
+    patch.startsAt !== undefined && patch.startsAt !== current.startsAt;
   const data: Prisma.CtaEventUpdateManyMutationInput = {
     title: patch.title,
     startsAt: patch.startsAt,
+    startTime: startChanged
+      ? resolveCtaStart(patch.startsAt ?? "", new Date())
+      : undefined,
     notes: patch.notes,
     signupsOpen: patch.signupsOpen,
     parties: parties ? toJson(parties) : undefined,

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { CtaCountdown, CtaStartPreview } from "@/components/cta/cta-countdown";
 import {
   MAX_PARTIES,
   PARTY_SIZE,
@@ -104,6 +105,7 @@ export function CtaEventList({
               onChange={(e) => setStartsAt(e.target.value)}
               placeholder="Sat 18:00 UTC"
             />
+            <CtaStartPreview text={startsAt} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="cta-preset">Comp</Label>
@@ -211,6 +213,8 @@ export function CtaEventList({
                     {ev.startsAt}
                   </span>
                 ) : null}
+                <CtaCountdown startTime={ev.startTime} className="w-fit" />
+
                 <span className="mt-auto inline-flex items-center gap-1.5 text-sm text-foreground">
                   <UsersRound className="h-4 w-4 text-primary" />
                   {ev.signupCount} signed up · {ev.placedCount} / {ev.slotCount}{" "}

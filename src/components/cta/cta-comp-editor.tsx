@@ -19,6 +19,7 @@ import {
 } from "@/lib/cta-comp";
 import { ItemIcon, ItemSearch, ROLE_STYLE } from "./cta-parts";
 import { CtaPresetBar } from "./cta-preset-bar";
+import { CtaStartPreview } from "./cta-countdown";
 
 export interface CompDraft {
   title: string;
@@ -91,6 +92,7 @@ export function CtaCompEditor({ draft, onChange, occupants, disabled }: Props) {
             onChange={(e) => onChange({ ...draft, startsAt: e.target.value })}
             placeholder="Sat 18:00 UTC"
           />
+          <CtaStartPreview text={draft.startsAt} />
         </div>
         <div className="space-y-1.5 md:col-span-2">
           <Label htmlFor="cta-edit-notes" hint="Shown at the top of the sheet">

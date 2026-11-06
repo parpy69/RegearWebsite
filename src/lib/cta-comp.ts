@@ -281,6 +281,56 @@ export function applySlotOp(
   return found ? next : null;
 }
 
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+/** Setting "14:00" at 14:10 still means today's (just started) — not tomorrow. */
+const START_GRACE_MS = 15 * 60_000;
+
+/**
+ * Turn the free-text start ("14:00 UTC", "Sat 18:00 UTC", "2pm",
+ * "tomorrow 20:00 UTC+2", "2026-11-08 14:00") into the next matching moment
+ * after `anchor`. Times are UTC unless an offset is given. null = no time found.
+ */
+export function resolveCtaStart(text: string, anchor: Date): Date | null {
+  const s = text.toLowerCase();
+  const time = [...s.matchAll(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/g)].find(
+    (m) => m[2] !== undefined || m[3] !== undefined,
+  );
+  if (!time) return null;
+  let hour = Number(time[1]);
+  const minute = Number(time[2] ?? 0);
+  if (time[3] === "pm" && hour < 12) hour += 12;
+  if (time[3] === "am" && hour === 12) hour = 0;
+  if (hour > 23 || minute > 59) return null;
+
+  const offset = s.match(/\b(?:utc|gmt)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?/);
+  const offsetMin = offset
+    ? (offset[1] === "-" ? -1 : 1) *
+      (Number(offset[2]) * 60 + Number(offset[3] ?? 0))
+    : 0;
+
+  const at = (y: number, m: number, d: number) =>
+    new Date(Date.UTC(y, m, d, hour, minute) - offsetMin * 60_000);
+
+  const date = s.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (date) return at(Number(date[1]), Number(date[2]) - 1, Number(date[3]));
+
+  const earliest = anchor.getTime() - START_GRACE_MS;
+  const day = WEEKDAYS.findIndex((w) => new RegExp(`\\b${w}`).test(s));
+  const plusDays = /\btomorrow\b/.test(s) ? 1 : 0;
+  for (let i = plusDays; i < plusDays + 8; i++) {
+    const c = at(
+      anchor.getUTCFullYear(),
+      anchor.getUTCMonth(),
+      anchor.getUTCDate() + i,
+    );
+    // Weekday is matched in the CTA's own timezone, not the viewer's.
+    const localDay = new Date(c.getTime() + offsetMin * 60_000).getUTCDay();
+    if (day >= 0 && localDay !== day) continue;
+    if (c.getTime() >= earliest || plusDays) return c;
+  }
+  return null;
+}
+
 export interface CtaEventView {
   id: string;
   title: string;
@@ -289,6 +339,8 @@ export interface CtaEventView {
   signupsOpen: boolean;
   parties: CompParty[];
   signups: CtaSignupView[];
+  /** ISO moment resolved from `startsAt`; null = text had no time. */
+  startTime: string | null;
   updatedAt: string;
 }
 
@@ -308,5 +360,6 @@ export interface CtaEventSummary {
   slotCount: number;
   signupCount: number;
   placedCount: number;
+  startTime: string | null;
   createdAt: string;
 }

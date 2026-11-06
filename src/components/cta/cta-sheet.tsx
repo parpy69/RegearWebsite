@@ -42,6 +42,7 @@ import {
   type SlotOp,
 } from "@/lib/cta-comp";
 import { CtaCompEditor, type CompDraft } from "./cta-comp-editor";
+import { CtaCountdown } from "./cta-countdown";
 import { ItemIcon, ItemSearch, ROLE_STYLE } from "./cta-parts";
 
 const DRAG_MIME = "application/x-cta-player";
@@ -327,6 +328,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
             <Badge tone={event.signupsOpen ? "success" : "muted"}>
               {event.signupsOpen ? "Open" : "Closed"}
             </Badge>
+            <CtaCountdown startTime={event.startTime} />
             <Badge>
               {bySlot.size} / {totalSlots} placed
             </Badge>
