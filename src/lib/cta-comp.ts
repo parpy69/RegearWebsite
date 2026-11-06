@@ -171,6 +171,14 @@ export interface CtaEventView {
   updatedAt: string;
 }
 
+export interface CtaPresetSummary {
+  id: string;
+  name: string;
+  partyCount: number;
+  slotCount: number;
+  updatedAt: string;
+}
+
 export interface CtaEventSummary {
   id: string;
   title: string;

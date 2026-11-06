@@ -96,14 +96,17 @@ async function requireView(id: string): Promise<CtaEventView> {
 }
 
 export async function createCtaEvent(
-  input: { title: string; startsAt: string },
+  input: { title: string; startsAt: string; parties?: CompParty[] },
   createdById: string,
 ): Promise<string> {
+  const parties = input.parties?.length
+    ? cloneParties(input.parties)
+    : [newParty(0)];
   const row = await prisma.ctaEvent.create({
     data: {
       title: input.title,
       startsAt: input.startsAt,
-      parties: toJson([newParty(0)]),
+      parties: toJson(parties),
       createdById,
     },
     select: { id: true },

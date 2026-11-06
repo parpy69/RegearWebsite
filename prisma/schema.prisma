@@ -140,6 +140,7 @@ model User {
   submissionEdits           SubmissionEditLog[]      @relation("SubmissionEditActor")
   ctaEventsCreated          CtaEvent[]               @relation("CtaEventCreator")
   ctaSignups                CtaSignup[]
+  ctaPresetsCreated         CtaPreset[]              @relation("CtaPresetCreator")
 
   @@index([role])
   @@index([status])
@@ -563,6 +564,17 @@ model CtaEvent {
   signups     CtaSignup[]
 
   @@index([createdAt])
+}
+
+/** Reusable comp layouts ("Full Brawl", "ZvZ") — same JSON shape as `CtaEvent.parties`. */
+model CtaPreset {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  parties     Json
+  createdBy   User?    @relation("CtaPresetCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 /** One person per spot, one spot per person per event. */

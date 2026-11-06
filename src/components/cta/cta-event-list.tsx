@@ -3,24 +3,45 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, UsersRound } from "lucide-react";
+import { Plus, Trash2, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import type { CtaEventSummary } from "@/lib/cta-comp";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import type { CtaEventSummary, CtaPresetSummary } from "@/lib/cta-comp";
 
 export function CtaEventList({
   events,
+  presets: initialPresets,
   canEdit,
 }: {
   events: CtaEventSummary[];
+  presets: CtaPresetSummary[];
   canEdit: boolean;
 }) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [title, setTitle] = useState("");
   const [startsAt, setStartsAt] = useState("");
+  const [presets, setPresets] = useState(initialPresets);
+  const [presetId, setPresetId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const deletePreset = (preset: CtaPresetSummary) =>
+    confirm.ask({
+      title: `Delete "${preset.name}"?`,
+      message: "CTAs already made from it keep their comp.",
+      confirmLabel: "Delete",
+      onConfirm: async () => {
+        const res = await fetch(`/api/cta/presets/${preset.id}`, { method: "DELETE" });
+        const body = await res.json().catch(() => ({}));
+        if (res.ok && body.presets) {
+          setPresets(body.presets);
+          if (presetId === preset.id) setPresetId("");
+        }
+      },
+    });
 
   async function onCreate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -30,7 +51,7 @@ export function CtaEventList({
     const res = await fetch("/api/cta", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title, startsAt }),
+      body: JSON.stringify({ title, startsAt, presetId: presetId || undefined }),
     });
     const body = await res.json().catch(() => ({}));
     setBusy(false);
@@ -46,7 +67,7 @@ export function CtaEventList({
       {canEdit ? (
         <form
           onSubmit={onCreate}
-          className="surface-panel grid gap-3 p-5 md:grid-cols-[1fr_16rem_auto] md:items-end"
+          className="surface-panel grid gap-3 p-5 md:grid-cols-[1fr_14rem_14rem_auto] md:items-end"
         >
           <div className="space-y-1.5">
             <Label htmlFor="cta-title">New CTA</Label>
@@ -70,14 +91,68 @@ export function CtaEventList({
               placeholder="Sat 18:00 UTC"
             />
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="cta-preset">Comp</Label>
+            <select
+              id="cta-preset"
+              value={presetId}
+              onChange={(e) => setPresetId(e.target.value)}
+              className="h-10 w-full rounded-md border border-input bg-surface/70 px-3 text-sm text-foreground"
+            >
+              <option value="">Blank (1 party)</option>
+              {presets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <Button type="submit" loading={busy} disabled={!title.trim()}>
             <Plus className="h-4 w-4" />
             Create
           </Button>
           {error ? (
-            <p className="text-sm text-destructive md:col-span-3">{error}</p>
+            <p className="text-sm text-destructive md:col-span-4">{error}</p>
           ) : null}
         </form>
+      ) : null}
+
+      {canEdit ? (
+        <div className="surface-panel space-y-3 p-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-lg font-semibold text-foreground">Presets</h2>
+            <span className="text-xs text-muted-foreground">
+              Save one from any CTA via Edit comp → Save as preset
+            </span>
+          </div>
+          {presets.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No presets yet. Build a comp (e.g. Full Brawl, ZvZ) and save it.
+            </p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {presets.map((p) => (
+                <li
+                  key={p.id}
+                  className="flex items-center gap-2 rounded-md border border-border bg-surface/50 py-1 pl-3 pr-1 text-sm"
+                >
+                  <span className="font-medium text-foreground">{p.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {p.partyCount} {p.partyCount === 1 ? "party" : "parties"} · {p.slotCount} spots
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${p.name}`}
+                    onClick={() => deletePreset(p)}
+                    className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       ) : null}
 
       {events.length === 0 ? (
@@ -112,6 +187,7 @@ export function CtaEventList({
           ))}
         </ul>
       )}
+      {confirm.dialog}
     </div>
   );
 }

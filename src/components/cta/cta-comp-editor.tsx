@@ -17,6 +17,7 @@ import {
   type CtaRole,
 } from "@/lib/cta-comp";
 import { ItemIcon, ItemSearch, ROLE_STYLE } from "./cta-parts";
+import { CtaPresetBar } from "./cta-preset-bar";
 
 export interface CompDraft {
   title: string;
@@ -61,6 +62,11 @@ export function CtaCompEditor({ draft, onChange, occupants, disabled }: Props) {
 
   return (
     <div className="space-y-6">
+      <CtaPresetBar
+        parties={draft.parties}
+        onLoad={(parties) => onChange({ ...draft, parties })}
+        disabled={disabled}
+      />
       <div className="surface-panel grid gap-4 p-5 md:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="cta-edit-title">Title</Label>
