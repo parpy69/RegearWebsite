@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/api";
 import { withCta } from "@/lib/cta-api";
-import { canArrangeCta, ctaRoleSchema } from "@/lib/cta-comp";
+import { canArrangeCta, signupRoleSchema } from "@/lib/cta-comp";
 import { getCtaEventView, leaveCta, signUpForCta } from "@/lib/cta-events";
 
 export const runtime = "nodejs";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
 const bodySchema = z
-  .object({ role: ctaRoleSchema.nullable().default(null) })
+  .object({ role: signupRoleSchema.nullable().default(null) })
   .default({ role: null });
 
 /** Join the sign-up list (or change preferred role). Spots are assigned by staff. */

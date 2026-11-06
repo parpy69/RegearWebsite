@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   PARTY_SIZE,
+  SIGNUP_ROLES,
   canArrangeCta,
+  signupRoleSchema,
   canEditCta,
   canViewCta,
   cloneParties,
@@ -24,6 +26,14 @@ describe("sortBuild", () => {
       "Soldier Helmet",
       "Martlock Cape",
     ]);
+  });
+});
+
+describe("signupRoleSchema", () => {
+  it("rejects Caller — staff assign it", () => {
+    expect(signupRoleSchema.safeParse("CALLER").success).toBe(false);
+    expect(signupRoleSchema.safeParse("TANK").success).toBe(true);
+    expect(SIGNUP_ROLES).not.toContain("CALLER");
   });
 });
 

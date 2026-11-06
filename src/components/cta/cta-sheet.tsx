@@ -26,6 +26,7 @@ import {
   CTA_ROLES,
   CTA_ROLE_LABEL,
   MAX_SLOT_ITEMS,
+  SIGNUP_ROLES,
   isWeaponItem,
   parseCtaRole,
   slotIds,
@@ -588,7 +589,7 @@ function RolePicker({
       <option value="" className="bg-surface-raised text-foreground">
         Any role
       </option>
-      {CTA_ROLES.map((role) => (
+      {SIGNUP_ROLES.map((role) => (
         <option
           key={role}
           value={role}
@@ -827,7 +828,7 @@ function SignupPool({
 }
 
 type PoolFilter = "ALL" | "ANY" | CtaRole;
-const POOL_FILTERS: PoolFilter[] = ["ALL", ...CTA_ROLES, "ANY"];
+const POOL_FILTERS: PoolFilter[] = ["ALL", ...SIGNUP_ROLES, "ANY"];
 const ROLE_ORDER = new Map<CtaRole | null, number>(
   [...CTA_ROLES, null].map((r, i) => [r, i]),
 );

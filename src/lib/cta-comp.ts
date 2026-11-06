@@ -184,6 +184,14 @@ export interface CtaSignupView {
 
 export const ctaRoleSchema = z.enum(CTA_ROLES);
 
+/** Caller spots are assigned by staff, never picked at sign-up. */
+export const SIGNUP_ROLES = CTA_ROLES.filter(
+  (r): r is Exclude<CtaRole, "CALLER"> => r !== "CALLER",
+);
+export const signupRoleSchema = z.enum(
+  SIGNUP_ROLES as [Exclude<CtaRole, "CALLER">, ...Exclude<CtaRole, "CALLER">[]],
+);
+
 const WEAPON_ID = /^T\d+_(MAIN|2H)_/;
 
 export function isWeaponItem(item: CompItem): boolean {
