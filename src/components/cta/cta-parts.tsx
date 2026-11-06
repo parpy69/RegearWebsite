@@ -67,13 +67,15 @@ interface ItemIconProps {
   item: CompItem;
   size?: number;
   className?: string;
+  /** Magnify on hover — for the small icons in sheet rows. */
+  zoom?: boolean;
 }
 
 export function ItemIcon(props: ItemIconProps) {
   return <ItemIconImage key={props.item.id} {...props} />;
 }
 
-function ItemIconImage({ item, size = 40, className }: ItemIconProps) {
+function ItemIconImage({ item, size = 40, className, zoom }: ItemIconProps) {
   const [source, setSource] = useState<"local" | "render" | "none">("local");
 
   if (source === "none") {
@@ -114,7 +116,12 @@ function ItemIconImage({ item, size = 40, className }: ItemIconProps) {
       height={size}
       loading="lazy"
       onError={() => setSource((s) => (s === "local" ? "render" : "none"))}
-      className={cn("shrink-0 rounded bg-surface/60", className)}
+      className={cn(
+        "shrink-0 rounded bg-surface/60",
+        zoom &&
+          "relative transition-transform duration-150 hover:z-20 hover:scale-[2.5] hover:bg-surface-raised hover:shadow-xl hover:ring-1 hover:ring-border",
+        className,
+      )}
     />
   );
 }

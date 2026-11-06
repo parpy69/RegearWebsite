@@ -498,7 +498,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                   return (
                     <section
                       key={party.id}
-                      className="surface-panel overflow-hidden"
+                      className="surface-panel [&_li:last-child]:rounded-bl-lg"
                     >
                       <h2 className="flex items-baseline gap-2 border-b border-border px-3 py-1.5 font-display text-sm font-semibold text-foreground">
                         {party.name || `Party ${partyIndex + 1}`}
@@ -956,7 +956,7 @@ function SlotRow({
         dropActive && "bg-primary/15",
       )}
     >
-      <div className="flex h-7 items-center gap-1.5 px-2">
+      <div className="flex h-9 items-center gap-1.5 px-2">
         <span className="flex w-8 shrink-0 items-center justify-end gap-0.5 text-[0.7rem] font-semibold tabular-nums text-muted-foreground">
           {isLeader ? (
             <Crown
@@ -1001,13 +1001,14 @@ function SlotRow({
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           title={slot.items.map((i) => i.name).join(" · ") || undefined}
-          className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-left disabled:cursor-default"
+          className="flex min-w-0 flex-1 items-center gap-1 text-left disabled:cursor-default"
         >
           {slot.items.map((item, i) => (
             <ItemIcon
               key={`${item.id}-${i}`}
               item={item}
-              size={isWeaponItem(item) ? 24 : 18}
+              size={isWeaponItem(item) ? 32 : 26}
+              zoom
             />
           ))}
           {weapon ? (
@@ -1130,7 +1131,7 @@ function SlotDetails({
             key={`${item.id}-${i}`}
             className="group relative flex items-center gap-1.5 rounded border border-border bg-surface-raised/60 py-0.5 pl-0.5 pr-2"
           >
-            <ItemIcon item={item} size={32} />
+            <ItemIcon item={item} size={48} />
             <span className="text-xs text-foreground">{item.name}</span>
             {canEdit ? (
               <button
