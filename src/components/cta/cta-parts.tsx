@@ -21,8 +21,8 @@ export const ROLE_STYLE: Record<CtaRole, { chip: string; edge: string }> = {
     edge: "border-l-emerald-500",
   },
   SUPPORT: {
-    chip: "bg-violet-500/15 text-violet-400 border-violet-500/40",
-    edge: "border-l-violet-500",
+    chip: "bg-yellow-400/15 text-yellow-400 border-yellow-400/40",
+    edge: "border-l-yellow-400",
   },
   DPS: {
     chip: "bg-rose-500/15 text-rose-400 border-rose-500/40",
