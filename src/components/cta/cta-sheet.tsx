@@ -322,7 +322,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
               All CTAs
             </Link>
             {event.startsAt ? (
-              <span className="font-semibold uppercase tracking-[0.2em] text-primary/80">
+              <span className="font-bold uppercase tracking-[0.2em] text-primary">
                 {event.startsAt}
               </span>
             ) : null}

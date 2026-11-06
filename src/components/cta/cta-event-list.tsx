@@ -220,7 +220,7 @@ export function CtaEventList({
                   </Badge>
                 </div>
                 {ev.startsAt ? (
-                  <span className="text-sm text-muted-foreground">
+                  <span className="text-sm font-semibold text-foreground">
                     {ev.startsAt}
                   </span>
                 ) : null}
