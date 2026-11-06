@@ -102,7 +102,9 @@ export const compPartySchema = z.object({
 export const compPartiesSchema = z.array(compPartySchema).max(MAX_PARTIES);
 
 export function newCompId(): string {
-  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  return (
+    Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
+  );
 }
 
 export function newSlot(role: CtaRole = "DPS"): CompSlot {
@@ -166,6 +168,15 @@ export interface CtaSignupView {
   slotId: string | null;
   userId: string;
   albionName: string;
+  /** Preferred role picked at sign-up; null = any. */
+  role: CtaRole | null;
+}
+
+export const ctaRoleSchema = z.enum(CTA_ROLES);
+
+export function parseCtaRole(value: unknown): CtaRole | null {
+  const parsed = ctaRoleSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 export interface CtaEventView {

@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import {
   CTA_ROLES,
   CTA_ROLE_LABEL,
+  parseCtaRole,
   slotIds,
   type CompSlot,
   type CtaEventView,
@@ -90,6 +91,15 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
     return counts;
   }, [event.parties, bySlot]);
 
+  const openByRole = useMemo(
+    () =>
+      Object.fromEntries(
+        CTA_ROLES.map((r) => [r, roleCounts[r].total - roleCounts[r].filled]),
+      ) as Record<CtaRole, number>,
+    [roleCounts],
+  );
+  const [pickRole, setPickRole] = useState<CtaRole | null>(null);
+
   const pull = useCallback(async () => {
     if (pauseRef.current) return;
     try {
@@ -130,7 +140,8 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
   }
 
   const base = `/api/cta/${event.id}`;
-  const signUp = () => call(`${base}/signup`, { method: "POST" });
+  const signUp = (role: CtaRole | null) =>
+    call(`${base}/signup`, { method: "POST", body: { role } });
   const leave = () => call(`${base}/signup`, { method: "DELETE" });
   /** `toSlotId` null = back to the sign-up list. */
   const move = (userId: string, toSlotId: string | null) => {
@@ -273,8 +284,11 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
               {event.signupsOpen ? "Open" : "Closed"}
             </Badge>
             <Badge>
-              {event.signups.length} / {totalSlots}
+              {bySlot.size} / {totalSlots} placed
             </Badge>
+            {pool.length > 0 ? (
+              <Badge tone="muted">{pool.length} waiting</Badge>
+            ) : null}
             {CTA_ROLES.filter((r) => roleCounts[r].total > 0).map((r) => (
               <span
                 key={r}
@@ -302,14 +316,31 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
               ) : (
                 "Signed up · waiting to be placed"
               )}
+              <RolePicker
+                value={mine.role}
+                disabled={busy}
+                onChange={(role) => void signUp(role)}
+              />
               <SmallBtn disabled={busy} onClick={() => void leave()}>
                 Leave
               </SmallBtn>
             </span>
           ) : event.signupsOpen || canArrange ? (
-            <Button size="sm" loading={busy} onClick={() => void signUp()}>
-              Sign up
-            </Button>
+            <span className="inline-flex items-center gap-1.5">
+              <RolePicker
+                value={pickRole}
+                disabled={busy}
+                onChange={setPickRole}
+                className="h-8 text-xs"
+              />
+              <Button
+                size="sm"
+                loading={busy}
+                onClick={() => void signUp(pickRole)}
+              >
+                Sign up
+              </Button>
+            </span>
           ) : (
             <span className="text-xs text-muted-foreground">
               Sign-ups are closed
@@ -431,6 +462,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
 
           <SignupPool
             pool={pool}
+            openByRole={openByRole}
             meId={me.id}
             canArrange={canArrange}
             busy={busy}
@@ -512,12 +544,54 @@ interface DropProps {
   onDrop: (e: React.DragEvent) => void;
 }
 
+function RolePicker({
+  value,
+  onChange,
+  disabled,
+  className,
+}: {
+  value: CtaRole | null;
+  onChange: (role: CtaRole | null) => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <select
+      value={value ?? ""}
+      disabled={disabled}
+      onChange={(e) => onChange(parseCtaRole(e.target.value))}
+      aria-label="Preferred role"
+      className={cn(
+        "h-6 cursor-pointer rounded border px-1 text-[0.7rem] font-semibold",
+        value
+          ? ROLE_STYLE[value].chip
+          : "border-border bg-surface-raised text-foreground",
+        className,
+      )}
+    >
+      <option value="" className="bg-surface-raised text-foreground">
+        Any role
+      </option>
+      {CTA_ROLES.map((role) => (
+        <option
+          key={role}
+          value={role}
+          className="bg-surface-raised text-foreground"
+        >
+          {CTA_ROLE_LABEL[role]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 /** Staff-only drag handle. Members see the same chip, inert. */
 function PlayerChip({
   player,
   meId,
   canArrange,
   moving,
+  slotRole,
   className,
   children,
 }: {
@@ -525,10 +599,14 @@ function PlayerChip({
   meId: string;
   canArrange: boolean;
   moving: string | null;
+  /** Spot the player sits in; flags them when it's not their preferred role. */
+  slotRole?: CtaRole;
   className?: string;
   children?: React.ReactNode;
 }) {
   const isMe = player.userId === meId;
+  const offRole =
+    slotRole && player.role && player.role !== slotRole ? player.role : null;
   return (
     <div
       draggable={canArrange}
@@ -554,6 +632,17 @@ function PlayerChip({
       >
         {player.albionName}
       </span>
+      {offRole ? (
+        <span
+          title={`Signed up as ${CTA_ROLE_LABEL[offRole]}`}
+          className={cn(
+            "shrink-0 rounded border px-1 text-[0.55rem] font-bold uppercase",
+            ROLE_STYLE[offRole].chip,
+          )}
+        >
+          {CTA_ROLE_LABEL[offRole].slice(0, 4)}
+        </span>
+      ) : null}
       {children}
     </div>
   );
@@ -591,6 +680,7 @@ function IconAction({
 
 function SignupPool({
   pool,
+  openByRole,
   meId,
   canArrange,
   busy,
@@ -601,6 +691,7 @@ function SignupPool({
   onRemove,
 }: {
   pool: CtaSignupView[];
+  openByRole: Record<CtaRole, number>;
   meId: string;
   canArrange: boolean;
   busy: boolean;
@@ -632,40 +723,96 @@ function SignupPool({
       {pool.length === 0 ? (
         <p className="text-xs text-muted-foreground">Nobody waiting.</p>
       ) : (
-        <ul className="flex flex-wrap gap-1.5">
-          {pool.map((p) => (
-            <li key={p.userId} className="w-40">
-              <PlayerChip
-                player={p}
-                meId={meId}
-                canArrange={canArrange}
-                moving={moving}
-              >
-                {canArrange && !moving ? (
-                  <>
-                    <IconAction
-                      label={`Place ${p.albionName}`}
-                      disabled={busy}
-                      onClick={() => onStartMove(p.userId)}
-                    >
-                      <Move className="h-3.5 w-3.5" />
-                    </IconAction>
-                    <IconAction
-                      label={`Remove ${p.albionName} from this CTA`}
-                      disabled={busy}
-                      danger
-                      onClick={() => onRemove(p)}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </IconAction>
-                  </>
-                ) : null}
-              </PlayerChip>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-1.5">
+          {POOL_GROUPS.map((role) => {
+            const group = pool.filter((p) => p.role === role);
+            if (group.length === 0) return null;
+            return (
+              <div key={role ?? "any"} className="flex items-start gap-2">
+                <div className="flex w-28 shrink-0 items-center gap-1 pt-0.5">
+                  {role ? (
+                    <RoleChip role={role} className="px-1 py-0 text-[0.6rem]" />
+                  ) : (
+                    <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Any role
+                    </span>
+                  )}
+                  <span className="text-[0.65rem] tabular-nums text-muted-foreground">
+                    {group.length}
+                    {role ? ` · ${openByRole[role]} open` : ""}
+                  </span>
+                </div>
+                <ul className="flex flex-1 flex-wrap gap-1.5">
+                  {group.map((p) => (
+                    <PoolEntry
+                      key={p.userId}
+                      player={p}
+                      meId={meId}
+                      canArrange={canArrange}
+                      busy={busy}
+                      moving={moving}
+                      onStartMove={onStartMove}
+                      onRemove={onRemove}
+                    />
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
       )}
     </section>
+  );
+}
+
+const POOL_GROUPS: (CtaRole | null)[] = [...CTA_ROLES, null];
+
+function PoolEntry({
+  player: p,
+  meId,
+  canArrange,
+  busy,
+  moving,
+  onStartMove,
+  onRemove,
+}: {
+  player: CtaSignupView;
+  meId: string;
+  canArrange: boolean;
+  busy: boolean;
+  moving: string | null;
+  onStartMove: (userId: string) => void;
+  onRemove: (player: CtaSignupView) => void;
+}) {
+  return (
+    <li className="w-40">
+      <PlayerChip
+        player={p}
+        meId={meId}
+        canArrange={canArrange}
+        moving={moving}
+      >
+        {canArrange && !moving ? (
+          <>
+            <IconAction
+              label={`Place ${p.albionName}`}
+              disabled={busy}
+              onClick={() => onStartMove(p.userId)}
+            >
+              <Move className="h-3.5 w-3.5" />
+            </IconAction>
+            <IconAction
+              label={`Remove ${p.albionName} from this CTA`}
+              disabled={busy}
+              danger
+              onClick={() => onRemove(p)}
+            >
+              <X className="h-3.5 w-3.5" />
+            </IconAction>
+          </>
+        ) : null}
+      </PlayerChip>
+    </li>
   );
 }
 
@@ -787,6 +934,7 @@ function SlotRow({
               meId={meId}
               canArrange={canArrange}
               moving={moving}
+              slotRole={slot.role}
               className="w-full"
             >
               {isMoveTarget ? (

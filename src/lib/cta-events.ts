@@ -5,8 +5,10 @@ import {
   cloneParties,
   newParty,
   normalizeParties,
+  parseCtaRole,
   slotIds,
   type CompParty,
+  type CtaRole,
   type CtaEventSummary,
   type CtaEventView,
 } from "@/lib/cta-comp";
@@ -71,6 +73,7 @@ export async function getCtaEventView(
         select: {
           slotId: true,
           userId: true,
+          role: true,
           user: { select: { albionName: true } },
         },
       },
@@ -91,6 +94,7 @@ export async function getCtaEventView(
       slotId: s.slotId && live.has(s.slotId) ? s.slotId : null,
       userId: s.userId,
       albionName: s.user.albionName,
+      role: parseCtaRole(s.role),
     })),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -184,19 +188,31 @@ export async function deleteCtaEvent(id: string): Promise<void> {
   await prisma.ctaEvent.delete({ where: { id } });
 }
 
-/** Join the sign-up list. Staff place people into spots afterwards. */
+/**
+ * Join the sign-up list, or change your preferred role if already on it.
+ * Staff place people into spots afterwards.
+ */
 export async function signUpForCta(
   eventId: string,
   userId: string,
+  role: CtaRole | null,
   opts: { ignoreClosed?: boolean } = {},
 ): Promise<void> {
   const view = await requireView(eventId);
-  if (view.signups.some((s) => s.userId === userId)) return;
+  if (view.signups.some((s) => s.userId === userId)) {
+    await prisma.ctaSignup.updateMany({
+      where: { eventId, userId },
+      data: { role },
+    });
+    return;
+  }
   if (!view.signupsOpen && !opts.ignoreClosed) {
     throw new CtaError(403, "Sign-ups are closed for this CTA.");
   }
   try {
-    await prisma.ctaSignup.create({ data: { eventId, userId, slotId: null } });
+    await prisma.ctaSignup.create({
+      data: { eventId, userId, slotId: null, role },
+    });
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
   }

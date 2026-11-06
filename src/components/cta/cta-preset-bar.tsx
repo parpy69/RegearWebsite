@@ -43,15 +43,23 @@ export function CtaPresetBar({ parties, onLoad, disabled }: Props) {
       confirmLabel: "Load preset",
       tone: "primary",
       onConfirm: async () => {
-        const res = await fetch(`/api/cta/presets/${preset.id}`, { cache: "no-store" });
+        const res = await fetch(`/api/cta/presets/${preset.id}`, {
+          cache: "no-store",
+        });
         const body = await res.json().catch(() => ({}));
         if (!res.ok || !body.parties) {
-          setNote({ ok: false, text: body?.error?.message ?? "Could not load preset." });
+          setNote({
+            ok: false,
+            text: body?.error?.message ?? "Could not load preset.",
+          });
           return;
         }
         onLoad(cloneParties(body.parties as CompParty[]));
         setName(preset.name);
-        setNote({ ok: true, text: `Loaded ${preset.name}. Save comp to apply.` });
+        setNote({
+          ok: true,
+          text: `Loaded ${preset.name}. Save comp to apply.`,
+        });
       },
     });
   };
@@ -69,17 +77,23 @@ export function CtaPresetBar({ parties, onLoad, disabled }: Props) {
       const body = await res.json().catch(() => ({}));
       setBusy(false);
       if (!res.ok) {
-        setNote({ ok: false, text: body?.error?.message ?? "Could not save preset." });
+        setNote({
+          ok: false,
+          text: body?.error?.message ?? "Could not save preset.",
+        });
         return;
       }
       setPresets(body.presets ?? presets);
       setNote({ ok: true, text: `Saved preset "${trimmed}".` });
     };
-    const exists = presets?.some((p) => p.name.toLowerCase() === trimmed.toLowerCase());
+    const exists = presets?.some(
+      (p) => p.name.toLowerCase() === trimmed.toLowerCase(),
+    );
     if (!exists) return run();
     confirm.ask({
       title: `Overwrite "${trimmed}"?`,
-      message: "The preset gets this draft's parties. Existing CTAs aren't changed.",
+      message:
+        "The preset gets this draft's parties. Existing CTAs aren't changed.",
       confirmLabel: "Overwrite",
       tone: "primary",
       onConfirm: run,
@@ -101,7 +115,11 @@ export function CtaPresetBar({ parties, onLoad, disabled }: Props) {
           className="h-9 rounded-md border border-input bg-surface/70 px-2 text-sm text-foreground"
         >
           <option value="">
-            {presets === null ? "Loading…" : presets.length ? "Pick a preset" : "No presets yet"}
+            {presets === null
+              ? "Loading…"
+              : presets.length
+                ? "Pick a preset"
+                : "No presets yet"}
           </option>
           {presets?.map((p) => (
             <option key={p.id} value={p.id}>
@@ -109,7 +127,12 @@ export function CtaPresetBar({ parties, onLoad, disabled }: Props) {
             </option>
           ))}
         </select>
-        <Button size="sm" variant="secondary" disabled={off || !loadId} onClick={load}>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={off || !loadId}
+          onClick={load}
+        >
           <Download className="h-3.5 w-3.5" />
           Load
         </Button>
@@ -134,7 +157,13 @@ export function CtaPresetBar({ parties, onLoad, disabled }: Props) {
         </Button>
       </div>
       {note ? (
-        <p className={note.ok ? "w-full text-xs text-success" : "w-full text-xs text-destructive"}>
+        <p
+          className={
+            note.ok
+              ? "w-full text-xs text-success"
+              : "w-full text-xs text-destructive"
+          }
+        >
           {note.text}
         </p>
       ) : null}

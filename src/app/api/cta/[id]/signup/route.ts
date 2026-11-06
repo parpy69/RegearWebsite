@@ -1,6 +1,7 @@
-import { jsonOk } from "@/lib/api";
+import { z } from "zod";
+import { jsonError, jsonOk } from "@/lib/api";
 import { withCta } from "@/lib/cta-api";
-import { canArrangeCta } from "@/lib/cta-comp";
+import { canArrangeCta, ctaRoleSchema } from "@/lib/cta-comp";
 import { getCtaEventView, leaveCta, signUpForCta } from "@/lib/cta-events";
 
 export const runtime = "nodejs";
@@ -8,18 +9,27 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Join the sign-up list. Spots are assigned by staff. */
-export const POST = withCta<Ctx>("view", async (_req, { params, session }) => {
+const bodySchema = z
+  .object({ role: ctaRoleSchema.nullable().default(null) })
+  .default({ role: null });
+
+/** Join the sign-up list (or change preferred role). Spots are assigned by staff. */
+export const POST = withCta<Ctx>("view", async (req, { params, session }) => {
   const { id } = await params;
-  await signUpForCta(id, session.user.id, {
+  const parsed = bodySchema.safeParse(await req.json().catch(() => undefined));
+  if (!parsed.success) return jsonError(400, "Invalid role.");
+  await signUpForCta(id, session.user.id, parsed.data.role, {
     ignoreClosed: canArrangeCta(session.user.role),
   });
   return jsonOk({ event: await getCtaEventView(id) });
 });
 
 /** Leave the CTA (list or spot). */
-export const DELETE = withCta<Ctx>("view", async (_req, { params, session }) => {
-  const { id } = await params;
-  await leaveCta(id, session.user.id);
-  return jsonOk({ event: await getCtaEventView(id) });
-});
+export const DELETE = withCta<Ctx>(
+  "view",
+  async (_req, { params, session }) => {
+    const { id } = await params;
+    await leaveCta(id, session.user.id);
+    return jsonOk({ event: await getCtaEventView(id) });
+  },
+);

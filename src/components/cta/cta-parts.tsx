@@ -34,7 +34,13 @@ export const ROLE_STYLE: Record<CtaRole, { chip: string; edge: string }> = {
   },
 };
 
-export function RoleChip({ role, className }: { role: CtaRole; className?: string }) {
+export function RoleChip({
+  role,
+  className,
+}: {
+  role: CtaRole;
+  className?: string;
+}) {
   return (
     <span
       className={cn(
@@ -138,9 +144,13 @@ export function ItemSearch({
       {open && query.trim().length >= 2 ? (
         <ul className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-md border border-border bg-surface-raised shadow-xl">
           {!catalog ? (
-            <li className="px-3 py-2 text-xs text-muted-foreground">Loading…</li>
+            <li className="px-3 py-2 text-xs text-muted-foreground">
+              Loading…
+            </li>
           ) : results.length === 0 ? (
-            <li className="px-3 py-2 text-xs text-muted-foreground">No match</li>
+            <li className="px-3 py-2 text-xs text-muted-foreground">
+              No match
+            </li>
           ) : (
             results.map((item) => (
               <li key={item.id}>

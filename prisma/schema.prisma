@@ -586,6 +586,8 @@ model CtaSignup {
   event     CtaEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
   eventId   String
   slotId    String?
+  /// Preferred CtaRole (TANK, HEALER, ...); null = any.
+  role      String?
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
   createdAt DateTime @default(now())

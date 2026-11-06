@@ -7,8 +7,19 @@ import {
   cloneParties,
   newParty,
   normalizeParties,
+  parseCtaRole,
   slotIds,
 } from "../src/lib/cta-comp";
+
+describe("parseCtaRole", () => {
+  it("accepts known roles and maps anything else to any (null)", () => {
+    expect(parseCtaRole("HEALER")).toBe("HEALER");
+    expect(parseCtaRole("BATTLEMOUNT")).toBe("BATTLEMOUNT");
+    expect(parseCtaRole("")).toBeNull();
+    expect(parseCtaRole("healer")).toBeNull();
+    expect(parseCtaRole(null)).toBeNull();
+  });
+});
 
 describe("CTA comp access", () => {
   it("is admin-only to view for now", () => {
