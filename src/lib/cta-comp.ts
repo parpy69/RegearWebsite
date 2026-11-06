@@ -180,7 +180,11 @@ export interface CtaSignupView {
   albionName: string;
   /** Preferred role picked at sign-up; null = any. */
   role: CtaRole | null;
+  /** e.g. "x GA or x Siegebow"; "" = none. */
+  note: string;
 }
+
+export const SIGNUP_NOTE_MAX = 80;
 
 export const ctaRoleSchema = z.enum(CTA_ROLES);
 

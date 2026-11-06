@@ -76,6 +76,7 @@ export async function getCtaEventView(
           slotId: true,
           userId: true,
           role: true,
+          note: true,
           user: { select: { albionName: true } },
         },
       },
@@ -97,6 +98,7 @@ export async function getCtaEventView(
       userId: s.userId,
       albionName: s.user.albionName,
       role: parseCtaRole(s.role),
+      note: s.note ?? "",
     })),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -233,20 +235,21 @@ export async function deleteCtaEvent(id: string): Promise<void> {
 }
 
 /**
- * Join the sign-up list, or change your preferred role if already on it.
- * Staff place people into spots afterwards.
+ * Join the sign-up list, or update your role / note if already on it
+ * (undefined fields are left alone). Staff place people into spots afterwards.
  */
 export async function signUpForCta(
   eventId: string,
   userId: string,
-  role: CtaRole | null,
+  fields: { role?: CtaRole | null; note?: string },
   opts: { ignoreClosed?: boolean } = {},
 ): Promise<void> {
   const view = await requireView(eventId);
+  const note = fields.note === undefined ? undefined : fields.note || null;
   if (view.signups.some((s) => s.userId === userId)) {
     await prisma.ctaSignup.updateMany({
       where: { eventId, userId },
-      data: { role },
+      data: { role: fields.role, note },
     });
     return;
   }
@@ -255,7 +258,13 @@ export async function signUpForCta(
   }
   try {
     await prisma.ctaSignup.create({
-      data: { eventId, userId, slotId: null, role },
+      data: {
+        eventId,
+        userId,
+        slotId: null,
+        role: fields.role ?? null,
+        note: note ?? null,
+      },
     });
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;

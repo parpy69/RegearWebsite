@@ -13,6 +13,7 @@ import {
   LockOpen,
   Move,
   Pencil,
+  MessageSquareText,
   ScrollText,
   Search,
   Trash2,
@@ -27,6 +28,7 @@ import {
   CTA_ROLES,
   CTA_ROLE_LABEL,
   MAX_SLOT_ITEMS,
+  SIGNUP_NOTE_MAX,
   SIGNUP_ROLES,
   applySlotOp,
   isWeaponItem,
@@ -120,6 +122,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
     [roleCounts],
   );
   const [pickRole, setPickRole] = useState<CtaRole | null>(null);
+  const [pickNote, setPickNote] = useState("");
 
   const pull = useCallback(async () => {
     if (pauseRef.current) return;
@@ -166,8 +169,8 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
   }
 
   const base = `/api/cta/${event.id}`;
-  const signUp = (role: CtaRole | null) =>
-    call(`${base}/signup`, { method: "POST", body: { role } });
+  const signUp = (fields: { role?: CtaRole | null; note?: string }) =>
+    call(`${base}/signup`, { method: "POST", body: fields });
   const leave = () => call(`${base}/signup`, { method: "DELETE" });
   /** `toSlotId` null = back to the sign-up list. */
   const move = (userId: string, toSlotId: string | null) => {
@@ -360,7 +363,12 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
               <RolePicker
                 value={mine.role}
                 disabled={busy}
-                onChange={(role) => void signUp(role)}
+                onChange={(role) => void signUp({ role })}
+              />
+              <SignupNoteInput
+                key={mine.note}
+                initial={mine.note}
+                onSave={(note) => void signUp({ note })}
               />
               <SmallBtn disabled={busy} onClick={() => void leave()}>
                 Leave
@@ -374,10 +382,21 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                 onChange={setPickRole}
                 className="h-8 text-xs"
               />
+              <input
+                value={pickNote}
+                maxLength={SIGNUP_NOTE_MAX}
+                onChange={(e) => setPickNote(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter")
+                    void signUp({ role: pickRole, note: pickNote });
+                }}
+                placeholder="Note (e.g. x GA or x Siegebow)"
+                className="h-8 w-56 rounded-md border border-border bg-surface-raised/60 px-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              />
               <Button
                 size="sm"
                 loading={busy}
-                onClick={() => void signUp(pickRole)}
+                onClick={() => void signUp({ role: pickRole, note: pickNote })}
               >
                 Sign up
               </Button>
@@ -627,6 +646,32 @@ interface DropProps {
   onDrop: (e: React.DragEvent) => void;
 }
 
+/** Edits your own sign-up note; saves on Enter / blur. Remount (key) to resync. */
+function SignupNoteInput({
+  initial,
+  onSave,
+}: {
+  initial: string;
+  onSave: (note: string) => void;
+}) {
+  const [value, setValue] = useState(initial);
+  const save = () => {
+    if (value.trim() !== initial) onSave(value.trim());
+  };
+  return (
+    <input
+      value={value}
+      maxLength={SIGNUP_NOTE_MAX}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      placeholder="Add a note…"
+      aria-label="Your sign-up note"
+      className="h-6 w-40 rounded border border-border bg-surface-raised/60 px-1.5 text-[0.7rem] text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+    />
+  );
+}
+
 function RolePicker({
   value,
   onChange,
@@ -674,6 +719,7 @@ function PlayerChip({
   meId,
   canArrange,
   moving,
+  showNoteIcon = true,
   className,
   children,
 }: {
@@ -681,6 +727,8 @@ function PlayerChip({
   meId: string;
   canArrange: boolean;
   moving: string | null;
+  /** Off where the note is already printed (sign-up list). */
+  showNoteIcon?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) {
@@ -703,11 +751,13 @@ function PlayerChip({
         <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
       ) : null}
       <span
-        title={
-          player.role
-            ? `${player.albionName} · signed up as ${CTA_ROLE_LABEL[player.role]}`
-            : player.albionName
-        }
+        title={[
+          player.albionName,
+          player.role ? `signed up as ${CTA_ROLE_LABEL[player.role]}` : "",
+          player.note ? `“${player.note}”` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         className={cn(
           "flex-1 truncate font-medium",
           isMe ? "text-primary" : "text-foreground",
@@ -715,6 +765,14 @@ function PlayerChip({
       >
         {player.albionName}
       </span>
+      {player.note && showNoteIcon ? (
+        <MessageSquareText
+          className="h-3.5 w-3.5 shrink-0 text-primary/80"
+          aria-label={`Note: ${player.note}`}
+        >
+          <title>{player.note}</title>
+        </MessageSquareText>
+      ) : null}
       {children}
     </div>
   );
@@ -789,7 +847,9 @@ function SignupPool({
   const visible = pool.filter(
     (p) =>
       (filter === "ALL" || (p.role ?? "ANY") === filter) &&
-      (!q || p.albionName.toLowerCase().includes(q)),
+      (!q ||
+        p.albionName.toLowerCase().includes(q) ||
+        p.note.toLowerCase().includes(q)),
   );
   const tabs = POOL_FILTERS.filter(
     (f) =>
@@ -821,7 +881,7 @@ function SignupPool({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find player…"
+            placeholder="Find player or note…"
             className="h-7 w-full rounded border border-border bg-surface-raised/60 pl-6 pr-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
           />
         </div>
@@ -925,6 +985,7 @@ function PoolEntry({
         meId={meId}
         canArrange={canArrange}
         moving={moving}
+        showNoteIcon={false}
         className="border-transparent bg-transparent hover:border-border hover:bg-surface-raised/70"
       >
         {showRole && p.role ? (
@@ -957,6 +1018,17 @@ function PoolEntry({
           </>
         ) : null}
       </PlayerChip>
+      {p.note ? (
+        <p
+          title={p.note}
+          className={cn(
+            "truncate pb-0.5 pr-1 text-[0.65rem] italic text-muted-foreground",
+            canArrange ? "pl-6" : "pl-1.5",
+          )}
+        >
+          {p.note}
+        </p>
+      ) : null}
     </li>
   );
 }

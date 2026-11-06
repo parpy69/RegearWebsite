@@ -588,6 +588,8 @@ model CtaSignup {
   slotId    String?
   /// Preferred CtaRole (TANK, HEALER, ...); null = any.
   role      String?
+  /// Free text from the member, e.g. "x GA or x Siegebow".
+  note      String?
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
   createdAt DateTime @default(now())
