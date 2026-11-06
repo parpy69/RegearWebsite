@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import {
   CTA_ROLE_LABEL,
   albionItemImage,
+  albionRenderImage,
   type CompItem,
   type CtaRole,
 } from "@/lib/cta-comp";
@@ -62,30 +63,63 @@ export function RoleChip({
   );
 }
 
-export function ItemIcon({
-  item,
-  size = 40,
-  className,
-}: {
+interface ItemIconProps {
   item: CompItem;
   size?: number;
   className?: string;
-}) {
+}
+
+export function ItemIcon(props: ItemIconProps) {
+  return <ItemIconImage key={props.item.id} {...props} />;
+}
+
+function ItemIconImage({ item, size = 40, className }: ItemIconProps) {
+  const [source, setSource] = useState<"local" | "render" | "none">("local");
+
+  if (source === "none") {
+    return (
+      <span
+        title={item.name}
+        style={{
+          width: size,
+          height: size,
+          fontSize: Math.max(8, size * 0.32),
+        }}
+        className={cn(
+          "inline-flex shrink-0 items-center justify-center rounded bg-surface-raised font-bold uppercase text-muted-foreground",
+          className,
+        )}
+      >
+        {item.name
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((w) => w[0])
+          .join("")}
+      </span>
+    );
+  }
+
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={albionItemImage(item.id, size * 2)}
+      key={source}
+      src={
+        source === "local"
+          ? albionItemImage(item.id)
+          : albionRenderImage(item.id, 64)
+      }
       alt={item.name}
       title={item.name}
       width={size}
       height={size}
       loading="lazy"
+      onError={() => setSource((s) => (s === "local" ? "render" : "none"))}
       className={cn("shrink-0 rounded bg-surface/60", className)}
     />
   );
 }
 
-type CatalogItem = CompItem & { slot: string };
+type CatalogItem = CompItem & { slot: string; aliases?: string[] };
 
 let catalogPromise: Promise<CatalogItem[]> | null = null;
 
@@ -130,9 +164,11 @@ export function ItemSearch({
     const starts: CatalogItem[] = [];
     const contains: CatalogItem[] = [];
     for (const item of catalog) {
-      const name = item.name.toLowerCase();
-      if (name.startsWith(q)) starts.push(item);
-      else if (name.includes(q)) contains.push(item);
+      const names = [item.name, ...(item.aliases ?? [])].map((n) =>
+        n.toLowerCase(),
+      );
+      if (names.some((n) => n.startsWith(q))) starts.push(item);
+      else if (names.some((n) => n.includes(q))) contains.push(item);
     }
     return [...starts, ...contains].slice(0, 8);
   }, [catalog, query]);

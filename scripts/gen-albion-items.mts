@@ -1,13 +1,20 @@
 /**
- * Builds `src/lib/albion-items.json` — the image catalog for the comp builder.
+ * Builds `src/lib/albion-items.json` — the image catalog for the comp builder —
+ * and downloads every icon to `public/items/{ID}.png`. The Albion render API
+ * 504s / takes 60s+ on uncached renders, so icons are served from our own
+ * origin instead of hotlinked.
  * Source: ao-data/ao-bin-dumps formatted/items.txt (official game dump).
  *
  *   npx tsx scripts/gen-albion-items.mts
  */
 import fs from "node:fs";
+import path from "node:path";
+import { ITEM_SEEDS } from "../src/lib/item-seeds";
 
 const SOURCE =
   "https://raw.githubusercontent.com/ao-data/ao-bin-dumps/master/formatted/items.txt";
+const ICON_DIR = "public/items";
+const ICON_SIZE = 64;
 
 type Slot =
   | "mainhand"
@@ -19,6 +26,52 @@ type Slot =
   | "food"
   | "potion"
   | "mount";
+
+/** Regear shorthand (item-seeds.ts) whose name isn't the in-game name. */
+const SEED_TO_GAME: Record<string, string> = {
+  "1H Mace": "Mace",
+  Bedrock: "Bedrock Mace",
+  "Great Arcane": "Great Arcane Staff",
+  Earthrune: "Earthrune Staff",
+  "1H Hammer": "Hammer",
+  "1H Arcane": "Arcane Staff",
+  Dreadstorm: "Dreadstorm Monarch",
+  Camlan: "Camlann Mace",
+  Morningstar: "Morning Star",
+  Icicle: "Icicle Staff",
+  Forgehammer: "Forge Hammers",
+  Oathkeeper: "Oathkeepers",
+  Locus: "Malevolent Locus",
+  Bearpaws: "Bear Paws",
+  Carioncaller: "Carrioncaller",
+  Carving: "Carving Sword",
+  Riftglaive: "Rift Glaive",
+  "Iron Clad": "Iron-clad Staff",
+  Rootbound: "Rootbound Staff",
+  "1H Nature": "Nature Staff",
+  Weeping: "Weeping Repeater",
+  Badon: "Bow of Badon",
+  "Fist of Ava": "Fists of Avalon",
+  Ravenstrike: "Ravenstrike Cestus",
+  "Spiked Gauntlet": "Spiked Gauntlets",
+  BattleBracer: "Battle Bracers",
+  Brimstone: "Brimstone Staff",
+  Blazing: "Blazing Staff",
+  Enigmatic: "Enigmatic Staff",
+  Witchwork: "Witchwork Staff",
+  Occult: "Occult Staff",
+  Permafrost: "Permafrost Prism",
+  Hoarfrost: "Hoarfrost Staff",
+  Lifecurse: "Lifecurse Staff",
+  Damnation: "Damnation Staff",
+  Rotcaller: "Rotcaller Staff",
+  "Astral Aegis Shield": "Astral Aegis",
+  "Sarco Shield": "Sarcophagus",
+  "Eye of Secret": "Eye of Secrets",
+  "Tenacity Hood": "Hood of Tenacity",
+  "Shoe of Tenacity": "Shoes of Tenacity",
+  "Purity Sandals": "Sandals of Purity",
+};
 
 function slotFor(id: string): Slot | null {
   const body = id.replace(/^T\d+_/, "");
@@ -42,15 +95,19 @@ function keep(id: string, slot: Slot): boolean {
 }
 
 function cleanName(name: string): string {
-  return name.replace(/^(Elder's|Grandmaster's|Master's|Expert's|Adept's)\s+/, "");
+  return name.replace(
+    /^(Elder's|Grandmaster's|Master's|Expert's|Adept's)\s+/,
+    "",
+  );
 }
 
 const res = await fetch(SOURCE);
 if (!res.ok) throw new Error(`fetch ${res.status}`);
 const text = await res.text();
 
+type Entry = { id: string; name: string; slot: Slot; aliases?: string[] };
 const seen = new Set<string>();
-const out: { id: string; name: string; slot: Slot }[] = [];
+const out: Entry[] = [];
 for (const line of text.split(/\r?\n/)) {
   const m = line.match(/^\s*\d+:\s+(T\d+_[A-Z0-9_]+)\s+:\s+(.+)$/);
   if (!m) continue;
@@ -65,6 +122,71 @@ for (const line of text.split(/\r?\n/)) {
   out.push({ id, name, slot });
 }
 
-out.sort((a, b) => a.slot.localeCompare(b.slot) || a.name.localeCompare(b.name));
+const byKey = new Map(out.map((e) => [`${e.slot}:${e.name.toLowerCase()}`, e]));
+const byName = new Map(out.map((e) => [e.name.toLowerCase(), e]));
+const unmatched: string[] = [];
+for (const seed of ITEM_SEEDS) {
+  const names = [
+    SEED_TO_GAME[seed.name] ?? seed.name,
+    ...(seed.aliases ?? []),
+  ].map((n) => n.toLowerCase());
+  // item-seeds slots aren't always right (e.g. Mistcaller is an offhand).
+  const entry =
+    names.map((n) => byKey.get(`${seed.slot}:${n}`)).find(Boolean) ??
+    names.map((n) => byName.get(n)).find(Boolean);
+  if (!entry) {
+    unmatched.push(seed.name);
+    continue;
+  }
+  const extra = [seed.name, ...(seed.aliases ?? [])].filter(
+    (a) => a.toLowerCase() !== entry.name.toLowerCase(),
+  );
+  if (extra.length)
+    entry.aliases = [...new Set([...(entry.aliases ?? []), ...extra])];
+}
+if (unmatched.length) console.warn("regear items not in catalog:", unmatched);
+
+out.sort(
+  (a, b) => a.slot.localeCompare(b.slot) || a.name.localeCompare(b.name),
+);
 fs.writeFileSync("src/lib/albion-items.json", `${JSON.stringify(out)}\n`);
 console.log(`wrote ${out.length} items`);
+
+fs.mkdirSync(ICON_DIR, { recursive: true });
+const todo = out.filter(
+  (e) => !fs.existsSync(path.join(ICON_DIR, `${e.id}.png`)),
+);
+const failed: string[] = [];
+
+async function download(id: string): Promise<void> {
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      const r = await fetch(
+        `https://render.albiononline.com/v1/item/${id}.png?size=${ICON_SIZE}`,
+        { signal: AbortSignal.timeout(90_000) },
+      );
+      if (r.ok) {
+        fs.writeFileSync(
+          path.join(ICON_DIR, `${id}.png`),
+          Buffer.from(await r.arrayBuffer()),
+        );
+        return;
+      }
+    } catch {
+      /* retry */
+    }
+    await new Promise((ok) => setTimeout(ok, attempt * 2000));
+  }
+  failed.push(id);
+}
+
+const queue = [...todo];
+await Promise.all(
+  Array.from({ length: 4 }, async () => {
+    for (let id = queue.shift(); id; id = queue.shift()) await download(id.id);
+  }),
+);
+console.log(
+  `icons: ${todo.length - failed.length} downloaded, ${failed.length} failed`,
+);
+if (failed.length) console.warn(failed.join("\n"));

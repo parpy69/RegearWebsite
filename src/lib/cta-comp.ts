@@ -159,7 +159,15 @@ export function cloneParties(parties: CompParty[]): CompParty[] {
   }));
 }
 
-export function albionItemImage(id: string, size = 64): string {
+/**
+ * Catalog icons are self-hosted (scripts/gen-albion-items.mts) — the render
+ * API 504s under load. It's only the fallback for ids outside the catalog.
+ */
+export function albionItemImage(id: string): string {
+  return `/items/${encodeURIComponent(id)}.png`;
+}
+
+export function albionRenderImage(id: string, size = 64): string {
   return `https://render.albiononline.com/v1/item/${encodeURIComponent(id)}.png?size=${size}`;
 }
 
