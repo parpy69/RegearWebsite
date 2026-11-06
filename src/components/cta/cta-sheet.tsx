@@ -522,62 +522,71 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
           disabled={busy}
         />
       ) : (
-        <>
-          {event.notes ? (
-            <div className="surface-panel whitespace-pre-wrap px-5 py-4 text-sm text-foreground">
-              {event.notes}
-            </div>
-          ) : null}
+        // Breaks out of the 80rem page container so the list + 3 parties fit side by side.
+        <div className="relative left-1/2 flex w-[min(115rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-3">
+          {/* Indent = sign-up column (w-60) + gap, so banners line up with the parties at any zoom. */}
+          <div className="flex flex-col gap-3 empty:hidden lg:pl-[15.75rem]">
+            {event.notes ? (
+              <div className="surface-panel whitespace-pre-wrap px-5 py-4 text-sm text-foreground">
+                {event.notes}
+              </div>
+            ) : null}
 
-          {copied ? (
-            <div className="surface-panel flex flex-wrap items-center justify-between gap-2 border-primary/50 bg-primary/5 px-4 py-2 text-sm">
-              <span className="flex flex-wrap items-center gap-1.5">
-                Build copied
-                {copied.items.map((item, i) => (
-                  <ItemIcon key={`${item.id}-${i}`} item={item} size={24} />
-                ))}
-                <span className="text-muted-foreground">
-                  — hit Paste on any spot
-                  {copied.notes ? " (notes included)" : ""}.
+            {copied ? (
+              <div className="surface-panel flex flex-wrap items-center justify-between gap-2 border-primary/50 bg-primary/5 px-4 py-2 text-sm">
+                <span className="flex flex-wrap items-center gap-1.5">
+                  Build copied
+                  {copied.items.map((item, i) => (
+                    <ItemIcon key={`${item.id}-${i}`} item={item} size={24} />
+                  ))}
+                  <span className="text-muted-foreground">
+                    — hit Paste on any spot
+                    {copied.notes ? " (notes included)" : ""}.
+                  </span>
                 </span>
-              </span>
-              <Button size="sm" variant="ghost" onClick={() => setCopied(null)}>
-                Done
-              </Button>
-            </div>
-          ) : null}
-
-          {movingPlayer ? (
-            <div className="surface-panel flex flex-wrap items-center justify-between gap-2 border-warning/50 bg-warning/5 px-4 py-2 text-sm">
-              <span>
-                Placing{" "}
-                <span className="font-semibold">{movingPlayer.albionName}</span>{" "}
-                — tap a spot (taken spots swap).
-              </span>
-              <div className="flex gap-1">
-                {movingPlayer.slotId ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => void move(movingPlayer.userId, null)}
-                  >
-                    Back to list
-                  </Button>
-                ) : null}
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => setMoving(null)}
+                  onClick={() => setCopied(null)}
                 >
-                  Cancel
+                  Done
                 </Button>
               </div>
-            </div>
-          ) : null}
+            ) : null}
 
-          {/* Breaks out of the 80rem page container so the list + 3 parties fit side by side. */}
-          <div className="relative left-1/2 flex w-[min(115rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-3 lg:flex-row lg:items-start">
+            {movingPlayer ? (
+              <div className="surface-panel flex flex-wrap items-center justify-between gap-2 border-warning/50 bg-warning/5 px-4 py-2 text-sm">
+                <span>
+                  Placing{" "}
+                  <span className="font-semibold">
+                    {movingPlayer.albionName}
+                  </span>{" "}
+                  — tap a spot (taken spots swap).
+                </span>
+                <div className="flex gap-1">
+                  {movingPlayer.slotId ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => void move(movingPlayer.userId, null)}
+                    >
+                      Back to list
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setMoving(null)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
             <div className="flex shrink-0 flex-col gap-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:w-60">
               {mine?.slotId ? (
                 <YourSpotCard event={event} slotId={mine.slotId} />
@@ -664,7 +673,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
               </div>
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {confirm.dialog}
