@@ -47,6 +47,9 @@ import { CtaCountdown } from "./cta-countdown";
 import { ItemIcon, ItemSearch, ROLE_STYLE } from "./cta-parts";
 
 const DRAG_MIME = "application/x-cta-player";
+/** Breaks out of the 80rem page container so the list + 3 parties fit side by side. */
+const BREAKOUT =
+  "relative left-1/2 w-[min(115rem,calc(100vw-2rem))] -translate-x-1/2";
 const POLL_MS = 5000;
 
 interface Props {
@@ -311,7 +314,12 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
 
   return (
     <div className="-mt-4 space-y-3">
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3">
+      <header
+        className={cn(
+          "flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3",
+          !draft && `${BREAKOUT} lg:pl-[15.75rem]`,
+        )}
+      >
         <div className="min-w-0 space-y-1.5">
           <div className="flex items-center gap-3 text-xs">
             <Link
@@ -522,8 +530,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
           disabled={busy}
         />
       ) : (
-        // Breaks out of the 80rem page container so the list + 3 parties fit side by side.
-        <div className="relative left-1/2 flex w-[min(115rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-3">
+        <div className={cn(BREAKOUT, "flex flex-col gap-3")}>
           {/* Indent = sign-up column (w-60) + gap, so banners line up with the parties at any zoom. */}
           <div className="flex flex-col gap-3 empty:hidden lg:pl-[15.75rem]">
             {event.notes ? (
