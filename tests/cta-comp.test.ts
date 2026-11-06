@@ -31,6 +31,7 @@ describe("parseCtaRole", () => {
   it("accepts known roles and maps anything else to any (null)", () => {
     expect(parseCtaRole("HEALER")).toBe("HEALER");
     expect(parseCtaRole("BATTLEMOUNT")).toBe("BATTLEMOUNT");
+    expect(parseCtaRole("CALLER")).toBe("CALLER");
     expect(parseCtaRole("")).toBeNull();
     expect(parseCtaRole("healer")).toBeNull();
     expect(parseCtaRole(null)).toBeNull();

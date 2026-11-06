@@ -7,6 +7,7 @@ import { z } from "zod";
 import { hasAtLeastRole, type Role } from "@/lib/permissions";
 
 export const CTA_ROLES = [
+  "CALLER",
   "TANK",
   "HEALER",
   "SUPPORT",
@@ -16,6 +17,7 @@ export const CTA_ROLES = [
 export type CtaRole = (typeof CTA_ROLES)[number];
 
 export const CTA_ROLE_LABEL: Record<CtaRole, string> = {
+  CALLER: "Caller",
   TANK: "Tank",
   HEALER: "Healer",
   SUPPORT: "Support",
@@ -81,7 +83,7 @@ export const compItemSchema = z.object({
     .string()
     .trim()
     .max(80)
-    .regex(/^T\d+_[A-Z0-9_]+(@\d)?$/),
+    .regex(/^(T\d+|UNIQUE)_[A-Z0-9_]+(@\d)?$/),
   name: z.string().trim().max(80),
 });
 

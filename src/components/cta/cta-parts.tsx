@@ -16,6 +16,11 @@ export const ROLE_STYLE: Record<
   CtaRole,
   { chip: string; edge: string; dot: string }
 > = {
+  CALLER: {
+    chip: "bg-orange-500/15 text-orange-400 border-orange-500/40",
+    edge: "border-l-orange-500",
+    dot: "bg-orange-500",
+  },
   TANK: {
     chip: "bg-sky-500/15 text-sky-400 border-sky-500/40",
     edge: "border-l-sky-500",

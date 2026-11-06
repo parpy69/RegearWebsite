@@ -73,7 +73,13 @@ const SEED_TO_GAME: Record<string, string> = {
   "Purity Sandals": "Sandals of Purity",
 };
 
+/** UNIQUE_ ids are mostly vanity — only keep the faction battle mounts. */
+const UNIQUE_BATTLE_MOUNT =
+  /^UNIQUE_MOUNT_(TOWER_CHARIOT|ARMORED_EAGLE|BEHEMOTH|BATTLESPIDER|BASTION)_/;
+
 function slotFor(id: string): Slot | null {
+  if (id.startsWith("UNIQUE_"))
+    return UNIQUE_BATTLE_MOUNT.test(id) ? "mount" : null;
   const body = id.replace(/^T\d+_/, "");
   if (body.startsWith("2H_TOOL") || body.startsWith("MAIN_TOOL")) return null;
   if (body.startsWith("MAIN_") || body.startsWith("2H_")) return "mainhand";
@@ -109,7 +115,11 @@ type Entry = { id: string; name: string; slot: Slot; aliases?: string[] };
 const seen = new Set<string>();
 const out: Entry[] = [];
 for (const line of text.split(/\r?\n/)) {
-  const m = line.match(/^\s*\d+:\s+(T\d+_[A-Z0-9_]+)\s+:\s+(.+)$/);
+  // Enchanted ids (@n) are kept only when no base id exists (Command Mammoth
+  // is @1-only); otherwise the base comes first and wins the name dedupe.
+  const m = line.match(
+    /^\s*\d+:\s+((?:T\d+|UNIQUE)_[A-Z0-9_]+(?:@\d)?)\s+:\s+(.+)$/,
+  );
   if (!m) continue;
   const [, id, rawName] = m;
   const slot = slotFor(id);
