@@ -34,7 +34,7 @@ export const MAX_SLOT_ITEMS = 10;
  * Minimum role that can open the comp pages. ADMIN while it's being built;
  * flip to "MEMBER" to make it public for CTA masses.
  */
-export const CTA_VIEW_MIN_ROLE: Role = "MEMBER";
+export const CTA_VIEW_MIN_ROLE: Role = "ADMIN";
 
 export function canViewCta(role: Role): boolean {
   return hasAtLeastRole(role, CTA_VIEW_MIN_ROLE);
