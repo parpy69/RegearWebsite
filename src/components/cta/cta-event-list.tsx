@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, UsersRound } from "lucide-react";
+import { Pencil, Plus, Trash2, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +34,26 @@ export function CtaEventList({
   const [comp, setComp] = useState("blank:1");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [presetError, setPresetError] = useState<string | null>(null);
+
+  /** Resolves true when saved, so the chip knows whether to close its input. */
+  async function renamePreset(preset: CtaPresetSummary, name: string) {
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === preset.name) return true;
+    setPresetError(null);
+    const res = await fetch(`/api/cta/presets/${preset.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: trimmed }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setPresetError(body?.error?.message ?? "Could not rename preset.");
+      return false;
+    }
+    if (body.presets) setPresets(body.presets);
+    return true;
+  }
 
   const deletePreset = (preset: CtaPresetSummary) =>
     confirm.ask({
@@ -164,27 +184,18 @@ export function CtaEventList({
           ) : (
             <ul className="flex flex-wrap gap-2">
               {presets.map((p) => (
-                <li
+                <PresetChip
                   key={p.id}
-                  className="flex items-center gap-2 rounded-md border border-border bg-surface/50 py-1 pl-3 pr-1 text-sm"
-                >
-                  <span className="font-medium text-foreground">{p.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {p.partyCount} {p.partyCount === 1 ? "party" : "parties"} ·{" "}
-                    {p.slotCount} spots
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${p.name}`}
-                    onClick={() => deletePreset(p)}
-                    className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </li>
+                  preset={p}
+                  onRename={(name) => renamePreset(p, name)}
+                  onDelete={() => deletePreset(p)}
+                />
               ))}
             </ul>
           )}
+          {presetError ? (
+            <p className="text-sm text-destructive">{presetError}</p>
+          ) : null}
         </div>
       ) : null}
 
@@ -227,5 +238,79 @@ export function CtaEventList({
       )}
       {confirm.dialog}
     </div>
+  );
+}
+
+function PresetChip({
+  preset,
+  onRename,
+  onDelete,
+}: {
+  preset: CtaPresetSummary;
+  onRename: (name: string) => Promise<boolean>;
+  onDelete: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(preset.name);
+  // Enter saves, then the input unmounts and blurs — don't save twice.
+  const saving = useRef(false);
+  const cancelled = useRef(false);
+
+  async function save() {
+    if (saving.current || cancelled.current) return;
+    saving.current = true;
+    const ok = await onRename(name);
+    saving.current = false;
+    if (ok) setEditing(false);
+  }
+
+  return (
+    <li className="flex items-center gap-2 rounded-md border border-border bg-surface/50 py-1 pl-3 pr-1 text-sm">
+      {editing ? (
+        <input
+          autoFocus
+          value={name}
+          maxLength={40}
+          aria-label="Preset name"
+          onChange={(e) => setName(e.target.value)}
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={() => void save()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void save();
+            if (e.key === "Escape") {
+              cancelled.current = true;
+              setEditing(false);
+            }
+          }}
+          className="h-7 w-44 rounded border border-primary/50 bg-background px-2 font-medium text-foreground outline-none focus:ring-1 focus:ring-primary"
+        />
+      ) : (
+        <button
+          type="button"
+          title="Rename"
+          onClick={() => {
+            cancelled.current = false;
+            setName(preset.name);
+            setEditing(true);
+          }}
+          className="group/name inline-flex items-center gap-1.5 font-medium text-foreground hover:text-primary"
+        >
+          {preset.name}
+          <Pencil className="h-3 w-3 text-muted-foreground group-hover/name:text-primary" />
+        </button>
+      )}
+      <span className="text-xs text-muted-foreground">
+        {preset.partyCount} {preset.partyCount === 1 ? "party" : "parties"} ·{" "}
+        {preset.slotCount} spots
+      </span>
+      <button
+        type="button"
+        aria-label={`Delete ${preset.name}`}
+        onClick={onDelete}
+        className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive"
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+      </button>
+    </li>
   );
 }

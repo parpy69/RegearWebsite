@@ -42,7 +42,8 @@ export async function saveCtaPreset(
   userId: string,
 ): Promise<string> {
   const clean = normalizeParties(parties);
-  if (clean.length === 0) throw new CtaError(400, "A preset needs at least one party.");
+  if (clean.length === 0)
+    throw new CtaError(400, "A preset needs at least one party.");
   const existing = await prisma.ctaPreset.findFirst({
     where: { name: { equals: name, mode: "insensitive" } },
     select: { id: true },
@@ -59,6 +60,20 @@ export async function saveCtaPreset(
     select: { id: true },
   });
   return row.id;
+}
+
+export async function renameCtaPreset(id: string, name: string): Promise<void> {
+  const clash = await prisma.ctaPreset.findFirst({
+    where: { name: { equals: name, mode: "insensitive" }, NOT: { id } },
+    select: { id: true },
+  });
+  if (clash)
+    throw new CtaError(409, `A preset called "${name}" already exists.`);
+  const res = await prisma.ctaPreset.updateMany({
+    where: { id },
+    data: { name },
+  });
+  if (res.count === 0) throw new CtaError(404, "Preset not found.");
 }
 
 export async function deleteCtaPreset(id: string): Promise<void> {
