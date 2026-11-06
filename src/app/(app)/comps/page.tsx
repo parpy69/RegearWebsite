@@ -24,7 +24,7 @@ export default async function CompsPage() {
       <PageHeader
         eyebrow="CTA masses"
         title="CTA"
-        description="Party sign-up sheets. Pick a spot that matches your role and bring the build listed on it."
+        description="Click a CTA and sign up with your role. Add a note with the weapon(s) you want to play, e.g. “x GA or x Siegebow”. The comp comes first, so the caller may move you to a different spot or role. Once you're placed, check your spot for the build and notes."
       />
       <CtaEventList events={events} presets={presets} canEdit={canEdit} />
     </div>
