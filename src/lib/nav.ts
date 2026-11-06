@@ -38,7 +38,7 @@ export const primaryNav: NavItem[] = [
   },
   {
     href: "/comps",
-    label: "Comps",
+    label: "CTA",
     icon: "party",
     roles: ROLES.filter(canViewCta),
   },

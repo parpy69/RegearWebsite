@@ -7,7 +7,7 @@ import { listCtaPresets } from "@/lib/cta-presets";
 import { PageHeader } from "@/components/ui/container";
 import { CtaEventList } from "@/components/cta/cta-event-list";
 
-export const metadata: Metadata = { title: "Comps" };
+export const metadata: Metadata = { title: "CTA" };
 export const dynamic = "force-dynamic";
 
 export default async function CompsPage() {
@@ -23,7 +23,7 @@ export default async function CompsPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="CTA masses"
-        title="Comps"
+        title="CTA"
         description="Party sign-up sheets. Pick a spot that matches your role and bring the build listed on it."
       />
       <CtaEventList events={events} presets={presets} canEdit={canEdit} />
