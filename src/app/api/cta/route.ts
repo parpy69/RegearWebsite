@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { jsonOk, parseJson } from "@/lib/api";
 import { withCta } from "@/lib/cta-api";
+import { MAX_PARTIES } from "@/lib/cta-comp";
 import { createCtaEvent, listCtaEvents } from "@/lib/cta-events";
 import { getCtaPresetParties } from "@/lib/cta-presets";
 
@@ -11,6 +12,7 @@ const createSchema = z.object({
   title: z.string().trim().min(1).max(80),
   startsAt: z.string().trim().max(60).default(""),
   presetId: z.string().min(1).max(40).optional(),
+  partyCount: z.number().int().min(1).max(MAX_PARTIES).optional(),
 });
 
 export const GET = withCta("view", async () => {

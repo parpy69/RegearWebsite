@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
+  MAX_PARTIES,
   cloneParties,
   newParty,
   normalizeParties,
@@ -96,12 +97,18 @@ async function requireView(id: string): Promise<CtaEventView> {
 }
 
 export async function createCtaEvent(
-  input: { title: string; startsAt: string; parties?: CompParty[] },
+  input: {
+    title: string;
+    startsAt: string;
+    parties?: CompParty[];
+    partyCount?: number;
+  },
   createdById: string,
 ): Promise<string> {
+  const blankCount = Math.min(Math.max(input.partyCount ?? 1, 1), MAX_PARTIES);
   const parties = input.parties?.length
     ? cloneParties(input.parties)
-    : [newParty(0)];
+    : Array.from({ length: blankCount }, (_, i) => newParty(i));
   const row = await prisma.ctaEvent.create({
     data: {
       title: input.title,

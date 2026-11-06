@@ -8,7 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import type { CtaEventSummary, CtaPresetSummary } from "@/lib/cta-comp";
+import {
+  MAX_PARTIES,
+  PARTY_SIZE,
+  type CtaEventSummary,
+  type CtaPresetSummary,
+} from "@/lib/cta-comp";
 
 export function CtaEventList({
   events,
@@ -24,7 +29,8 @@ export function CtaEventList({
   const [title, setTitle] = useState("");
   const [startsAt, setStartsAt] = useState("");
   const [presets, setPresets] = useState(initialPresets);
-  const [presetId, setPresetId] = useState("");
+  /** `blank:<n>` for an empty n-party comp, otherwise a preset id. */
+  const [comp, setComp] = useState("blank:1");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,7 +44,7 @@ export function CtaEventList({
         const body = await res.json().catch(() => ({}));
         if (res.ok && body.presets) {
           setPresets(body.presets);
-          if (presetId === preset.id) setPresetId("");
+          if (comp === preset.id) setComp("blank:1");
         }
       },
     });
@@ -51,7 +57,13 @@ export function CtaEventList({
     const res = await fetch("/api/cta", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title, startsAt, presetId: presetId || undefined }),
+      body: JSON.stringify({
+        title,
+        startsAt,
+        ...(comp.startsWith("blank:")
+          ? { partyCount: Number(comp.slice(6)) }
+          : { presetId: comp }),
+      }),
     });
     const body = await res.json().catch(() => ({}));
     setBusy(false);
@@ -95,16 +107,26 @@ export function CtaEventList({
             <Label htmlFor="cta-preset">Comp</Label>
             <select
               id="cta-preset"
-              value={presetId}
-              onChange={(e) => setPresetId(e.target.value)}
+              value={comp}
+              onChange={(e) => setComp(e.target.value)}
               className="h-10 w-full rounded-md border border-input bg-surface/70 px-3 text-sm text-foreground"
             >
-              <option value="">Blank (1 party)</option>
-              {presets.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
+              <optgroup label="Blank">
+                {Array.from({ length: MAX_PARTIES }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={`blank:${n}`}>
+                    Blank · {n} {n === 1 ? "party" : "parties"} ({n * PARTY_SIZE})
+                  </option>
+                ))}
+              </optgroup>
+              {presets.length > 0 ? (
+                <optgroup label="Presets">
+                  {presets.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} · {p.partyCount} {p.partyCount === 1 ? "party" : "parties"}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
             </select>
           </div>
           <Button type="submit" loading={busy} disabled={!title.trim()}>

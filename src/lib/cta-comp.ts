@@ -18,7 +18,7 @@ export const CTA_ROLE_LABEL: Record<CtaRole, string> = {
 
 /** Albion party cap. */
 export const PARTY_SIZE = 20;
-export const MAX_PARTIES = 10;
+export const MAX_PARTIES = 6;
 export const MAX_SLOT_ITEMS = 10;
 
 /**
