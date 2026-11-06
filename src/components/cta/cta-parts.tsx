@@ -28,6 +28,10 @@ export const ROLE_STYLE: Record<CtaRole, { chip: string; edge: string }> = {
     chip: "bg-rose-500/15 text-rose-400 border-rose-500/40",
     edge: "border-l-rose-500",
   },
+  BATTLEMOUNT: {
+    chip: "bg-violet-500/15 text-violet-400 border-violet-500/40",
+    edge: "border-l-violet-500",
+  },
 };
 
 export function RoleChip({ role, className }: { role: CtaRole; className?: string }) {

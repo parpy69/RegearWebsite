@@ -52,6 +52,17 @@ describe("normalizeParties", () => {
     expect(slotIds(parties).size).toBe(2);
   });
 
+  it("accepts Battlemount spots", () => {
+    const parties = normalizeParties([
+      {
+        id: "p1",
+        name: "",
+        slots: [{ id: "s1", role: "BATTLEMOUNT", items: [] }],
+      },
+    ]);
+    expect(parties[0].slots[0].role).toBe("BATTLEMOUNT");
+  });
+
   it("rejects item ids that aren't Albion ids", () => {
     const bad = normalizeParties([
       {

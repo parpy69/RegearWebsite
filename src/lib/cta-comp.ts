@@ -6,7 +6,13 @@
 import { z } from "zod";
 import { hasAtLeastRole, type Role } from "@/lib/permissions";
 
-export const CTA_ROLES = ["TANK", "HEALER", "SUPPORT", "DPS"] as const;
+export const CTA_ROLES = [
+  "TANK",
+  "HEALER",
+  "SUPPORT",
+  "DPS",
+  "BATTLEMOUNT",
+] as const;
 export type CtaRole = (typeof CTA_ROLES)[number];
 
 export const CTA_ROLE_LABEL: Record<CtaRole, string> = {
@@ -14,6 +20,7 @@ export const CTA_ROLE_LABEL: Record<CtaRole, string> = {
   HEALER: "Healer",
   SUPPORT: "Support",
   DPS: "DPS",
+  BATTLEMOUNT: "Battlemount",
 };
 
 /** Albion party cap. */
