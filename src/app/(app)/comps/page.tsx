@@ -24,7 +24,19 @@ export default async function CompsPage() {
       <PageHeader
         eyebrow="CTA masses"
         title="CTA"
-        description="Click a CTA and sign up with your role. Add a note with the weapon(s) you want to play, e.g. “x GA or x Siegebow”. The comp comes first, so the caller may move you to a different spot or role. Once you're placed, check your spot for the build and notes."
+        description={
+          <>
+            Click a CTA and sign up with your role. Add a note with the
+            weapon(s) you want to play, e.g. “x GA or x Siegebow”.{" "}
+            <strong className="font-semibold text-foreground">
+              Running late? Tick “I&apos;ll be late” when you sign up (or later)
+              so the caller knows.
+            </strong>{" "}
+            The comp comes first, so the caller may move you to a different spot
+            or role. Once you&apos;re placed, check your spot for the build and
+            notes.
+          </>
+        }
       />
       <CtaEventList events={events} presets={presets} canEdit={canEdit} />
     </div>

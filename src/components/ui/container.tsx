@@ -18,7 +18,7 @@ export function PageHeader({
   meta,
 }: {
   title: ReactNode;
-  description?: string;
+  description?: ReactNode;
   actions?: ReactNode;
   eyebrow?: string;
   meta?: ReactNode;
