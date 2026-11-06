@@ -943,7 +943,6 @@ function SlotRow({
   const isLeader = index === 0;
   const isMoveTarget =
     canArrange && moving !== null && player?.userId !== moving;
-  const weapon = slot.items.find(isWeaponItem) ?? null;
   const expandable = canEdit || slot.items.length > 0 || Boolean(slot.notes);
 
   return (
@@ -968,14 +967,14 @@ function SlotRow({
         </span>
 
         <span
-          title={CTA_ROLE_LABEL[slot.role]}
+          title={canEdit ? "Change role" : undefined}
           className={cn(
-            "relative h-3.5 w-3.5 shrink-0 rounded-sm",
-            ROLE_STYLE[slot.role].dot,
-            canEdit &&
-              "cursor-pointer ring-offset-1 ring-offset-surface hover:ring-1 hover:ring-foreground/60",
+            "relative inline-flex h-5 w-[5.25rem] shrink-0 items-center justify-center rounded border text-[0.6rem] font-bold uppercase tracking-wider",
+            ROLE_STYLE[slot.role].chip,
+            canEdit && "cursor-pointer hover:brightness-125",
           )}
         >
+          {CTA_ROLE_LABEL[slot.role]}
           {canEdit ? (
             <select
               value={slot.role}
@@ -1011,30 +1010,27 @@ function SlotRow({
               zoom
             />
           ))}
-          {weapon ? (
-            <span className="shrink-0 truncate text-xs font-semibold text-foreground">
-              {weapon.name}
-            </span>
-          ) : null}
-          {slot.label ? (
-            <span className="truncate text-xs text-muted-foreground">
-              {slot.label}
-            </span>
-          ) : null}
-          {!weapon && !slot.label && slot.items.length === 0 && canEdit ? (
+          {slot.items.length === 0 && canEdit ? (
             <span className="text-[0.7rem] text-muted-foreground/70">
               + Set build
             </span>
           ) : null}
-          {slot.notes ? (
-            <ScrollText
-              className={cn(
-                "h-3.5 w-3.5 shrink-0",
-                open ? "text-primary" : "text-muted-foreground",
-              )}
-              aria-label="Has notes"
-            />
-          ) : null}
+          <span className="ml-auto flex min-w-0 items-center gap-1 pl-1">
+            {slot.label ? (
+              <span className="truncate rounded bg-surface-raised/80 px-1.5 py-0.5 text-[0.65rem] text-muted-foreground">
+                {slot.label}
+              </span>
+            ) : null}
+            {slot.notes ? (
+              <ScrollText
+                className={cn(
+                  "h-3.5 w-3.5 shrink-0",
+                  open ? "text-primary" : "text-muted-foreground",
+                )}
+                aria-label="Has notes"
+              />
+            ) : null}
+          </span>
         </button>
 
         <div className="flex w-36 shrink-0 justify-end">
