@@ -540,18 +540,23 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
 
           {/* Breaks out of the 80rem page container so the list + 3 parties fit side by side. */}
           <div className="relative left-1/2 flex w-[min(115rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-3 lg:flex-row lg:items-start">
-            <SignupPool
-              pool={pool}
-              openByRole={openByRole}
-              meId={me.id}
-              canArrange={canArrange}
-              busy={busy}
-              moving={moving}
-              dropActive={dropTarget === "pool"}
-              dropProps={dropProps("pool", null)}
-              onStartMove={setMoving}
-              onRemove={remove}
-            />
+            <div className="flex shrink-0 flex-col gap-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:w-60">
+              {mine?.slotId ? (
+                <YourSpotCard event={event} slotId={mine.slotId} />
+              ) : null}
+              <SignupPool
+                pool={pool}
+                openByRole={openByRole}
+                meId={me.id}
+                canArrange={canArrange}
+                busy={busy}
+                moving={moving}
+                dropActive={dropTarget === "pool"}
+                dropProps={dropProps("pool", null)}
+                onStartMove={setMoving}
+                onRemove={remove}
+              />
+            </div>
 
             <div className="min-w-0 flex-1 space-y-3">
               {event.parties.length === 0 ? (
@@ -644,6 +649,103 @@ interface DropProps {
   onDragOver: (e: React.DragEvent) => void;
   onDragLeave: () => void;
   onDrop: (e: React.DragEvent) => void;
+}
+
+/** What the signed-in member was assigned: spot, build and the staff's notes. */
+function YourSpotCard({
+  event,
+  slotId,
+}: {
+  event: CtaEventView;
+  slotId: string;
+}) {
+  const partyIndex = event.parties.findIndex((p) =>
+    p.slots.some((s) => s.id === slotId),
+  );
+  if (partyIndex < 0) return null;
+  const party = event.parties[partyIndex];
+  const slotIndex = party.slots.findIndex((s) => s.id === slotId);
+  const slot = party.slots[slotIndex];
+
+  return (
+    <section
+      className={cn(
+        "surface-panel flex max-h-[60vh] shrink-0 flex-col overflow-hidden border-l-4",
+        ROLE_STYLE[slot.role].edge,
+      )}
+    >
+      <div className="space-y-1.5 border-b border-border px-2.5 py-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-semibold text-foreground">
+            Your spot
+          </h2>
+          <button
+            type="button"
+            onClick={() =>
+              document
+                .getElementById(`spot-${slotId}`)
+                ?.scrollIntoView({ behavior: "smooth", block: "center" })
+            }
+            className="text-[0.7rem] text-primary hover:underline"
+          >
+            Show me
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-foreground">
+          {slotIndex === 0 ? (
+            <Crown
+              className="h-3.5 w-3.5 text-amber-400"
+              aria-label="Party leader"
+            />
+          ) : null}
+          <span className="font-semibold">
+            {party.name || `Party ${partyIndex + 1}`} · #{slotIndex + 1}
+          </span>
+          <span
+            className={cn(
+              "rounded border px-1.5 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider",
+              ROLE_STYLE[slot.role].chip,
+            )}
+          >
+            {CTA_ROLE_LABEL[slot.role]}
+          </span>
+        </div>
+        {slot.label ? (
+          <p className="text-xs font-semibold text-primary">{slot.label}</p>
+        ) : null}
+      </div>
+
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-2.5 py-2">
+        {slot.items.length > 0 ? (
+          <ul className="space-y-1">
+            {slot.items.map((item, i) => (
+              <li
+                key={`${item.id}-${i}`}
+                className="flex items-center gap-2 text-xs"
+              >
+                <ItemIcon item={item} size={32} />
+                <span className="truncate text-foreground">{item.name}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {slot.notes ? (
+          <div>
+            <h3 className="mb-0.5 text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
+              Notes
+            </h3>
+            <p className="whitespace-pre-wrap break-words text-sm text-foreground">
+              {slot.notes}
+            </p>
+          </div>
+        ) : slot.items.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            No build or notes for this spot yet.
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
 }
 
 /** Edits your own sign-up note; saves on Enter / blur. Remount (key) to resync. */
@@ -863,7 +965,7 @@ function SignupPool({
     <aside
       {...dropProps}
       className={cn(
-        "surface-panel flex max-h-80 shrink-0 flex-col overflow-hidden transition-colors lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:w-60",
+        "surface-panel flex max-h-80 min-h-40 flex-col overflow-hidden transition-colors lg:max-h-none lg:flex-1",
         dropActive && "bg-primary/10 ring-2 ring-primary",
       )}
     >
@@ -1088,8 +1190,9 @@ function SlotRow({
   return (
     <li
       {...dropProps}
+      id={`spot-${slot.id}`}
       className={cn(
-        "group/row border-l-4 transition-colors",
+        "group/row scroll-mt-24 border-l-4 transition-colors",
         ROLE_STYLE[slot.role].edge,
         isMe && "bg-primary/5",
         copied?.slotId === slot.id && "bg-primary/10",
