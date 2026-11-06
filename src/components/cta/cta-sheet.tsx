@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { PageHeader } from "@/components/ui/container";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useVisibilityInterval } from "@/lib/use-visibility-interval";
 import { cn } from "@/lib/utils";
@@ -223,25 +222,32 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
   );
 
   return (
-    <div className="space-y-6">
-      <Link
-        href="/comps"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        All CTAs
-      </Link>
-
-      <PageHeader
-        eyebrow={event.startsAt || "CTA mass"}
-        title={event.title}
-        meta={
+    <div className="-mt-4 space-y-3">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex items-center gap-3 text-xs">
+            <Link
+              href="/comps"
+              className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              All CTAs
+            </Link>
+            {event.startsAt ? (
+              <span className="font-semibold uppercase tracking-[0.2em] text-primary/80">
+                {event.startsAt}
+              </span>
+            ) : null}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
+            <h1 className="mr-1 font-display text-2xl font-bold tracking-tight text-foreground">
+              {event.title}
+            </h1>
             <Badge tone={event.signupsOpen ? "success" : "muted"}>
-              {event.signupsOpen ? "Sign-ups open" : "Sign-ups closed"}
+              {event.signupsOpen ? "Open" : "Closed"}
             </Badge>
             <Badge>
-              {event.signups.length} / {totalSlots} filled
+              {event.signups.length} / {totalSlots}
             </Badge>
             {CTA_ROLES.filter((r) => roleCounts[r].total > 0).map((r) => (
               <span
@@ -254,57 +260,82 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                 {CTA_ROLE_LABEL[r]} {roleCounts[r].filled}/{roleCounts[r].total}
               </span>
             ))}
+            {mine && !draft ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 py-0.5 pl-2.5 pr-1 text-xs text-foreground">
+                Your spot:{" "}
+                <span className="font-semibold">
+                  {spotLabel(event, mine.slotId)}
+                </span>
+                <SmallBtn disabled={busy} onClick={() => void leave()}>
+                  Leave
+                </SmallBtn>
+              </span>
+            ) : null}
           </div>
-        }
-        actions={
-          canEdit ? (
-            draft ? (
+        </div>
+
+        {canEdit ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {draft ? (
               <>
                 <Button
+                  size="sm"
                   variant="secondary"
                   disabled={busy}
                   onClick={() => setDraft(null)}
                 >
                   Cancel
                 </Button>
-                <Button loading={busy} onClick={() => void saveEdit()}>
+                <Button
+                  size="sm"
+                  loading={busy}
+                  onClick={() => void saveEdit()}
+                >
                   Save comp
                 </Button>
               </>
             ) : (
               <>
                 <Button
+                  size="sm"
                   variant="secondary"
                   disabled={busy}
                   onClick={toggleOpen}
                 >
                   {event.signupsOpen ? (
-                    <Lock className="h-4 w-4" />
+                    <Lock className="h-3.5 w-3.5" />
                   ) : (
-                    <LockOpen className="h-4 w-4" />
+                    <LockOpen className="h-3.5 w-3.5" />
                   )}
                   {event.signupsOpen ? "Close sign-ups" : "Open sign-ups"}
                 </Button>
                 <Button
+                  size="sm"
                   variant="secondary"
                   disabled={busy}
                   onClick={() => void duplicate()}
                 >
-                  <Copy className="h-4 w-4" />
+                  <Copy className="h-3.5 w-3.5" />
                   Duplicate
                 </Button>
-                <Button variant="ghost" disabled={busy} onClick={deleteEvent}>
-                  <Trash2 className="h-4 w-4" />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={deleteEvent}
+                  aria-label="Delete CTA"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
                 </Button>
-                <Button disabled={busy} onClick={startEdit}>
-                  <Pencil className="h-4 w-4" />
+                <Button size="sm" disabled={busy} onClick={startEdit}>
+                  <Pencil className="h-3.5 w-3.5" />
                   Edit comp
                 </Button>
               </>
-            )
-          ) : null
-        }
-      />
+            )}
+          </div>
+        ) : null}
+      </header>
 
       {error ? (
         <div className="flex items-center justify-between rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive">
@@ -334,25 +365,6 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
             </div>
           ) : null}
 
-          {mine ? (
-            <div className="surface-panel flex flex-wrap items-center gap-3 border-primary/40 bg-primary/5 px-5 py-3 text-sm">
-              <span>
-                You&apos;re signed up in{" "}
-                <span className="font-semibold text-foreground">
-                  {spotLabel(event, mine.slotId)}
-                </span>
-              </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => void leave()}
-              >
-                Leave spot
-              </Button>
-            </div>
-          ) : null}
-
           {moving ? (
             <div className="surface-panel flex items-center justify-between border-warning/50 bg-warning/5 px-5 py-3 text-sm">
               <span>
@@ -374,7 +386,8 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
             </div>
           ) : null}
 
-          <div className="grid items-start gap-5 lg:grid-cols-2">
+          {/* Breaks out of the 80rem page container so 3 parties fit side by side. */}
+          <div className="relative left-1/2 grid w-[min(100rem,calc(100vw-2rem))] -translate-x-1/2 items-start gap-3 lg:grid-cols-2 xl:grid-cols-3">
             {event.parties.map((party, partyIndex) => {
               const filled = party.slots.filter((s) => bySlot.has(s.id)).length;
               return (
@@ -382,13 +395,13 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                   key={party.id}
                   className="surface-panel overflow-hidden"
                 >
-                  <h2 className="flex items-baseline gap-3 border-b border-border px-4 py-3 font-display text-lg font-semibold text-foreground">
+                  <h2 className="flex items-baseline gap-2 border-b border-border px-3 py-1.5 font-display text-sm font-semibold text-foreground">
                     {party.name || `Party ${partyIndex + 1}`}
-                    <span className="text-sm font-normal text-muted-foreground">
+                    <span className="text-xs font-normal text-muted-foreground">
                       {filled} / {party.slots.length}
                     </span>
                   </h2>
-                  <ol className="divide-y divide-border/60">
+                  <ol className="divide-y divide-border/40">
                     {party.slots.map((slot, slotIndex) => (
                       <SlotRow
                         key={slot.id}
@@ -513,11 +526,11 @@ function SlotRow({
         dropActive && "bg-primary/15",
       )}
     >
-      <div className="flex min-h-12 items-center gap-2 px-3 py-1.5">
-        <span className="flex w-9 shrink-0 items-center justify-end gap-1 text-xs font-semibold tabular-nums text-muted-foreground">
+      <div className="flex h-7 items-center gap-1.5 px-2">
+        <span className="flex w-8 shrink-0 items-center justify-end gap-0.5 text-[0.7rem] font-semibold tabular-nums text-muted-foreground">
           {isLeader ? (
             <Crown
-              className="h-3.5 w-3.5 text-amber-400"
+              className="h-3 w-3 text-amber-400"
               aria-label="Party leader"
             />
           ) : null}
@@ -531,7 +544,7 @@ function SlotRow({
             onChange={(e) => onRoleChange(e.target.value as CtaRole)}
             aria-label={`Role for spot ${index + 1}`}
             className={cn(
-              "h-6 shrink-0 cursor-pointer rounded border px-1 text-[0.65rem] font-semibold uppercase tracking-wider",
+              "h-5 w-[5.5rem] shrink-0 cursor-pointer rounded border px-0.5 text-[0.6rem] font-semibold uppercase tracking-wider",
               ROLE_STYLE[slot.role].chip,
             )}
           >
@@ -546,14 +559,17 @@ function SlotRow({
             ))}
           </select>
         ) : (
-          <RoleChip role={slot.role} className="shrink-0" />
+          <RoleChip
+            role={slot.role}
+            className="w-[5.5rem] shrink-0 justify-center px-0.5 py-0 text-[0.6rem]"
+          />
         )}
 
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1">
           {slot.items.map((item, i) => (
-            <ItemIcon key={`${item.id}-${i}`} item={item} size={28} />
+            <ItemIcon key={`${item.id}-${i}`} item={item} size={22} />
           ))}
-          <span className="truncate text-sm text-foreground">
+          <span className="truncate text-xs text-foreground">
             {slot.label || (isLeader ? "Party leader" : "")}
           </span>
           {slot.notes ? (
@@ -563,7 +579,7 @@ function SlotRow({
               aria-expanded={showNotes}
               title="How to play"
               className={cn(
-                "shrink-0 rounded p-1 transition-colors hover:text-primary",
+                "shrink-0 rounded p-0.5 transition-colors hover:text-primary",
                 showNotes ? "text-primary" : "text-muted-foreground",
               )}
             >
@@ -572,7 +588,7 @@ function SlotRow({
           ) : null}
         </div>
 
-        <div className="flex w-44 shrink-0 justify-end">
+        <div className="flex w-36 shrink-0 justify-end">
           {player ? (
             <div
               draggable={canArrange}
@@ -581,7 +597,7 @@ function SlotRow({
                 e.dataTransfer.effectAllowed = "move";
               }}
               className={cn(
-                "flex w-full items-center gap-1 rounded-md border border-border bg-surface-raised/70 px-2 py-1 text-sm",
+                "flex h-6 w-full items-center gap-1 rounded border border-border bg-surface-raised/70 px-1.5 text-xs",
                 canArrange && "cursor-grab active:cursor-grabbing",
                 moving === player.userId &&
                   "border-warning ring-1 ring-warning",
@@ -638,7 +654,7 @@ function SlotRow({
             <Button
               size="sm"
               variant="outline"
-              className="w-full"
+              className="h-6 w-full rounded px-2 text-xs"
               disabled={busy}
               onClick={onMoveHere}
             >
@@ -648,14 +664,14 @@ function SlotRow({
             <Button
               size="sm"
               variant="secondary"
-              className="w-full"
+              className="h-6 w-full rounded px-2 text-xs"
               disabled={busy}
               onClick={onSignUp}
             >
               Sign up
             </Button>
           ) : (
-            <span className="w-full rounded-md border border-dashed border-border px-2 py-1 text-center text-xs text-muted-foreground">
+            <span className="flex h-6 w-full items-center justify-center rounded border border-dashed border-border text-[0.7rem] text-muted-foreground">
               Open
             </span>
           )}
@@ -663,7 +679,7 @@ function SlotRow({
       </div>
 
       {showNotes && slot.notes ? (
-        <p className="whitespace-pre-wrap px-3 pb-2.5 pl-14 text-xs text-muted-foreground">
+        <p className="whitespace-pre-wrap px-3 pb-2 pl-12 text-xs text-muted-foreground">
           {slot.notes}
         </p>
       ) : null}
