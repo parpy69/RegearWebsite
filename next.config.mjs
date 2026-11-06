@@ -13,6 +13,13 @@ const nextConfig = {
     // future refactor to actions doesn't silently start rejecting uploads.
     serverActions: { bodySizeLimit: "55mb" },
   },
+  // Old CTA links (shared before the rename) keep working.
+  async redirects() {
+    return [
+      { source: "/comps", destination: "/cta", permanent: true },
+      { source: "/comps/:path*", destination: "/cta/:path*", permanent: true },
+    ];
+  },
 };
 
 export default nextConfig;

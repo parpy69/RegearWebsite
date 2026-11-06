@@ -112,6 +112,15 @@ export async function getCtaEventView(
   };
 }
 
+/** For the browser tab title. */
+export async function getCtaEventTitle(id: string): Promise<string | null> {
+  const row = await prisma.ctaEvent.findUnique({
+    where: { id },
+    select: { title: true },
+  });
+  return row?.title ?? null;
+}
+
 /** What `viewer` may see: other people's sign-up notes are staff-only. */
 export async function getCtaEventViewFor(
   id: string,

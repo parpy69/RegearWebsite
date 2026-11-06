@@ -2,17 +2,20 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireActiveSession } from "@/lib/auth";
 import { canArrangeCta, canEditCta, canViewCta } from "@/lib/cta-comp";
-import { getCtaEventViewFor } from "@/lib/cta-events";
+import { getCtaEventTitle, getCtaEventViewFor } from "@/lib/cta-events";
 import { CtaSheet } from "@/components/cta/cta-sheet";
 
-export const metadata: Metadata = { title: "Comp sign-up" };
 export const dynamic = "force-dynamic";
 
-export default async function CompSheetPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+type Props = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const title = await getCtaEventTitle(id);
+  return { title: title ? `${title} · CTA` : "CTA" };
+}
+
+export default async function CtaSheetPage({ params }: Props) {
   const { user } = await requireActiveSession();
   if (!canViewCta(user.role)) notFound();
   const { id } = await params;

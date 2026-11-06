@@ -94,7 +94,7 @@ export function CtaEventList({
       setError(body?.error?.message ?? "Could not create the CTA.");
       return;
     }
-    router.push(`/comps/${body.id}`);
+    router.push(`/cta/${body.id}`);
   }
 
   return (
@@ -208,7 +208,7 @@ export function CtaEventList({
           {events.map((ev) => (
             <li key={ev.id}>
               <Link
-                href={`/comps/${ev.id}`}
+                href={`/cta/${ev.id}`}
                 className="surface-panel flex h-full flex-col gap-2 p-5 transition-colors hover:border-primary/50"
               >
                 <div className="flex items-start justify-between gap-2">

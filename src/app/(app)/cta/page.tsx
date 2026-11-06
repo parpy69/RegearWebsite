@@ -10,7 +10,7 @@ import { CtaEventList } from "@/components/cta/cta-event-list";
 export const metadata: Metadata = { title: "CTA" };
 export const dynamic = "force-dynamic";
 
-export default async function CompsPage() {
+export default async function CtaPage() {
   const { user } = await requireActiveSession();
   if (!canViewCta(user.role)) notFound();
   const canEdit = canEditCta(user.role);

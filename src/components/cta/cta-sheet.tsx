@@ -216,7 +216,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
     const res = await fetch(`${base}/duplicate`, { method: "POST" });
     const body = await res.json().catch(() => ({}));
     setBusy(false);
-    if (res.ok && body.id) router.push(`/comps/${body.id}`);
+    if (res.ok && body.id) router.push(`/cta/${body.id}`);
     else setError(body?.error?.message ?? "Could not duplicate.");
   }
 
@@ -228,7 +228,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
       onConfirm: async () => {
         const res = await fetch(base, { method: "DELETE" });
         if (res.ok) {
-          router.push("/comps");
+          router.push("/cta");
           router.refresh();
         } else setError("Could not delete.");
       },
@@ -315,7 +315,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
         <div className="min-w-0 space-y-1.5">
           <div className="flex items-center gap-3 text-xs">
             <Link
-              href="/comps"
+              href="/cta"
               className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
             >
               <ArrowLeft className="h-3.5 w-3.5" />

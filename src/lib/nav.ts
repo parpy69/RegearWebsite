@@ -37,7 +37,7 @@ export const primaryNav: NavItem[] = [
     roles: ["MEMBER", "OFFICER", "ADMIN", "OWNER"],
   },
   {
-    href: "/comps",
+    href: "/cta",
     label: "CTA",
     icon: "party",
     roles: ROLES.filter(canViewCta),
