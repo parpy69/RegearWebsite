@@ -995,7 +995,7 @@ function SlotRow({
             <ItemIcon key={`${item.id}-${i}`} item={item} size={22} />
           ))}
           <span className="truncate text-xs text-foreground">
-            {slot.label || (isLeader ? "Party leader" : "")}
+            {slot.label}
           </span>
           {slot.notes ? (
             <button
