@@ -225,6 +225,12 @@ export const slotOpSchema = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("addItem"), item: compItemSchema }),
   z.object({ op: z.literal("removeItem"), itemId: z.string().max(80) }),
+  /** Paste a copied build: replaces items, and notes when given. */
+  z.object({
+    op: z.literal("setBuild"),
+    items: z.array(compItemSchema).max(MAX_SLOT_ITEMS),
+    notes: z.string().trim().max(1000).optional(),
+  }),
 ]);
 export type SlotOp = z.infer<typeof slotOpSchema>;
 
@@ -252,6 +258,16 @@ export function applySlotOp(
           return slot;
         }
         return { ...slot, items: sortBuild([...slot.items, op.item]) };
+      }
+      if (op.op === "setBuild") {
+        const items = op.items.filter(
+          (item, i) => op.items.findIndex((x) => x.id === item.id) === i,
+        );
+        return {
+          ...slot,
+          items: sortBuild(items),
+          notes: op.notes ?? slot.notes,
+        };
       }
       const at = slot.items.findIndex((i) => i.id === op.itemId);
       if (at < 0) return slot;

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  ClipboardPaste,
   Copy,
   Crown,
   GripVertical,
@@ -31,6 +32,7 @@ import {
   isWeaponItem,
   parseCtaRole,
   slotIds,
+  type CompItem,
   type CompSlot,
   type CtaEventView,
   type CtaRole,
@@ -59,6 +61,14 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
   const [error, setError] = useState<string | null>(null);
   /** Tap-to-move fallback for touch screens (no HTML5 drag there). */
   const [moving, setMoving] = useState<string | null>(null);
+  const [copied, setCopied] = useState<CopiedBuild | null>(null);
+
+  useEffect(() => {
+    if (!copied) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setCopied(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [copied]);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const pauseRef = useRef(false);
   const draftBaseRef = useRef<string | undefined>(undefined);
@@ -462,6 +472,24 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
             </div>
           ) : null}
 
+          {copied ? (
+            <div className="surface-panel flex flex-wrap items-center justify-between gap-2 border-primary/50 bg-primary/5 px-4 py-2 text-sm">
+              <span className="flex flex-wrap items-center gap-1.5">
+                Build copied
+                {copied.items.map((item, i) => (
+                  <ItemIcon key={`${item.id}-${i}`} item={item} size={24} />
+                ))}
+                <span className="text-muted-foreground">
+                  — hit Paste on any spot
+                  {copied.notes ? " (notes included)" : ""}.
+                </span>
+              </span>
+              <Button size="sm" variant="ghost" onClick={() => setCopied(null)}>
+                Done
+              </Button>
+            </div>
+          ) : null}
+
           {movingPlayer ? (
             <div className="surface-panel flex flex-wrap items-center justify-between gap-2 border-warning/50 bg-warning/5 px-4 py-2 text-sm">
               <span>
@@ -544,6 +572,22 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
                             dropActive={dropTarget === slot.id}
                             dropProps={dropProps(slot.id, slot.id)}
                             onSlotOp={(op) => slotOp(slot.id, op)}
+                            copied={copied}
+                            onCopy={() =>
+                              setCopied({
+                                slotId: slot.id,
+                                items: slot.items,
+                                notes: slot.notes,
+                              })
+                            }
+                            onPaste={() =>
+                              copied &&
+                              slotOp(slot.id, {
+                                op: "setBuild",
+                                items: copied.items,
+                                notes: copied.notes || undefined,
+                              })
+                            }
                             onMoveHere={() =>
                               moving && void move(moving, slot.id)
                             }
@@ -917,8 +961,17 @@ function PoolEntry({
   );
 }
 
+interface CopiedBuild {
+  slotId: string;
+  items: CompItem[];
+  notes: string;
+}
+
 interface SlotRowProps {
   slot: CompSlot;
+  copied: CopiedBuild | null;
+  onCopy: () => void;
+  onPaste: () => void;
   index: number;
   player: CtaSignupView | null;
   meId: string;
@@ -949,6 +1002,9 @@ function SlotRow({
   onMoveHere,
   onStartMove,
   onUnplace,
+  copied,
+  onCopy,
+  onPaste,
 }: SlotRowProps) {
   const [open, setOpen] = useState(false);
   const isMe = player?.userId === meId;
@@ -961,9 +1017,10 @@ function SlotRow({
     <li
       {...dropProps}
       className={cn(
-        "border-l-4 transition-colors",
+        "group/row border-l-4 transition-colors",
         ROLE_STYLE[slot.role].edge,
         isMe && "bg-primary/5",
+        copied?.slotId === slot.id && "bg-primary/10",
         dropActive && "bg-primary/15",
       )}
     >
@@ -1044,6 +1101,21 @@ function SlotRow({
             ) : null}
           </span>
         </button>
+
+        {canEdit && copied && copied.slotId !== slot.id ? (
+          <SmallBtn onClick={onPaste}>
+            <span className="inline-flex items-center gap-1">
+              <ClipboardPaste className="h-3.5 w-3.5" />
+              Paste
+            </span>
+          </SmallBtn>
+        ) : canEdit && !copied && slot.items.length > 0 ? (
+          <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover/row:opacity-100">
+            <IconAction label="Copy this build" onClick={onCopy}>
+              <Copy className="h-3.5 w-3.5" />
+            </IconAction>
+          </span>
+        ) : null}
 
         <div className="flex w-36 shrink-0 justify-end">
           {player ? (

@@ -73,6 +73,24 @@ describe("applySlotOp", () => {
     expect(removed[0].slots[0].items).toHaveLength(0);
   });
 
+  it("pastes a build: replaces items, keeps notes unless given", () => {
+    const pasted = applySlotOp(comp(), "s1", {
+      op: "setBuild",
+      items: [hood, mace, mace],
+    })!;
+    expect(pasted[0].slots[0].items.map((i) => i.name)).toEqual([
+      "Mace",
+      "Hellion Hood",
+    ]);
+    expect(pasted[0].slots[0].notes).toBe("");
+    const withNotes = applySlotOp(comp(), "s1", {
+      op: "setBuild",
+      items: [mace],
+      notes: "Stay on the caller",
+    })!;
+    expect(withNotes[0].slots[0].notes).toBe("Stay on the caller");
+  });
+
   it("returns null for a deleted spot", () => {
     expect(applySlotOp(comp(), "gone", { op: "set", role: "DPS" })).toBeNull();
   });
