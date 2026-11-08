@@ -26,9 +26,9 @@ describe("allowedTiersForItem", () => {
 
   it("locks Brimstone to T9 unless T10 regear is flagged", () => {
     expect(allowedTiersForItem("Brimstone")).toEqual([9]);
-    expect(
-      allowedTiersForItem("Brimstone", { hasT10Regear: true }),
-    ).toEqual([11, 10, 9]);
+    expect(allowedTiersForItem("Brimstone", { hasT10Regear: true })).toEqual([
+      11, 10, 9,
+    ]);
   });
 
   it("locks heads like Druid Cowl to T8–T9", () => {
@@ -57,9 +57,9 @@ describe("allowedTiersForItem", () => {
   });
 
   it("unlocks Gucci tiers but still gates T10/T11 on the roster flag", () => {
-    expect(
-      allowedTiersForItem("Heavy Mace", { unlockAllTiers: true }),
-    ).toEqual([9, 8, 7]);
+    expect(allowedTiersForItem("Heavy Mace", { unlockAllTiers: true })).toEqual(
+      [9, 8, 7],
+    );
     expect(
       allowedTiersForItem("Heavy Mace", {
         unlockAllTiers: true,
@@ -124,19 +124,31 @@ describe("allowedTiersForItem", () => {
     ).toEqual([10, 9]);
   });
 
-  it("grants T10 access to T10 approved, Runho BS and Rookie BS rosters", () => {
+  it("grants T10 access to T10 approved, Runho, Rookie and Akorthus BS rosters", () => {
     expect(hasT10TierAccess(["t10-regear"])).toBe(true);
     expect(hasT10TierAccess(["dps", "runho-bs"])).toBe(true);
     expect(hasT10TierAccess(["rookie-bs"])).toBe(true);
-    expect(hasT10TierAccess(["dps", "tank", "akorthus-bs"])).toBe(false);
+    expect(hasT10TierAccess(["dps", "tank", "akorthus-bs"])).toBe(true);
+    expect(hasT10TierAccess(["dps", "tank"])).toBe(false);
+  });
+
+  it("lets Akorthus BS pick T10 items and still T11 Brimstone", () => {
+    const akorthus = {
+      hasT10Regear: hasT10TierAccess(["akorthus-bs"]),
+      hasBrimstoneT11: hasBrimstoneT11Access(["akorthus-bs"]),
+      threadSlug: "akorthus-bs",
+    };
+    expect(allowedTiersForItem("Hellfire Hands", akorthus)).toEqual([10, 9]);
+    expect(allowedTiersForItem("Energy Shaper", akorthus)).toEqual([10, 9]);
+    expect(allowedTiersForItem("Brimstone", akorthus)).toEqual([11, 10, 9]);
   });
 
   it("gives Akorthus BS T11 Brimstone only", () => {
     expect(hasBrimstoneT11Access(["akorthus-bs"])).toBe(true);
     expect(hasBrimstoneT11Access(["runho-bs"])).toBe(false);
-    expect(
-      allowedTiersForItem("Brimstone", { hasBrimstoneT11: true }),
-    ).toEqual([11, 9]);
+    expect(allowedTiersForItem("Brimstone", { hasBrimstoneT11: true })).toEqual(
+      [11, 9],
+    );
     expect(
       allowedTiersForItem("Hellfire Hands", { hasBrimstoneT11: true }),
     ).toEqual([9]);

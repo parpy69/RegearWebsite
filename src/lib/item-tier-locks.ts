@@ -261,20 +261,26 @@ export function hasBsShoeTierException(
   categorySlugs: readonly string[],
   threadSlug?: string,
 ): boolean {
-  if (threadSlug === RUNHO_BS_SLUG || threadSlug === ROOKIE_BS_SLUG) return true;
-  return categorySlugs.some(
-    (s) => s === RUNHO_BS_SLUG || s === ROOKIE_BS_SLUG,
-  );
+  if (threadSlug === RUNHO_BS_SLUG || threadSlug === ROOKIE_BS_SLUG)
+    return true;
+  return categorySlugs.some((s) => s === RUNHO_BS_SLUG || s === ROOKIE_BS_SLUG);
 }
 
-/** T10/T11 picks: T10 approved roster, or Runho / Rookie BS roster. */
+const T10_ACCESS_SLUGS = new Set([
+  T10_REGEAR_SLUG,
+  RUNHO_BS_SLUG,
+  ROOKIE_BS_SLUG,
+  AKORTHUS_BS_SLUG,
+]);
+
+/** T10/T11 picks: T10 approved roster, or Runho / Rookie / Akorthus BS roster. */
 export function hasT10TierAccess(categorySlugs: readonly string[]): boolean {
-  return categorySlugs.some(
-    (s) => s === T10_REGEAR_SLUG || s === RUNHO_BS_SLUG || s === ROOKIE_BS_SLUG,
-  );
+  return categorySlugs.some((s) => T10_ACCESS_SLUGS.has(s));
 }
 
-export function hasBrimstoneT11Access(categorySlugs: readonly string[]): boolean {
+export function hasBrimstoneT11Access(
+  categorySlugs: readonly string[],
+): boolean {
   return categorySlugs.includes(AKORTHUS_BS_SLUG);
 }
 
@@ -310,11 +316,7 @@ export function allowedTiersForItem(
   name: string,
   opts: ItemTierLockOptions = {},
 ): readonly number[] {
-  const {
-    allowBsShoeTiers = false,
-    unlockAllTiers = false,
-    threadSlug,
-  } = opts;
+  const { allowBsShoeTiers = false, unlockAllTiers = false, threadSlug } = opts;
   const key = lockKey(name);
   const gucciLock = GUCCI_LOCKS.get(key);
   let allowed: readonly number[];
