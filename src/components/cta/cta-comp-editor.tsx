@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp, Crown, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea } from "@/components/ui/input";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import {
   CTA_ROLES,
@@ -36,7 +37,10 @@ interface Props {
   disabled?: boolean;
 }
 
+const PARTY_SIZES = Array.from({ length: PARTY_SIZE }, (_, i) => i + 1);
+
 export function CtaCompEditor({ draft, onChange, occupants, disabled }: Props) {
+  const confirm = useConfirm();
   const setParties = (fn: (prev: CompParty[]) => CompParty[]) =>
     onChange({ ...draft, parties: fn(draft.parties) });
 
@@ -62,8 +66,37 @@ export function CtaCompEditor({ draft, onChange, occupants, disabled }: Props) {
       return { ...p, slots };
     });
 
+  /** Capped fights (e.g. 50v50): shrink from the bottom, grow with blank DPS spots. */
+  const resizeParty = (party: CompParty, size: number) => {
+    const apply = () =>
+      updateParty(party.id, (p) => ({
+        ...p,
+        slots:
+          size <= p.slots.length
+            ? p.slots.slice(0, size)
+            : [
+                ...p.slots,
+                ...Array.from({ length: size - p.slots.length }, () =>
+                  newSlot(),
+                ),
+              ],
+      }));
+    const bumped = party.slots
+      .slice(size)
+      .map((s) => occupants.get(s.id))
+      .filter((name): name is string => Boolean(name));
+    if (bumped.length === 0) return apply();
+    confirm.ask({
+      title: `Shrink ${party.name || "party"} to ${size}?`,
+      message: `${bumped.join(", ")} ${bumped.length === 1 ? "goes" : "go"} back to the sign-up list when you save.`,
+      confirmLabel: "Shrink",
+      onConfirm: apply,
+    });
+  };
+
   return (
     <div className="space-y-6">
+      {confirm.dialog}
       <CtaPresetBar
         parties={draft.parties}
         onLoad={(parties) => onChange({ ...draft, parties })}
@@ -125,9 +158,22 @@ export function CtaCompEditor({ draft, onChange, occupants, disabled }: Props) {
               className="h-9 max-w-xs font-display font-semibold"
               placeholder={`Party ${partyIndex + 1}`}
             />
-            <span className="text-xs text-muted-foreground">
-              {party.slots.length} / {PARTY_SIZE} spots
-            </span>
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              Size
+              <select
+                value={party.slots.length}
+                disabled={disabled}
+                onChange={(e) => resizeParty(party, Number(e.target.value))}
+                className="h-8 rounded-md border border-input bg-surface/70 px-2 text-xs font-semibold text-foreground"
+              >
+                {PARTY_SIZES.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              / {PARTY_SIZE} spots
+            </label>
             <Button
               type="button"
               size="sm"
