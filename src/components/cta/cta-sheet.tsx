@@ -47,6 +47,11 @@ import { CtaCountdown } from "./cta-countdown";
 import { ItemIcon, ItemSearch, ROLE_STYLE } from "./cta-parts";
 
 const DRAG_MIME = "application/x-cta-player";
+/**
+ * Who's being dragged, kept outside dataTransfer: browser extensions and
+ * text-selection drags can drop or replace custom MIME types mid-drag.
+ */
+let draggingUserId: string | null = null;
 /** Breaks out of the 80rem page container so the list + 3 parties fit side by side. */
 const BREAKOUT =
   "relative left-1/2 w-[min(115rem,calc(100vw-2rem))] -translate-x-1/2";
@@ -288,16 +293,28 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
   function onDrop(e: React.DragEvent, slotId: string | null) {
     e.preventDefault();
     setDropTarget(null);
-    const userId = e.dataTransfer.getData(DRAG_MIME);
+    const userId = e.dataTransfer.getData(DRAG_MIME) || draggingUserId;
+    draggingUserId = null;
     if (userId) void move(userId, slotId);
   }
 
   /** Drop-target wiring shared by spots and the sign-up list. */
   const dropProps = (key: string, slotId: string | null) => ({
     onDragOver: (e: React.DragEvent) => {
-      if (!canArrange || !e.dataTransfer.types.includes(DRAG_MIME)) return;
+      if (
+        !canArrange ||
+        (!draggingUserId && !e.dataTransfer.types.includes(DRAG_MIME))
+      ) {
+        return;
+      }
       e.preventDefault();
-      e.dataTransfer.dropEffect = "move";
+      // A dropEffect outside effectAllowed shows the "not allowed" cursor.
+      const allowed = e.dataTransfer.effectAllowed;
+      e.dataTransfer.dropEffect = /move|all|uninitialized/i.test(allowed)
+        ? "move"
+        : /copy/i.test(allowed)
+          ? "copy"
+          : "link";
       setDropTarget(key);
     },
     onDragLeave: () => setDropTarget((cur) => (cur === key ? null : cur)),
@@ -984,12 +1001,17 @@ function PlayerChip({
     <div
       draggable={canArrange}
       onDragStart={(e) => {
+        draggingUserId = player.userId;
         e.dataTransfer.setData(DRAG_MIME, player.userId);
+        e.dataTransfer.setData("text/plain", player.albionName);
         e.dataTransfer.effectAllowed = "move";
+      }}
+      onDragEnd={() => {
+        draggingUserId = null;
       }}
       className={cn(
         "flex h-6 items-center gap-1 rounded border border-border bg-surface-raised/70 px-1.5 text-xs",
-        canArrange && "cursor-grab active:cursor-grabbing",
+        canArrange && "cursor-grab select-none active:cursor-grabbing",
         moving === player.userId && "border-warning ring-1 ring-warning",
         className,
       )}
