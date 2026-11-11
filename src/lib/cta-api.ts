@@ -1,15 +1,21 @@
 import type { NextRequest } from "next/server";
 import type { Session } from "@/lib/auth";
 import { jsonError, withAuth } from "@/lib/api";
-import { canArrangeCta, canEditCta, canViewCta } from "@/lib/cta-comp";
+import {
+  canArrangeCta,
+  canEditCta,
+  canSeeCtaLog,
+  canViewCta,
+} from "@/lib/cta-comp";
 import { CtaError } from "@/lib/cta-events";
 
-type Level = "view" | "arrange" | "edit";
+type Level = "view" | "arrange" | "edit" | "log";
 
 const CHECK: Record<Level, (role: Session["user"]["role"]) => boolean> = {
   view: canViewCta,
   arrange: canArrangeCta,
   edit: canEditCta,
+  log: canSeeCtaLog,
 };
 
 /**

@@ -55,6 +55,37 @@ export function canSeeSignupNotes(role: Role): boolean {
   return hasAtLeastRole(role, "OFFICER");
 }
 
+/** Sign-up history (joins, leaves, removals, moves). */
+export function canSeeCtaLog(role: Role): boolean {
+  return canViewCta(role) && hasAtLeastRole(role, "ADMIN");
+}
+
+export type CtaLogAction = "JOIN" | "LEAVE" | "REMOVED" | "MOVED";
+
+export interface CtaLogEntry {
+  id: string;
+  action: CtaLogAction;
+  userId: string;
+  name: string;
+  actorName: string | null;
+  /** null = the sign-up list. */
+  fromSpot: string | null;
+  toSpot: string | null;
+  createdAt: string;
+}
+
+/** "Party 2 · #5 Tank" */
+export function ctaSpotLabel(parties: CompParty[], slotId: string): string {
+  for (const [pi, party] of parties.entries()) {
+    const si = party.slots.findIndex((s) => s.id === slotId);
+    if (si < 0) continue;
+    const slot = party.slots[si];
+    const what = slot.label || CTA_ROLE_LABEL[slot.role];
+    return `${party.name || `Party ${pi + 1}`} · #${si + 1} ${what}`;
+  }
+  return "a spot";
+}
+
 /** Strip other people's sign-up notes before the view leaves the server. */
 export function redactCtaView(
   view: CtaEventView,

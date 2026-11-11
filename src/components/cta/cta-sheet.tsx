@@ -32,6 +32,7 @@ import {
   SIGNUP_NOTE_MAX,
   SIGNUP_ROLES,
   applySlotOp,
+  ctaSpotLabel,
   isWeaponItem,
   parseCtaRole,
   slotIds,
@@ -44,6 +45,7 @@ import {
 } from "@/lib/cta-comp";
 import { CtaCompEditor, type CompDraft } from "./cta-comp-editor";
 import { CtaCountdown } from "./cta-countdown";
+import { CtaLogButton } from "./cta-log";
 import { ItemIcon, ItemSearch, ROLE_STYLE } from "./cta-parts";
 
 const DRAG_MIME = "application/x-cta-player";
@@ -62,9 +64,16 @@ interface Props {
   me: { id: string; albionName: string };
   canArrange: boolean;
   canEdit: boolean;
+  canSeeLog: boolean;
 }
 
-export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
+export function CtaSheet({
+  initial,
+  me,
+  canArrange,
+  canEdit,
+  canSeeLog,
+}: Props) {
   const router = useRouter();
   const confirm = useConfirm();
   const [event, setEvent] = useState(initial);
@@ -333,7 +342,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
     <div className="-mt-4 space-y-3">
       <header
         className={cn(
-          "flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3",
+          "relative z-30 flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3",
           !draft && `${BREAKOUT} lg:pl-[15.75rem]`,
         )}
       >
@@ -469,6 +478,10 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
               Sign-ups are closed
             </span>
           )}
+
+          {canSeeLog && !draft ? (
+            <CtaLogButton eventId={event.id} startTime={event.startTime} />
+          ) : null}
 
           {canEdit && draft ? (
             <>
@@ -706,14 +719,7 @@ export function CtaSheet({ initial, me, canArrange, canEdit }: Props) {
 }
 
 function spotLabel(event: CtaEventView, slotId: string): string {
-  for (const [pi, party] of event.parties.entries()) {
-    const si = party.slots.findIndex((s) => s.id === slotId);
-    if (si < 0) continue;
-    const slot = party.slots[si];
-    const what = slot.label || CTA_ROLE_LABEL[slot.role];
-    return `${party.name || `Party ${pi + 1}`} · #${si + 1} ${what}`;
-  }
-  return "a spot";
+  return ctaSpotLabel(event.parties, slotId);
 }
 
 interface DropProps {

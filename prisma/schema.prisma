@@ -564,8 +564,31 @@ model CtaEvent {
   updatedAt   DateTime    @updatedAt
 
   signups     CtaSignup[]
+  logs        CtaLog[]
 
   @@index([createdAt])
+}
+
+/**
+ * Admin-only sign-up history (who joined, left, got removed or moved).
+ * Names and spots are snapshots so the log survives renames and comp edits.
+ */
+model CtaLog {
+  id        String   @id @default(cuid())
+  event     CtaEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId   String
+  /// JOIN | LEAVE | REMOVED | MOVED
+  action    String
+  userId    String
+  name      String
+  /// Who did it when it wasn't the player themselves (REMOVED / MOVED).
+  actorName String?
+  /// Spot label, or null = the sign-up list.
+  fromSpot  String?
+  toSpot    String?
+  createdAt DateTime @default(now())
+
+  @@index([eventId, createdAt])
 }
 
 /** Reusable comp layouts ("Full Brawl", "ZvZ") — same JSON shape as `CtaEvent.parties`. */

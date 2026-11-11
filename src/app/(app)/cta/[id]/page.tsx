@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireActiveSession } from "@/lib/auth";
-import { canArrangeCta, canEditCta, canViewCta } from "@/lib/cta-comp";
+import {
+  canArrangeCta,
+  canEditCta,
+  canSeeCtaLog,
+  canViewCta,
+} from "@/lib/cta-comp";
 import { getCtaEventTitle, getCtaEventViewFor } from "@/lib/cta-events";
 import { CtaSheet } from "@/components/cta/cta-sheet";
 
@@ -28,6 +33,7 @@ export default async function CtaSheetPage({ params }: Props) {
       me={{ id: user.id, albionName: user.albionName }}
       canArrange={canArrangeCta(user.role)}
       canEdit={canEditCta(user.role)}
+      canSeeLog={canSeeCtaLog(user.role)}
     />
   );
 }

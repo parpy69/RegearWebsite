@@ -28,9 +28,9 @@ export const POST = withCta<Ctx>(
     const { id } = await params;
     const body = await parseJson(req, bodySchema);
     if (body.action === "move") {
-      await moveSignup(id, body.userId, body.toSlotId);
+      await moveSignup(id, body.userId, body.toSlotId, session.user);
     } else {
-      await leaveCta(id, body.userId);
+      await leaveCta(id, body.userId, session.user);
     }
     return jsonOk({ event: await getCtaEventViewFor(id, session.user) });
   },

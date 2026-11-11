@@ -8,6 +8,7 @@ import {
   newParty,
   normalizeParties,
   applySlotOp,
+  ctaSpotLabel,
   parseCtaRole,
   resolveCtaStart,
   slotIds,
@@ -16,7 +17,50 @@ import {
   type CtaRole,
   type CtaEventSummary,
   type CtaEventView,
+  type CtaLogAction,
+  type CtaLogEntry,
 } from "@/lib/cta-comp";
+
+type Actor = { id: string; albionName: string };
+
+/** Best-effort: a failed log write never undoes the sign-up change. */
+async function writeLog(
+  eventId: string,
+  rows: {
+    action: CtaLogAction;
+    userId: string;
+    name: string;
+    actorName?: string | null;
+    fromSpot?: string | null;
+    toSpot?: string | null;
+  }[],
+): Promise<void> {
+  try {
+    await prisma.ctaLog.createMany({
+      data: rows.map((r) => ({ eventId, ...r })),
+    });
+  } catch (err) {
+    console.error("[cta] log write failed", err);
+  }
+}
+
+export async function listCtaLog(eventId: string): Promise<CtaLogEntry[]> {
+  const rows = await prisma.ctaLog.findMany({
+    where: { eventId },
+    orderBy: { createdAt: "desc" },
+    take: 300,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    action: r.action as CtaLogAction,
+    userId: r.userId,
+    name: r.name,
+    actorName: r.actorName,
+    fromSpot: r.fromSpot,
+    toSpot: r.toSpot,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
 
 export class CtaError extends Error {
   constructor(
@@ -291,7 +335,7 @@ export async function signUpForCta(
     throw new CtaError(403, "Sign-ups are closed for this CTA.");
   }
   try {
-    await prisma.ctaSignup.create({
+    const row = await prisma.ctaSignup.create({
       data: {
         eventId,
         userId,
@@ -300,14 +344,36 @@ export async function signUpForCta(
         note: note ?? null,
         late: fields.late ?? false,
       },
+      select: { user: { select: { albionName: true } } },
     });
+    await writeLog(eventId, [
+      { action: "JOIN", userId, name: row.user.albionName },
+    ]);
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
   }
 }
 
-export async function leaveCta(eventId: string, userId: string): Promise<void> {
-  await prisma.ctaSignup.deleteMany({ where: { eventId, userId } });
+/** `actor` set and not the player = an admin removed them. */
+export async function leaveCta(
+  eventId: string,
+  userId: string,
+  actor?: Actor,
+): Promise<void> {
+  const view = await getCtaEventView(eventId);
+  const res = await prisma.ctaSignup.deleteMany({ where: { eventId, userId } });
+  const was = view?.signups.find((s) => s.userId === userId);
+  if (!view || !was || res.count === 0) return;
+  const removed = actor && actor.id !== userId;
+  await writeLog(eventId, [
+    {
+      action: removed ? "REMOVED" : "LEAVE",
+      userId,
+      name: was.albionName,
+      actorName: removed ? actor.albionName : null,
+      fromSpot: was.slotId ? ctaSpotLabel(view.parties, was.slotId) : null,
+    },
+  ]);
 }
 
 /**
@@ -318,6 +384,7 @@ export async function moveSignup(
   eventId: string,
   userId: string,
   toSlotId: string | null,
+  actor?: Actor,
 ): Promise<void> {
   const view = await requireView(eventId);
   if (toSlotId !== null && !slotIds(view.parties).has(toSlotId)) {
@@ -331,12 +398,38 @@ export async function moveSignup(
       ? undefined
       : view.signups.find((s) => s.slotId === toSlotId);
   const where = (uid: string) => ({ eventId_userId: { eventId, userId: uid } });
+  const label = (slotId: string | null) =>
+    slotId ? ctaSpotLabel(view.parties, slotId) : null;
+  const logMoves = () =>
+    writeLog(eventId, [
+      {
+        action: "MOVED",
+        userId,
+        name: mover.albionName,
+        actorName: actor?.albionName ?? null,
+        fromSpot: label(mover.slotId),
+        toSpot: label(toSlotId),
+      },
+      ...(target
+        ? [
+            {
+              action: "MOVED" as const,
+              userId: target.userId,
+              name: target.albionName,
+              actorName: actor?.albionName ?? null,
+              fromSpot: label(target.slotId),
+              toSpot: label(mover.slotId),
+            },
+          ]
+        : []),
+    ]);
   try {
     if (!target) {
       await prisma.ctaSignup.update({
         where: where(userId),
         data: { slotId: toSlotId },
       });
+      await logMoves();
       return;
     }
     // Park the mover first so the (eventId, slotId) unique never collides.
@@ -354,6 +447,7 @@ export async function moveSignup(
         data: { slotId: toSlotId },
       }),
     ]);
+    await logMoves();
   } catch (err) {
     if (isUniqueViolation(err)) {
       throw new CtaError(409, "The sheet changed — refresh and try again.");
