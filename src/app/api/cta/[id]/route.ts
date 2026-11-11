@@ -18,6 +18,7 @@ const patchSchema = z.object({
   startsAt: z.string().trim().max(60).optional(),
   notes: z.string().max(4000).optional(),
   signupsOpen: z.boolean().optional(),
+  ended: z.boolean().optional(),
   parties: compPartiesSchema.optional(),
   baseUpdatedAt: z.string().datetime().optional(),
 });

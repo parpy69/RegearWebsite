@@ -54,21 +54,38 @@ export function CtaStartPreview({ text }: { text: string }) {
 
 export function CtaCountdown({
   startTime,
+  endedAt,
   className,
 }: {
   startTime: string | null;
+  endedAt: string | null;
   className?: string;
 }) {
   // null until mounted: server time ≠ client time would break hydration.
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!startTime) return;
+    if (!startTime || endedAt) return;
     setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [startTime]);
+  }, [startTime, endedAt]);
 
+  if (endedAt) {
+    const ended = new Date(endedAt);
+    return (
+      <span
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-0.5 text-sm font-bold text-muted-foreground",
+          className,
+        )}
+        title={`Ended ${ended.toISOString().slice(0, 16).replace("T", " ")} UTC`}
+      >
+        <Timer className="h-4 w-4 shrink-0" />
+        Ended
+      </span>
+    );
+  }
   if (!startTime || now === null) return null;
   const start = new Date(startTime);
   const left = start.getTime() - now;

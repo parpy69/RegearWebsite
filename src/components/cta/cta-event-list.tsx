@@ -216,7 +216,7 @@ export function CtaEventList({
                     {ev.title}
                   </span>
                   <Badge tone={ev.signupsOpen ? "success" : "muted"}>
-                    {ev.signupsOpen ? "Open" : "Closed"}
+                    {ev.endedAt ? "Ended" : ev.signupsOpen ? "Open" : "Closed"}
                   </Badge>
                 </div>
                 {ev.startsAt ? (
@@ -224,7 +224,11 @@ export function CtaEventList({
                     {ev.startsAt}
                   </span>
                 ) : null}
-                <CtaCountdown startTime={ev.startTime} className="w-fit" />
+                <CtaCountdown
+                  startTime={ev.startTime}
+                  endedAt={ev.endedAt}
+                  className="w-fit"
+                />
 
                 <span className="mt-auto inline-flex items-center gap-1.5 text-sm text-foreground">
                   <UsersRound className="h-4 w-4 text-primary" />

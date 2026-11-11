@@ -392,6 +392,8 @@ export interface CtaEventView {
   signups: CtaSignupView[];
   /** ISO moment resolved from `startsAt`; null = text had no time. */
   startTime: string | null;
+  /** Set when an admin ended the CTA. */
+  endedAt: string | null;
   updatedAt: string;
 }
 
@@ -412,5 +414,6 @@ export interface CtaEventSummary {
   signupCount: number;
   placedCount: number;
   startTime: string | null;
+  endedAt: string | null;
   createdAt: string;
 }

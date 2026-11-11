@@ -8,11 +8,13 @@ import {
   ClipboardPaste,
   Copy,
   Crown,
+  Flag,
   GripVertical,
   Lock,
   LockOpen,
   Move,
   Pencil,
+  RotateCcw,
   Clock,
   MessageSquareText,
   ScrollText,
@@ -228,6 +230,18 @@ export function CtaSheet({
   const toggleOpen = () =>
     call(base, { method: "PATCH", body: { signupsOpen: !event.signupsOpen } });
 
+  const toggleEnded = () =>
+    event.endedAt
+      ? call(base, { method: "PATCH", body: { ended: false } })
+      : confirm.ask({
+          title: "End this CTA?",
+          message:
+            "It shows as Ended everywhere and sign-ups close. Members can't join, edit or leave anymore. You can reopen it.",
+          confirmLabel: "End CTA",
+          onConfirm: () =>
+            call(base, { method: "PATCH", body: { ended: true } }),
+        });
+
   async function duplicate() {
     setBusy(true);
     const res = await fetch(`${base}/duplicate`, { method: "POST" });
@@ -366,9 +380,9 @@ export function CtaSheet({
               {event.title}
             </h1>
             <Badge tone={event.signupsOpen ? "success" : "muted"}>
-              {event.signupsOpen ? "Open" : "Closed"}
+              {event.endedAt ? "Ended" : event.signupsOpen ? "Open" : "Closed"}
             </Badge>
-            <CtaCountdown startTime={event.startTime} />
+            <CtaCountdown startTime={event.startTime} endedAt={event.endedAt} />
             <Badge>
               {bySlot.size} / {totalSlots} placed
             </Badge>
@@ -399,7 +413,13 @@ export function CtaSheet({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {draft ? null : mine ? (
+          {draft ? null : event.endedAt && !canArrange ? (
+            <span className="text-xs text-muted-foreground">
+              {mine?.slotId
+                ? `This CTA has ended · you were in ${spotLabel(event, mine.slotId)}`
+                : "This CTA has ended"}
+            </span>
+          ) : mine ? (
             <span className="inline-flex h-8 items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 pl-3 pr-1 text-xs text-foreground">
               {mine.slotId ? (
                 <>
@@ -503,15 +523,30 @@ export function CtaSheet({
                 size="sm"
                 variant="secondary"
                 disabled={busy}
-                onClick={toggleOpen}
+                onClick={toggleEnded}
               >
-                {event.signupsOpen ? (
-                  <Lock className="h-3.5 w-3.5" />
+                {event.endedAt ? (
+                  <RotateCcw className="h-3.5 w-3.5" />
                 ) : (
-                  <LockOpen className="h-3.5 w-3.5" />
+                  <Flag className="h-3.5 w-3.5" />
                 )}
-                {event.signupsOpen ? "Close sign-ups" : "Open sign-ups"}
+                {event.endedAt ? "Reopen CTA" : "End CTA"}
               </Button>
+              {event.endedAt ? null : (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={toggleOpen}
+                >
+                  {event.signupsOpen ? (
+                    <Lock className="h-3.5 w-3.5" />
+                  ) : (
+                    <LockOpen className="h-3.5 w-3.5" />
+                  )}
+                  {event.signupsOpen ? "Close sign-ups" : "Open sign-ups"}
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="secondary"

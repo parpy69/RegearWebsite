@@ -91,6 +91,7 @@ export async function listCtaEvents(): Promise<CtaEventSummary[]> {
       title: true,
       startsAt: true,
       startTime: true,
+      endedAt: true,
       signupsOpen: true,
       parties: true,
       createdAt: true,
@@ -109,6 +110,7 @@ export async function listCtaEvents(): Promise<CtaEventSummary[]> {
       placedCount: row.signups.filter((s) => s.slotId && live.has(s.slotId))
         .length,
       startTime: row.startTime?.toISOString() ?? null,
+      endedAt: row.endedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
     };
   });
@@ -152,6 +154,7 @@ export async function getCtaEventView(
       late: s.late,
     })),
     startTime: row.startTime?.toISOString() ?? null,
+    endedAt: row.endedAt?.toISOString() ?? null,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -233,12 +236,15 @@ export async function updateCtaEvent(
     startsAt?: string;
     notes?: string;
     signupsOpen?: boolean;
+    /** true = end now (also closes sign-ups), false = back to upcoming / live. */
+    ended?: boolean;
     parties?: unknown;
     /** updatedAt the editor started from; a mismatch means someone else saved. */
     baseUpdatedAt?: string;
   },
 ): Promise<void> {
   const current = await requireView(id);
+  const ending = patch.ended === true && !current.endedAt;
   const parties =
     patch.parties === undefined ? undefined : normalizeParties(patch.parties);
   const startChanged =
@@ -250,7 +256,8 @@ export async function updateCtaEvent(
       ? resolveCtaStart(patch.startsAt ?? "", new Date())
       : undefined,
     notes: patch.notes,
-    signupsOpen: patch.signupsOpen,
+    signupsOpen: ending ? false : patch.signupsOpen,
+    endedAt: ending ? new Date() : patch.ended === false ? null : undefined,
     parties: parties ? toJson(parties) : undefined,
   };
   if (!parties) {
@@ -323,6 +330,9 @@ export async function signUpForCta(
   opts: { ignoreClosed?: boolean } = {},
 ): Promise<void> {
   const view = await requireView(eventId);
+  if (view.endedAt && !opts.ignoreClosed) {
+    throw new CtaError(403, "This CTA has ended.");
+  }
   const note = fields.note === undefined ? undefined : fields.note || null;
   if (view.signups.some((s) => s.userId === userId)) {
     await prisma.ctaSignup.updateMany({
@@ -359,8 +369,12 @@ export async function leaveCta(
   eventId: string,
   userId: string,
   actor?: Actor,
+  opts: { allowEnded?: boolean } = {},
 ): Promise<void> {
   const view = await getCtaEventView(eventId);
+  if (view?.endedAt && !opts.allowEnded) {
+    throw new CtaError(403, "This CTA has ended.");
+  }
   const res = await prisma.ctaSignup.deleteMany({ where: { eventId, userId } });
   const was = view?.signups.find((s) => s.userId === userId);
   if (!view || !was || res.count === 0) return;

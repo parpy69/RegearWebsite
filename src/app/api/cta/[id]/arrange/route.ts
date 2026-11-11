@@ -30,7 +30,7 @@ export const POST = withCta<Ctx>(
     if (body.action === "move") {
       await moveSignup(id, body.userId, body.toSlotId, session.user);
     } else {
-      await leaveCta(id, body.userId, session.user);
+      await leaveCta(id, body.userId, session.user, { allowEnded: true });
     }
     return jsonOk({ event: await getCtaEventViewFor(id, session.user) });
   },

@@ -555,6 +555,8 @@ model CtaEvent {
   startsAt    String      @default("")
   /// `startsAt` resolved to a real moment when saved (drives the countdown).
   startTime   DateTime?
+  /// Set when an admin ends the CTA; null = upcoming / live.
+  endedAt     DateTime?
   notes       String      @default("") @db.Text
   signupsOpen Boolean     @default(true)
   parties     Json

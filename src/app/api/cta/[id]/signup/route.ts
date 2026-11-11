@@ -42,7 +42,9 @@ export const DELETE = withCta<Ctx>(
   "view",
   async (_req, { params, session }) => {
     const { id } = await params;
-    await leaveCta(id, session.user.id, session.user);
+    await leaveCta(id, session.user.id, session.user, {
+      allowEnded: canArrangeCta(session.user.role),
+    });
     return jsonOk({ event: await getCtaEventViewFor(id, session.user) });
   },
 );

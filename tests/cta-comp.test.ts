@@ -139,6 +139,7 @@ describe("redactCtaView", () => {
     signupsOpen: true,
     parties: [],
     startTime: null,
+    endedAt: null,
     updatedAt: "",
     signups: [
       {
