@@ -160,6 +160,22 @@ describe("allowedTiersForItem", () => {
     ).toEqual([9, 8, 7]);
   });
 
+  it("keeps Royal Armor T8 unless the submitter has T10 access", () => {
+    expect(allowedTiersForItem("Royal Armor")).toEqual([8]);
+    expect(allowedTiersForItem("royal armor", { threadSlug: "tank" })).toEqual([
+      8,
+    ]);
+    expect(
+      allowedTiersForItem("Royal Armor", { unlockAllTiers: true }),
+    ).toEqual([8, 7]);
+    expect(allowedTiersForItem("Royal Armor", { hasT10Regear: true })).toEqual([
+      9, 8,
+    ]);
+    expect(allowedTiersForItem("Royal Armor", { bypassT10Lock: true })).toEqual(
+      [9, 8],
+    );
+  });
+
   it("lets ADMIN/OWNER bypass the T10 roster gate", () => {
     expect(
       allowedTiersForItem("Hellfire Hands", { bypassT10Lock: true }),

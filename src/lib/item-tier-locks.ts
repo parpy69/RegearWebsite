@@ -296,6 +296,11 @@ export function actorUnlocksAllItemTiers(role?: string | null): boolean {
 /** High → low, same order as the dropdown. */
 const BRIMSTONE_KEYS = new Set(["brimstone"]);
 
+/** Sub-T10 tiers that still need the T10 roster (everyone else stays lower). */
+const T10_ROSTER_ONLY_TIERS = new Map<string, readonly number[]>([
+  [lockKey("Royal Armor"), [9]],
+]);
+
 function applyT10RosterGate(
   key: string,
   allowed: readonly number[],
@@ -306,10 +311,11 @@ function applyT10RosterGate(
   }: ItemTierLockOptions,
 ): readonly number[] {
   if (bypassT10Lock || hasT10Regear) return allowed;
+  const rosterOnly = T10_ROSTER_ONLY_TIERS.get(key) ?? [];
   if (hasBrimstoneT11 && BRIMSTONE_KEYS.has(key)) {
     return allowed.filter((t) => t < 10 || t === 11);
   }
-  return allowed.filter((t) => t < 10);
+  return allowed.filter((t) => t < 10 && !rosterOnly.includes(t));
 }
 
 export function allowedTiersForItem(
