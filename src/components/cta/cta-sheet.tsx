@@ -342,7 +342,7 @@ export function CtaSheet({
     <div className="-mt-4 space-y-3">
       <header
         className={cn(
-          "relative z-30 flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3",
+          "relative z-10 flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3",
           !draft && `${BREAKOUT} lg:pl-[15.75rem]`,
         )}
       >
