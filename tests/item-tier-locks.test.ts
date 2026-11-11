@@ -176,6 +176,17 @@ describe("allowedTiersForItem", () => {
     );
   });
 
+  it.each(["Royal Robe", "Royal Jacket", "Feyscale Robe"])(
+    "keeps %s T8 unless the submitter has T10 access",
+    (name) => {
+      expect(allowedTiersForItem(name)).toEqual([8]);
+      expect(allowedTiersForItem(name, { hasT10Regear: true })).toEqual([9, 8]);
+      expect(allowedTiersForItem(name, { bypassT10Lock: true })).toEqual([
+        9, 8,
+      ]);
+    },
+  );
+
   it("lets ADMIN/OWNER bypass the T10 roster gate", () => {
     expect(
       allowedTiersForItem("Hellfire Hands", { bypassT10Lock: true }),

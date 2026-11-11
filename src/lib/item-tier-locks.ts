@@ -299,6 +299,9 @@ const BRIMSTONE_KEYS = new Set(["brimstone"]);
 /** Sub-T10 tiers that still need the T10 roster (everyone else stays lower). */
 const T10_ROSTER_ONLY_TIERS = new Map<string, readonly number[]>([
   [lockKey("Royal Armor"), [9]],
+  [lockKey("Royal Robe"), [9]],
+  [lockKey("Royal Jacket"), [9]],
+  [lockKey("Feyscale Robe"), [9]],
 ]);
 
 function applyT10RosterGate(
