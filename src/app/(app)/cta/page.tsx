@@ -14,7 +14,7 @@ export default async function CtaPage() {
   const { user } = await requireActiveSession();
   if (!canViewCta(user.role)) notFound();
   const canEdit = canEditCta(user.role);
-  const [events, presets] = await Promise.all([
+  const [{ events, hasMore }, presets] = await Promise.all([
     listCtaEvents(),
     canEdit ? listCtaPresets() : Promise.resolve([]),
   ]);
@@ -38,7 +38,13 @@ export default async function CtaPage() {
           </>
         }
       />
-      <CtaEventList events={events} presets={presets} canEdit={canEdit} />
+      <CtaEventList
+        events={events}
+        hasMore={hasMore}
+        serverNow={Date.now()}
+        presets={presets}
+        canEdit={canEdit}
+      />
     </div>
   );
 }

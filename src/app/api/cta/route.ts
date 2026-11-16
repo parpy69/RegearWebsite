@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { jsonOk, parseJson } from "@/lib/api";
+import { jsonError, jsonOk, parseJson } from "@/lib/api";
 import { withCta } from "@/lib/cta-api";
 import { MAX_PARTIES } from "@/lib/cta-comp";
 import { createCtaEvent, listCtaEvents } from "@/lib/cta-events";
@@ -15,8 +15,18 @@ const createSchema = z.object({
   partyCount: z.number().int().min(1).max(MAX_PARTIES).optional(),
 });
 
-export const GET = withCta("view", async () => {
-  return jsonOk({ events: await listCtaEvents() });
+const listQuery = z.object({
+  before: z.string().datetime().optional(),
+});
+
+/** `?before=<createdAt ISO>` pages back through older CTAs. */
+export const GET = withCta("view", async (req) => {
+  const parsed = listQuery.safeParse(
+    Object.fromEntries(req.nextUrl.searchParams),
+  );
+  if (!parsed.success) return jsonError(400, "Invalid cursor.");
+  const before = parsed.data.before ? new Date(parsed.data.before) : undefined;
+  return jsonOk(await listCtaEvents({ before }));
 });
 
 export const POST = withCta("edit", async (req, { session }) => {

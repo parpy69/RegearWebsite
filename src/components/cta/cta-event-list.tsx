@@ -1,9 +1,17 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronRight,
+  Pencil,
+  Plus,
+  Trash2,
+  UsersRound,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +20,7 @@ import { CtaCountdown, CtaStartPreview } from "@/components/cta/cta-countdown";
 import {
   MAX_PARTIES,
   PARTY_SIZE,
+  isCtaPast,
   type CtaEventSummary,
   type CtaPresetSummary,
 } from "@/lib/cta-comp";
@@ -30,16 +39,89 @@ function fmtUtc(iso: string, withTime = false): string {
 }
 
 export function CtaEventList({
-  events,
+  events: initialEvents,
+  hasMore: initialHasMore,
+  serverNow,
   presets: initialPresets,
   canEdit,
 }: {
   events: CtaEventSummary[];
+  hasMore: boolean;
+  /** Same clock on server and first client render, so the split can't mismatch. */
+  serverNow: number;
   presets: CtaPresetSummary[];
   canEdit: boolean;
 }) {
   const router = useRouter();
   const confirm = useConfirm();
+  const [events, setEvents] = useState(initialEvents);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [pastOpen, setPastOpen] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [now, setNow] = useState(serverNow);
+
+  useEffect(() => {
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const { active, past, pastByMonth } = useMemo(() => {
+    const active: CtaEventSummary[] = [];
+    const past: CtaEventSummary[] = [];
+    for (const ev of events) (isCtaPast(ev, now) ? past : active).push(ev);
+    // Soonest first; no time set goes last.
+    active.sort(
+      (a, b) =>
+        (a.startTime ? Date.parse(a.startTime) : Infinity) -
+          (b.startTime ? Date.parse(b.startTime) : Infinity) ||
+        b.createdAt.localeCompare(a.createdAt),
+    );
+    past.sort((a, b) => ctaDay(b).localeCompare(ctaDay(a)));
+    const months = new Map<string, CtaEventSummary[]>();
+    for (const ev of past) {
+      const key = new Date(ctaDay(ev)).toLocaleString("en-GB", {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+      months.set(key, [...(months.get(key) ?? []), ev]);
+    }
+    return { active, past, pastByMonth: [...months] };
+  }, [events, now]);
+
+  async function loadMore() {
+    const oldest = events.reduce<string | null>(
+      (min, ev) => (!min || ev.createdAt < min ? ev.createdAt : min),
+      null,
+    );
+    if (!oldest) return;
+    setLoadingMore(true);
+    setLoadError(null);
+    try {
+      const res = await fetch(`/api/cta?before=${encodeURIComponent(oldest)}`, {
+        cache: "no-store",
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !Array.isArray(body.events)) {
+        setLoadError(body?.error?.message ?? "Could not load older CTAs.");
+        return;
+      }
+      setEvents((prev) => {
+        const seen = new Set(prev.map((e) => e.id));
+        return [
+          ...prev,
+          ...(body.events as CtaEventSummary[]).filter((e) => !seen.has(e.id)),
+        ];
+      });
+      setHasMore(Boolean(body.hasMore));
+    } catch {
+      setLoadError("Could not load older CTAs.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
   const [title, setTitle] = useState("");
   const [startsAt, setStartsAt] = useState("");
   const [presets, setPresets] = useState(initialPresets);
@@ -212,58 +294,121 @@ export function CtaEventList({
         </div>
       ) : null}
 
-      {events.length === 0 ? (
+      {active.length === 0 ? (
         <div className="surface-panel px-5 py-10 text-center text-sm text-muted-foreground">
-          No CTAs yet.
+          {events.length === 0 ? "No CTAs yet." : "No upcoming CTAs."}
         </div>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {events.map((ev) => (
-            <li key={ev.id}>
-              <Link
-                href={`/cta/${ev.id}`}
-                className="surface-panel flex h-full flex-col gap-2 p-5 transition-colors hover:border-primary/50"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-display text-lg font-semibold text-foreground">
-                    {ev.title}
-                  </span>
-                  <Badge tone={ev.signupsOpen ? "success" : "muted"}>
-                    {ev.endedAt ? "Ended" : ev.signupsOpen ? "Open" : "Closed"}
-                  </Badge>
-                </div>
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-                  {ev.startsAt ? (
-                    <span className="font-semibold text-foreground">
-                      {ev.startsAt}
-                    </span>
-                  ) : null}
-                  <span
-                    className="inline-flex items-center gap-1 text-muted-foreground"
-                    title={`Created ${fmtUtc(ev.createdAt, true)}`}
-                  >
-                    <CalendarDays className="h-3.5 w-3.5" />
-                    {fmtUtc(ev.startTime ?? ev.createdAt)}
-                  </span>
-                </span>
-                <CtaCountdown
-                  startTime={ev.startTime}
-                  endedAt={ev.endedAt}
-                  className="w-fit"
-                />
-
-                <span className="mt-auto inline-flex items-center gap-1.5 text-sm text-foreground">
-                  <UsersRound className="h-4 w-4 text-primary" />
-                  {ev.signupCount} signed up · {ev.placedCount} / {ev.slotCount}{" "}
-                  placed
-                </span>
-              </Link>
-            </li>
+        <ul className={GRID}>
+          {active.map((ev) => (
+            <EventCard key={ev.id} ev={ev} />
           ))}
         </ul>
       )}
+
+      {past.length > 0 || hasMore ? (
+        <section className="space-y-4">
+          <button
+            type="button"
+            onClick={() => setPastOpen((v) => !v)}
+            aria-expanded={pastOpen}
+            className="flex w-full items-center gap-2 border-b border-border pb-2 text-left font-display text-lg font-semibold text-foreground"
+          >
+            <ChevronRight
+              className={cn(
+                "h-4 w-4 text-muted-foreground transition-transform",
+                pastOpen && "rotate-90",
+              )}
+            />
+            Past CTAs
+            <span className="text-sm font-normal text-muted-foreground">
+              {past.length}
+              {hasMore ? "+" : ""}
+            </span>
+          </button>
+
+          {pastOpen ? (
+            <>
+              {pastByMonth.map(([month, list]) => (
+                <div key={month} className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    {month} · {list.length}
+                  </h3>
+                  <ul className={GRID}>
+                    {list.map((ev) => (
+                      <EventCard key={ev.id} ev={ev} />
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {hasMore ? (
+                <div className="flex flex-col items-center gap-1">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={loadingMore}
+                    onClick={() => void loadMore()}
+                  >
+                    Load older CTAs
+                  </Button>
+                  {loadError ? (
+                    <p className="text-xs text-destructive">{loadError}</p>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </section>
+      ) : null}
       {confirm.dialog}
     </div>
+  );
+}
+
+const GRID = "grid gap-3 md:grid-cols-2 xl:grid-cols-3";
+
+/** The day the CTA ran (its start), else the day it was made. */
+const ctaDay = (ev: CtaEventSummary) => ev.startTime ?? ev.createdAt;
+
+function EventCard({ ev }: { ev: CtaEventSummary }) {
+  return (
+    <li>
+      <Link
+        href={`/cta/${ev.id}`}
+        className="surface-panel flex h-full flex-col gap-2 p-5 transition-colors hover:border-primary/50"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <span className="font-display text-lg font-semibold text-foreground">
+            {ev.title}
+          </span>
+          <Badge tone={ev.signupsOpen ? "success" : "muted"}>
+            {ev.endedAt ? "Ended" : ev.signupsOpen ? "Open" : "Closed"}
+          </Badge>
+        </div>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+          {ev.startsAt ? (
+            <span className="font-semibold text-foreground">{ev.startsAt}</span>
+          ) : null}
+          <span
+            className="inline-flex items-center gap-1 text-muted-foreground"
+            title={`Created ${fmtUtc(ev.createdAt, true)}`}
+          >
+            <CalendarDays className="h-3.5 w-3.5" />
+            {fmtUtc(ctaDay(ev))}
+          </span>
+        </span>
+        <CtaCountdown
+          startTime={ev.startTime}
+          endedAt={ev.endedAt}
+          className="w-fit"
+        />
+
+        <span className="mt-auto inline-flex items-center gap-1.5 text-sm text-foreground">
+          <UsersRound className="h-4 w-4 text-primary" />
+          {ev.signupCount} signed up · {ev.placedCount} / {ev.slotCount} placed
+        </span>
+      </Link>
+    </li>
   );
 }
 

@@ -3,6 +3,7 @@ import {
   PARTY_SIZE,
   SIGNUP_ROLES,
   applySlotOp,
+  isCtaPast,
   redactCtaView,
   resolveCtaStart,
   canArrangeCta,
@@ -172,6 +173,29 @@ describe("redactCtaView", () => {
       const out = redactCtaView(view, { id: "me", role });
       expect(out.signups.map((s) => s.note)).toEqual(["x GA", "x Siegebow"]);
     }
+  });
+});
+
+describe("isCtaPast", () => {
+  const start = "2026-11-12T14:00:00.000Z";
+  const t = (iso: string) => Date.parse(iso);
+
+  it("is past once ended, whatever the time", () => {
+    expect(
+      isCtaPast({ startTime: start, endedAt: start }, t("2026-11-12T13:00Z")),
+    ).toBe(true);
+  });
+
+  it("stays active until 2h after start", () => {
+    const ev = { startTime: start, endedAt: null };
+    expect(isCtaPast(ev, t("2026-11-12T15:59Z"))).toBe(false);
+    expect(isCtaPast(ev, t("2026-11-12T16:00Z"))).toBe(true);
+  });
+
+  it("never auto-ends a CTA with no time", () => {
+    expect(
+      isCtaPast({ startTime: null, endedAt: null }, t("2030-01-01T00:00Z")),
+    ).toBe(false);
   });
 });
 

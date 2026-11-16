@@ -3,11 +3,9 @@
 import { useEffect, useState } from "react";
 import { Timer } from "lucide-react";
 
-import { resolveCtaStart } from "@/lib/cta-comp";
+import { CTA_LIVE_MS as LIVE_MS, resolveCtaStart } from "@/lib/cta-comp";
 import { cn } from "@/lib/utils";
 
-/** How long after start a CTA still reads as "Live". */
-const LIVE_MS = 2 * 60 * 60_000;
 const SOON_MS = 30 * 60_000;
 
 function pad(n: number) {

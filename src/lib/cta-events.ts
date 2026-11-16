@@ -82,10 +82,17 @@ function isUniqueViolation(err: unknown): boolean {
   );
 }
 
-export async function listCtaEvents(): Promise<CtaEventSummary[]> {
+export const CTA_LIST_PAGE = 50;
+
+/** Newest first. `before` = createdAt cursor for "Load more". */
+export async function listCtaEvents(
+  opts: { before?: Date; take?: number } = {},
+): Promise<{ events: CtaEventSummary[]; hasMore: boolean }> {
+  const take = opts.take ?? CTA_LIST_PAGE;
   const rows = await prisma.ctaEvent.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 50,
+    where: opts.before ? { createdAt: { lt: opts.before } } : undefined,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: take + 1,
     select: {
       id: true,
       title: true,
@@ -98,7 +105,7 @@ export async function listCtaEvents(): Promise<CtaEventSummary[]> {
       signups: { select: { slotId: true } },
     },
   });
-  return rows.map((row) => {
+  const events = rows.slice(0, take).map((row) => {
     const live = slotIds(normalizeParties(row.parties));
     return {
       id: row.id,
@@ -114,6 +121,7 @@ export async function listCtaEvents(): Promise<CtaEventSummary[]> {
       createdAt: row.createdAt.toISOString(),
     };
   });
+  return { events, hasMore: rows.length > take };
 }
 
 export async function getCtaEventView(

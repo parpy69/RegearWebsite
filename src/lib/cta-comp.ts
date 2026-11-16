@@ -55,6 +55,20 @@ export function canSeeSignupNotes(role: Role): boolean {
   return hasAtLeastRole(role, "OFFICER");
 }
 
+/** How long after start a CTA still reads as "Live". */
+export const CTA_LIVE_MS = 2 * 60 * 60_000;
+
+/** Ended by an admin, or long enough after its start. */
+export function isCtaPast(
+  ev: { endedAt: string | null; startTime: string | null },
+  now: number,
+): boolean {
+  if (ev.endedAt) return true;
+  return (
+    !!ev.startTime && now - new Date(ev.startTime).getTime() >= CTA_LIVE_MS
+  );
+}
+
 /** Sign-up history (joins, leaves, removals, moves). */
 export function canSeeCtaLog(role: Role): boolean {
   return canViewCta(role) && hasAtLeastRole(role, "ADMIN");
