@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Plus, Trash2, UsersRound } from "lucide-react";
+import { CalendarDays, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +15,19 @@ import {
   type CtaEventSummary,
   type CtaPresetSummary,
 } from "@/lib/cta-comp";
+
+/** Fixed locale + UTC so server and client render the same text. */
+function fmtUtc(iso: string, withTime = false): string {
+  const s = new Date(iso).toLocaleString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+    timeZone: "UTC",
+  });
+  return withTime ? `${s} UTC` : s;
+}
 
 export function CtaEventList({
   events,
@@ -219,11 +232,20 @@ export function CtaEventList({
                     {ev.endedAt ? "Ended" : ev.signupsOpen ? "Open" : "Closed"}
                   </Badge>
                 </div>
-                {ev.startsAt ? (
-                  <span className="text-sm font-semibold text-foreground">
-                    {ev.startsAt}
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                  {ev.startsAt ? (
+                    <span className="font-semibold text-foreground">
+                      {ev.startsAt}
+                    </span>
+                  ) : null}
+                  <span
+                    className="inline-flex items-center gap-1 text-muted-foreground"
+                    title={`Created ${fmtUtc(ev.createdAt, true)}`}
+                  >
+                    <CalendarDays className="h-3.5 w-3.5" />
+                    {fmtUtc(ev.startTime ?? ev.createdAt)}
                   </span>
-                ) : null}
+                </span>
                 <CtaCountdown
                   startTime={ev.startTime}
                   endedAt={ev.endedAt}
