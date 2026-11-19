@@ -15,7 +15,10 @@ export interface ItemTierLockOptions {
    * shoes T8–T9, Incubus Mace T7–T8.
    */
   allowBsShoeTiers?: boolean;
-  /** Gucci Return thread — every item can use T7–T11 unless a Gucci lock exists. */
+  /**
+   * Gucci Return thread — every item can use T7–T11 unless a Gucci lock
+   * exists, and the T10 roster gate does not apply.
+   */
   unlockAllTiers?: boolean;
   /** Daily thread slug — used for per-item Gucci overrides. */
   threadSlug?: string;
@@ -311,9 +314,11 @@ function applyT10RosterGate(
     hasT10Regear = false,
     hasBrimstoneT11 = false,
     bypassT10Lock = false,
+    unlockAllTiers = false,
   }: ItemTierLockOptions,
 ): readonly number[] {
-  if (bypassT10Lock || hasT10Regear) return allowed;
+  // Gucci Return: anyone on that thread can pick T10/T11.
+  if (bypassT10Lock || hasT10Regear || unlockAllTiers) return allowed;
   const rosterOnly = T10_ROSTER_ONLY_TIERS.get(key) ?? [];
   if (hasBrimstoneT11 && BRIMSTONE_KEYS.has(key)) {
     return allowed.filter((t) => t < 10 || t === 11);

@@ -56,22 +56,25 @@ describe("allowedTiersForItem", () => {
     ).toEqual([9, 8]);
   });
 
-  it("unlocks Gucci tiers but still gates T10/T11 on the roster flag", () => {
+  it("lets anyone on Gucci pick T10/T11 without the T10 roster", () => {
     expect(allowedTiersForItem("Heavy Mace", { unlockAllTiers: true })).toEqual(
-      [9, 8, 7],
+      [...ITEM_TIER_OPTIONS],
     );
     expect(
-      allowedTiersForItem("Heavy Mace", {
-        unlockAllTiers: true,
-        hasT10Regear: true,
-      }),
+      allowedTiersForItem("Incubus Mace", { unlockAllTiers: true }),
     ).toEqual([...ITEM_TIER_OPTIONS]);
     expect(
-      allowedTiersForItem("Incubus Mace", { unlockAllTiers: true }),
-    ).toEqual([9, 8, 7]);
-    expect(
       allowedTiersForItem("Cultist Robe", { unlockAllTiers: true }),
-    ).toEqual([9, 8, 7]);
+    ).toEqual([...ITEM_TIER_OPTIONS]);
+    expect(
+      allowedTiersForItem("Hellfire Hands", { unlockAllTiers: true }),
+    ).toEqual([...ITEM_TIER_OPTIONS]);
+    expect(allowedTiersForItem("Brimstone", { unlockAllTiers: true })).toEqual([
+      ...ITEM_TIER_OPTIONS,
+    ]);
+    expect(
+      allowedTiersForItem("Royal Armor", { unlockAllTiers: true }),
+    ).toEqual([...ITEM_TIER_OPTIONS]);
   });
 
   it("locks Dragonslayer Jacket to T8–T9 on BS, T10 on Gucci, T9 on DPS", () => {
@@ -81,19 +84,11 @@ describe("allowedTiersForItem", () => {
         unlockAllTiers: true,
         threadSlug: "gucci-regears",
       }),
-    ).toEqual([]);
-    expect(
-      allowedTiersForItem("Dragonslayer Jacket", {
-        unlockAllTiers: true,
-        threadSlug: "gucci-regears",
-        hasT10Regear: true,
-      }),
     ).toEqual([10]);
     expect(
       allowedTiersForItem("dragon slayer jacket", {
         unlockAllTiers: true,
         threadSlug: "gucci-regears",
-        hasT10Regear: true,
       }),
     ).toEqual([10]);
     expect(
@@ -101,7 +96,7 @@ describe("allowedTiersForItem", () => {
         unlockAllTiers: true,
         threadSlug: "runho-bs",
       }),
-    ).toEqual([9, 8, 7]);
+    ).toEqual([...ITEM_TIER_OPTIONS]);
     expect(
       allowedTiersForItem("Dragonslayer Jacket", {
         unlockAllTiers: true,
@@ -154,10 +149,9 @@ describe("allowedTiersForItem", () => {
     ).toEqual([9]);
     expect(
       allowedTiersForItem("Heavy Mace", {
-        unlockAllTiers: true,
         hasBrimstoneT11: true,
       }),
-    ).toEqual([9, 8, 7]);
+    ).toEqual([8]);
   });
 
   it("keeps Royal Armor T8 unless the submitter has T10 access", () => {
@@ -165,9 +159,6 @@ describe("allowedTiersForItem", () => {
     expect(allowedTiersForItem("royal armor", { threadSlug: "tank" })).toEqual([
       8,
     ]);
-    expect(
-      allowedTiersForItem("Royal Armor", { unlockAllTiers: true }),
-    ).toEqual([8, 7]);
     expect(allowedTiersForItem("Royal Armor", { hasT10Regear: true })).toEqual([
       9, 8,
     ]);
