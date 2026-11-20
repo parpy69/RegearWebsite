@@ -115,11 +115,6 @@ const serverSchema = z.object({
   UPLOAD_DIR: z.string().optional(),
   /** Present when a Vercel Blob store is linked — also enables client uploads. */
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
-  /**
-   * Shared secret for /api/cron/* (Vercel Cron sends Authorization: Bearer …).
-   * Optional in local/dev; required for cron auth in production.
-   */
-  CRON_SECRET: z.string().min(16).optional(),
 });
 
 const clientSchema = z.object({
@@ -151,7 +146,6 @@ const serverRaw = {
   ),
   GUILD_TIMEZONE: emptyToUndefined(process.env.GUILD_TIMEZONE),
   STORAGE_DRIVER: emptyToUndefined(process.env.STORAGE_DRIVER),
-  CRON_SECRET: emptyToUndefined(process.env.CRON_SECRET),
 };
 
 function parse<T extends z.ZodTypeAny>(

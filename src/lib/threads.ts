@@ -125,7 +125,7 @@ export class ThreadError extends Error {
 /**
  * Lock or unlock a daily thread. Creates the thread row if needed so officers
  * can close a day even when nobody submitted yet.
- * Unlock leaves `autoLockedAt` set so the 10:00 UTC job won't re-lock it.
+ * Unlock leaves `autoLockedAt` set so the 10:00 UTC auto-lock won't re-lock it.
  */
 export async function setThreadLocked(args: {
   categorySlug: string;
@@ -176,7 +176,7 @@ export async function ensureThreadAutoLock(
 
 /**
  * Lock every past-due daily thread (and create yesterday's rows if missing).
- * Safe to call from the cron job or ad-hoc.
+ * Called when someone opens /regear after 10:00 UTC — same isLocked flag officers use.
  */
 export async function applyDueThreadAutoLocks(
   now: Date = new Date(),

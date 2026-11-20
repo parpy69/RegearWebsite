@@ -1,8 +1,0 @@
-{
-  "crons": [
-    {
-      "path": "/api/cron/lock-regear-threads",
-      "schedule": "0 10 * * *"
-    }
-  ]
-}

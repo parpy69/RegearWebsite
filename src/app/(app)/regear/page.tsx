@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireActiveSession } from "@/lib/auth";
 import { listCategoriesForUser } from "@/lib/category-access";
-import { guildToday } from "@/lib/threads";
+import { applyDueThreadAutoLocks, guildToday } from "@/lib/threads";
 import { formatDateLong, formatDateOnly } from "@/lib/date";
 import { CATEGORY_SEEDS } from "@/lib/categories";
 import { PageHeader } from "@/components/ui/container";
@@ -76,6 +76,10 @@ function resolveCategoryCardStyle(seed: (typeof CATEGORY_SEEDS)[number]) {
 
 export default async function RegearHomePage() {
   const session = await requireActiveSession();
+  // After 10:00 UTC, flip yesterday's threads to isLocked via the normal lock fields.
+  await applyDueThreadAutoLocks().catch((err) =>
+    console.error("[regear] auto-lock failed", err),
+  );
   const categories = await listCategoriesForUser({
     userId: session.user.id,
     role: session.user.role,
