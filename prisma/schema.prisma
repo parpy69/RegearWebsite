@@ -282,6 +282,8 @@ model RegearThread {
   lockedAt   DateTime?
   lockedBy   User?    @relation("ThreadLocker", fields: [lockedById], references: [id], onDelete: SetNull)
   lockedById String?
+  /// Set when the 10:00 UTC auto-lock has run for this day. Survives officer unlocks so we don't re-lock.
+  autoLockedAt DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

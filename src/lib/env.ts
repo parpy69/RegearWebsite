@@ -56,9 +56,7 @@ const serverSchema = z.object({
       (v) => /^postgres(?:ql)?:\/\//i.test(v),
       "DATABASE_URL must be a postgres connection string (postgresql://...), not a psql command",
     ),
-  AUTH_SECRET: z
-    .string()
-    .min(16, "AUTH_SECRET must be at least 16 characters"),
+  AUTH_SECRET: z.string().min(16, "AUTH_SECRET must be at least 16 characters"),
   /**
    * Session lifetime in seconds. Defaults to 7 days.
    */
@@ -104,17 +102,24 @@ const serverSchema = z.object({
    *   - `blob`  — Vercel Blob (needed for large videos on Vercel)
    * Defaults: blob when BLOB_READ_WRITE_TOKEN is set, else db on Vercel, else local.
    */
-  STORAGE_DRIVER: z.enum(["local", "db", "blob"]).default(
-    process.env.BLOB_READ_WRITE_TOKEN
-      ? "blob"
-      : process.env.VERCEL
-        ? "db"
-        : "local",
-  ),
+  STORAGE_DRIVER: z
+    .enum(["local", "db", "blob"])
+    .default(
+      process.env.BLOB_READ_WRITE_TOKEN
+        ? "blob"
+        : process.env.VERCEL
+          ? "db"
+          : "local",
+    ),
   /** Where the `local` driver writes files. Defaults to <repo>/uploads. */
   UPLOAD_DIR: z.string().optional(),
   /** Present when a Vercel Blob store is linked — also enables client uploads. */
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
+  /**
+   * Shared secret for /api/cron/* (Vercel Cron sends Authorization: Bearer …).
+   * Optional in local/dev; required for cron auth in production.
+   */
+  CRON_SECRET: z.string().min(16).optional(),
 });
 
 const clientSchema = z.object({
@@ -146,6 +151,7 @@ const serverRaw = {
   ),
   GUILD_TIMEZONE: emptyToUndefined(process.env.GUILD_TIMEZONE),
   STORAGE_DRIVER: emptyToUndefined(process.env.STORAGE_DRIVER),
+  CRON_SECRET: emptyToUndefined(process.env.CRON_SECRET),
 };
 
 function parse<T extends z.ZodTypeAny>(

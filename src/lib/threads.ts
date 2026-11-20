@@ -1,9 +1,12 @@
 import type { Category, RegearThread } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
-import { todayInTimezone } from "@/lib/date";
+import { addDays, shouldAutoLockThread, todayInTimezone } from "@/lib/date";
 import { getCategoryBySlug } from "@/lib/categories";
-import { categoryHasThreads } from "@/lib/category-seeds";
+import {
+  categoryHasThreads,
+  THREAD_CATEGORY_SEEDS,
+} from "@/lib/category-seeds";
 import { hasAtLeastRole, type Role } from "@/lib/permissions";
 
 /**
@@ -39,11 +42,24 @@ export async function getOrCreateThread(
   const existing = await prisma.regearThread.findUnique({
     where: { categoryId_date: { categoryId: category.id, date } },
   });
-  if (existing) return { category, thread: existing };
+  if (existing) {
+    return { category, thread: await ensureThreadAutoLock(existing) };
+  }
 
+  const due = shouldAutoLockThread(date);
   try {
     const thread = await prisma.regearThread.create({
-      data: { categoryId: category.id, date },
+      data: {
+        categoryId: category.id,
+        date,
+        ...(due
+          ? {
+              isLocked: true,
+              lockedAt: new Date(),
+              autoLockedAt: new Date(),
+            }
+          : {}),
+      },
     });
     return { category, thread };
   } catch (err) {
@@ -51,7 +67,9 @@ export async function getOrCreateThread(
     const raced = await prisma.regearThread.findUnique({
       where: { categoryId_date: { categoryId: category.id, date } },
     });
-    if (raced) return { category, thread: raced };
+    if (raced) {
+      return { category, thread: await ensureThreadAutoLock(raced) };
+    }
     throw err;
   }
 }
@@ -70,7 +88,7 @@ export async function findThread(
     where: { categoryId_date: { categoryId: category.id, date } },
   });
   if (!thread) return null;
-  return { category, thread };
+  return { category, thread: await ensureThreadAutoLock(thread) };
 }
 
 /** Today's UTC-midnight `Date`, interpreted in the guild's timezone. */
@@ -107,6 +125,7 @@ export class ThreadError extends Error {
 /**
  * Lock or unlock a daily thread. Creates the thread row if needed so officers
  * can close a day even when nobody submitted yet.
+ * Unlock leaves `autoLockedAt` set so the 10:00 UTC job won't re-lock it.
  */
 export async function setThreadLocked(args: {
   categorySlug: string;
@@ -129,4 +148,62 @@ export async function setThreadLocked(args: {
       lockedById: args.isLocked ? args.actor.id : null,
     },
   });
+}
+
+/**
+ * Persist the 10:00 UTC auto-lock on one thread once. No-ops if already
+ * applied or if the deadline hasn't hit yet. Officer unlocks stay sticky.
+ */
+export async function ensureThreadAutoLock(
+  thread: RegearThread,
+  now: Date = new Date(),
+): Promise<RegearThread> {
+  if (thread.autoLockedAt) return thread;
+  if (!shouldAutoLockThread(thread.date, now)) return thread;
+
+  const lockedAt = thread.isLocked ? thread.lockedAt : new Date();
+  return prisma.regearThread.update({
+    where: { id: thread.id },
+    data: {
+      isLocked: true,
+      lockedAt: lockedAt ?? new Date(),
+      // System lock — don't attribute to a user unless an officer already did.
+      lockedById: thread.isLocked ? thread.lockedById : null,
+      autoLockedAt: now,
+    },
+  });
+}
+
+/**
+ * Lock every past-due daily thread (and create yesterday's rows if missing).
+ * Safe to call from the cron job or ad-hoc.
+ */
+export async function applyDueThreadAutoLocks(
+  now: Date = new Date(),
+): Promise<{ locked: number; created: number }> {
+  const yesterday = addDays(todayInTimezone(env.GUILD_TIMEZONE, now), -1);
+
+  // Ensure every thread category has a yesterday row (created locked when due).
+  let created = 0;
+  for (const seed of THREAD_CATEGORY_SEEDS) {
+    const category = await getCategoryBySlug(seed.slug);
+    if (!category) continue;
+    const before = await prisma.regearThread.findUnique({
+      where: { categoryId_date: { categoryId: category.id, date: yesterday } },
+      select: { id: true },
+    });
+    await getOrCreateThread(seed.slug, yesterday);
+    if (!before) created += 1;
+  }
+
+  const pending = await prisma.regearThread.findMany({
+    where: { autoLockedAt: null },
+  });
+  let locked = 0;
+  for (const thread of pending) {
+    if (!shouldAutoLockThread(thread.date, now)) continue;
+    const next = await ensureThreadAutoLock(thread, now);
+    if (next.autoLockedAt) locked += 1;
+  }
+  return { locked, created };
 }

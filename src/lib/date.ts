@@ -76,7 +76,10 @@ export function parseDateOnly(input: string): Date | null {
  *
  * `now` is injectable so tests can control the clock.
  */
-export function todayInTimezone(timeZone: string, now: Date = new Date()): Date {
+export function todayInTimezone(
+  timeZone: string,
+  now: Date = new Date(),
+): Date {
   const ymd = parts(now, timeZone);
   return new Date(Date.UTC(ymd.year, ymd.month - 1, ymd.day));
 }
@@ -118,6 +121,39 @@ export function formatDateShort(date: Date): string {
 }
 
 /** True when `date` matches today in the given timezone. */
-export function isToday(date: Date, timeZone: string, now: Date = new Date()): boolean {
+export function isToday(
+  date: Date,
+  timeZone: string,
+  now: Date = new Date(),
+): boolean {
   return formatDateOnly(date) === todayYmd(timeZone, now);
+}
+
+/**
+ * Hour (UTC) when the previous calendar day's regear threads auto-lock.
+ * e.g. the 2026-11-19 thread locks at 2026-11-20 10:00 UTC.
+ */
+export const THREAD_AUTO_LOCK_HOUR_UTC = 10;
+
+/** Instant the thread for `date` becomes due for auto-lock: next day at 10:00 UTC. */
+export function threadAutoLockAt(date: Date): Date {
+  return new Date(
+    Date.UTC(
+      date.getUTCFullYear(),
+      date.getUTCMonth(),
+      date.getUTCDate() + 1,
+      THREAD_AUTO_LOCK_HOUR_UTC,
+      0,
+      0,
+      0,
+    ),
+  );
+}
+
+/** True once `now` is at/after that day's 10:00 UTC auto-lock. */
+export function shouldAutoLockThread(
+  date: Date,
+  now: Date = new Date(),
+): boolean {
+  return now.getTime() >= threadAutoLockAt(date).getTime();
 }

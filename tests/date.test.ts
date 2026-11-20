@@ -5,6 +5,8 @@ import {
   formatDateOnly,
   isToday,
   parseDateOnly,
+  shouldAutoLockThread,
+  threadAutoLockAt,
   todayInTimezone,
   todayYmd,
 } from "@/lib/date";
@@ -83,7 +85,9 @@ describe("todayInTimezone", () => {
   });
 
   it("todayYmd returns the same value as formatDateOnly(todayInTimezone)", () => {
-    expect(todayYmd("UTC", clock)).toBe(formatDateOnly(todayInTimezone("UTC", clock)));
+    expect(todayYmd("UTC", clock)).toBe(
+      formatDateOnly(todayInTimezone("UTC", clock)),
+    );
   });
 });
 
@@ -130,14 +134,41 @@ describe("isToday", () => {
   it("respects the guild timezone", () => {
     // 12:00 UTC = 04:00 or 05:00 in LA (still same day as UTC).
     const late = new Date("2026-08-28T02:00:00.000Z"); // 19:00 PDT prev day
-    expect(isToday(parseDateOnly("2026-08-27")!, "America/Los_Angeles", late)).toBe(true);
-    expect(isToday(parseDateOnly("2026-08-28")!, "America/Los_Angeles", late)).toBe(false);
+    expect(
+      isToday(parseDateOnly("2026-08-27")!, "America/Los_Angeles", late),
+    ).toBe(true);
+    expect(
+      isToday(parseDateOnly("2026-08-28")!, "America/Los_Angeles", late),
+    ).toBe(false);
   });
 });
 
 describe("formatDateLong", () => {
   it("uses en-US month names", () => {
-    expect(formatDateLong(parseDateOnly("2026-08-28")!)).toBe("August 28, 2026");
-    expect(formatDateLong(parseDateOnly("2027-01-05")!)).toBe("January 5, 2027");
+    expect(formatDateLong(parseDateOnly("2026-08-28")!)).toBe(
+      "August 28, 2026",
+    );
+    expect(formatDateLong(parseDateOnly("2027-01-05")!)).toBe(
+      "January 5, 2027",
+    );
+  });
+});
+
+describe("thread auto-lock (next day 10:00 UTC)", () => {
+  const nov19 = parseDateOnly("2026-11-19")!;
+
+  it("locks 11/19 at 10:00 UTC on 11/20", () => {
+    expect(threadAutoLockAt(nov19).toISOString()).toBe(
+      "2026-11-20T10:00:00.000Z",
+    );
+    expect(
+      shouldAutoLockThread(nov19, new Date("2026-11-20T09:59:59.999Z")),
+    ).toBe(false);
+    expect(
+      shouldAutoLockThread(nov19, new Date("2026-11-20T10:00:00.000Z")),
+    ).toBe(true);
+    expect(
+      shouldAutoLockThread(nov19, new Date("2026-11-20T14:00:00.000Z")),
+    ).toBe(true);
   });
 });
