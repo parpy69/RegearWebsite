@@ -120,7 +120,7 @@ export function EligibilityEditor({
     setItems((prev) =>
       prev.some((r) => r.itemId === hit.id)
         ? prev
-        : [...prev, { itemId: hit.id, name: hit.name, tiers: [10] }],
+        : [...prev, { itemId: hit.id, name: hit.name, tiers: [] }],
     );
     setQuery("");
     setHits([]);
@@ -274,6 +274,11 @@ export function EligibilityEditor({
               >
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">
                   {r.name}
+                  {r.tiers.length === 0 ? (
+                    <span className="ml-2 text-xs font-normal text-warning">
+                      Tick the tiers allowed — not saved until you do
+                    </span>
+                  ) : null}
                 </span>
                 <div className="flex gap-1">
                   {TIER_CHOICES.map((t) => {
