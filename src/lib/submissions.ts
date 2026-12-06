@@ -14,6 +14,7 @@ import { env } from "@/lib/env";
 import { parseDateOnly, todayInTimezone, formatDateOnly } from "@/lib/date";
 import { isThreadCategorySlug, T10_REGEAR_SLUG, getCategorySeed } from "@/lib/category-seeds";
 import { getCategoryBySlug } from "@/lib/categories";
+import { getEligibilityForUser } from "@/lib/eligibility";
 import { getOrCreateThread, findThread } from "@/lib/threads";
 import { getItemsByIds } from "@/lib/items";
 import { canModifySubmission, hasAtLeastRole, type Role } from "@/lib/permissions";
@@ -249,8 +250,12 @@ async function assertItemTiersAllowed(
   items: { itemId: string; tier: number }[],
   opts: { submitterId: string; threadSlug: string; actorRole?: Role },
 ): Promise<void> {
-  const slugs = await getUserCategorySlugs(opts.submitterId);
+  const [slugs, eligibility] = await Promise.all([
+    getUserCategorySlugs(opts.submitterId),
+    getEligibilityForUser(opts.submitterId),
+  ]);
   const lockOpts = {
+    eligibility,
     allowBsShoeTiers: hasBsShoeTierException(slugs, opts.threadSlug),
     unlockAllTiers: unlocksAllItemTiers(opts.threadSlug),
     bypassT10Lock: actorUnlocksAllItemTiers(opts.actorRole),
@@ -540,7 +545,7 @@ export async function updateSubmission(
           id: true,
           isLocked: true,
           date: true,
-          category: { select: { id: true, slug: true } },
+          category: { select: { id: true, slug: true, name: true } },
         },
       },
       items: {
@@ -725,7 +730,9 @@ export async function updateSubmission(
   }
   if (nextThreadId) {
     const fromCat =
-      getCategorySeed(currentSlug)?.name ?? currentSlug;
+      getCategorySeed(currentSlug)?.name ??
+      existing.regearThread.category.name ??
+      currentSlug;
     const toCat =
       nextCategoryName ?? getCategorySeed(nextSlug)?.name ?? nextSlug;
     editEntries.push({

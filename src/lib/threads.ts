@@ -2,11 +2,8 @@ import type { Category, RegearThread } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { addDays, shouldAutoLockThread, todayInTimezone } from "@/lib/date";
-import { getCategoryBySlug } from "@/lib/categories";
-import {
-  categoryHasThreads,
-  THREAD_CATEGORY_SEEDS,
-} from "@/lib/category-seeds";
+import { getCategoryBySlug, listThreadCategories } from "@/lib/categories";
+import { categoryHasThreads } from "@/lib/category-seeds";
 import { hasAtLeastRole, type Role } from "@/lib/permissions";
 
 /**
@@ -185,14 +182,13 @@ export async function applyDueThreadAutoLocks(
 
   // Ensure every thread category has a yesterday row (created locked when due).
   let created = 0;
-  for (const seed of THREAD_CATEGORY_SEEDS) {
-    const category = await getCategoryBySlug(seed.slug);
-    if (!category) continue;
+  // (Includes admin-created roles that have their own thread.)
+  for (const category of await listThreadCategories()) {
     const before = await prisma.regearThread.findUnique({
       where: { categoryId_date: { categoryId: category.id, date: yesterday } },
       select: { id: true },
     });
-    await getOrCreateThread(seed.slug, yesterday);
+    await getOrCreateThread(category.slug, yesterday);
     if (!before) created += 1;
   }
 

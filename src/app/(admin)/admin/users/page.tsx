@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { UserRole, UserStatus } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { listAssignableCategories } from "@/lib/categories";
+import { listAssignableCategories, listCustomRoles } from "@/lib/categories";
+import { categoryHasThreads } from "@/lib/category-seeds";
 import { hasAtLeastRole } from "@/lib/permissions";
 import {
   assignableRolesFor,
@@ -19,6 +20,8 @@ import { UserStatusSelect } from "@/components/admin/user-status-select";
 import { UserIgnEdit } from "@/components/admin/user-ign-edit";
 import { UserKickButton } from "@/components/admin/user-kick-button";
 import { UserCategoryRoles } from "@/components/admin/user-category-roles";
+import { RoleManager } from "@/components/admin/role-manager";
+import { UserEligibilityButton } from "@/components/admin/user-eligibility-button";
 import { UserChestEdit } from "@/components/admin/user-chest-edit";
 import { UsersFilterBar } from "@/components/admin/users-filter-bar";
 import { UsersIgnSearch } from "@/components/admin/users-ign-search";
@@ -106,6 +109,24 @@ export default async function UsersPage({
     ? 0
     : users.filter((u) => u.status === UserStatus.PENDING).length;
 
+  // Admin-created roles + how many members hold each (admins manage these).
+  const customRoles = isAdminStaff ? await listCustomRoles() : [];
+  const customRoleCounts =
+    customRoles.length > 0
+      ? await prisma.userCategoryAccess.groupBy({
+          by: ["categoryId"],
+          where: { categoryId: { in: customRoles.map((r) => r.id) } },
+          _count: { _all: true },
+        })
+      : [];
+  const customRoleRows = customRoles.map((r) => ({
+    id: r.id,
+    name: r.name,
+    hasThread: categoryHasThreads(r.slug),
+    memberCount:
+      customRoleCounts.find((c) => c.categoryId === r.id)?._count._all ?? 0,
+  }));
+
   const categoryOptions = categories.map((c) => ({
     id: c.id,
     slug: c.slug,
@@ -165,6 +186,8 @@ export default async function UsersPage({
           </div>
         </div>
       ) : null}
+
+      {isAdminStaff ? <RoleManager roles={customRoleRows} /> : null}
 
       <div className="surface-panel overflow-visible">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-3">
@@ -313,6 +336,12 @@ export default async function UsersPage({
                         : undefined
                     }
                   />
+                  {isAdminStaff ? (
+                    <UserEligibilityButton
+                      userId={u.id}
+                      albionName={u.albionName}
+                    />
+                  ) : null}
                 </div>
                 <div>
                   <UserKickButton

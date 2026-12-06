@@ -9,8 +9,8 @@ import { OfficerQueueControls } from "@/components/regear/officer-queue-controls
 import { ItemRequirements } from "@/components/regear/item-requirements";
 import { ThreadLockControl } from "@/components/regear/thread-lock-control";
 import { ThreadLockedBanner } from "@/components/regear/thread-locked-banner";
-import { THREAD_CATEGORY_SEEDS, isThreadCategorySlug } from "@/lib/category-seeds";
-import { getCategoryBySlug } from "@/lib/categories";
+import { isThreadCategorySlug } from "@/lib/category-seeds";
+import { getCategoryBySlug, listThreadCategories } from "@/lib/categories";
 import { findThread } from "@/lib/threads";
 import { threadTotals, submissionStatusCounts } from "@/lib/aggregation";
 import {
@@ -61,10 +61,13 @@ export default async function OfficerQueuePage({
   const dateIso = formatDateOnly(date);
   const isFuture = date.getTime() > today.getTime();
 
-  const category = await getCategoryBySlug(categorySlug);
+  const [category, threadCategories] = await Promise.all([
+    getCategoryBySlug(categorySlug),
+    listThreadCategories(),
+  ]);
   if (!category) {
     // Shouldn't happen — isThreadCategorySlug already gated this — but if the
-    // DB seed disagrees with THREAD_CATEGORY_SEEDS we fail gracefully.
+    // role was removed from the database we fail gracefully.
     return (
       <EmptyState
         title="Category not found"
@@ -119,7 +122,7 @@ export default async function OfficerQueuePage({
       </div>
 
       <OfficerQueueControls
-        categories={THREAD_CATEGORY_SEEDS}
+        categories={threadCategories}
         categorySlug={categorySlug}
         dateIso={dateIso}
         todayIso={todayIso}

@@ -28,11 +28,32 @@ export interface ItemTierLockOptions {
   hasBrimstoneT11?: boolean;
   /** ADMIN/OWNER edit — can still set T10/T11 without the roster flag. */
   bypassT10Lock?: boolean;
+  /** Admin-defined eligibility (roles / players) — see `TierEligibility`. */
+  eligibility?: TierEligibilityGrants;
 }
+
+/**
+ * Admin-defined regear eligibility for one player (their own rules plus those
+ * of every role they hold). Plain JSON so it can be passed to client components.
+ */
+export interface TierEligibilityGrants {
+  /** Highest tier unlocked by a tier-ceiling rule: 10, 11, or null for none. */
+  ceiling: number | null;
+  /** `itemLockKey(item name)` → extra tiers allowed for that item. */
+  itemGrants: Record<string, number[]>;
+}
+
+export const NO_TIER_ELIGIBILITY: TierEligibilityGrants = {
+  ceiling: null,
+  itemGrants: {},
+};
 
 function lockKey(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
+
+/** Normalised item-name key used by `TierEligibilityGrants.itemGrants`. */
+export const itemLockKey = lockKey;
 
 const T7 = [7] as const;
 const T7_T8 = [8, 7] as const;
@@ -315,15 +336,35 @@ function applyT10RosterGate(
     hasBrimstoneT11 = false,
     bypassT10Lock = false,
     unlockAllTiers = false,
+    eligibility,
   }: ItemTierLockOptions,
 ): readonly number[] {
   // Gucci Return: anyone on that thread can pick T10/T11.
   if (bypassT10Lock || hasT10Regear || unlockAllTiers) return allowed;
+  // Admin-defined tier ceiling: 11 behaves like the T10 roster; 10 stops at T10.
+  const ceiling = eligibility?.ceiling ?? null;
+  if (ceiling != null && ceiling >= 11) return allowed;
   const rosterOnly = T10_ROSTER_ONLY_TIERS.get(key) ?? [];
+  if (ceiling != null && ceiling >= 10) {
+    return allowed.filter(
+      (t) => t <= 10 || (hasBrimstoneT11 && t === 11 && BRIMSTONE_KEYS.has(key)),
+    );
+  }
   if (hasBrimstoneT11 && BRIMSTONE_KEYS.has(key)) {
     return allowed.filter((t) => t < 10 || t === 11);
   }
   return allowed.filter((t) => t < 10 && !rosterOnly.includes(t));
+}
+
+/** Tiers an admin granted for this exact item (roles + player), if any. */
+function withItemGrants(
+  key: string,
+  allowed: readonly number[],
+  eligibility: TierEligibilityGrants | undefined,
+): readonly number[] {
+  const extra = eligibility?.itemGrants[key];
+  if (!extra || extra.length === 0) return allowed;
+  return Array.from(new Set([...allowed, ...extra])).sort((a, b) => b - a);
 }
 
 export function allowedTiersForItem(
@@ -350,7 +391,11 @@ export function allowedTiersForItem(
       allowed = LOCKS.get(key) ?? ITEM_TIER_OPTIONS;
     }
   }
-  return applyT10RosterGate(key, allowed, opts);
+  return withItemGrants(
+    key,
+    applyT10RosterGate(key, allowed, opts),
+    opts.eligibility,
+  );
 }
 
 export function isItemTierLockedToOne(

@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
 import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
 import { getUserCategorySlugs, userCanAccessCategorySlug } from "@/lib/category-access";
+import { getEligibilityForUser } from "@/lib/eligibility";
 import { hasBsShoeTierException, unlocksAllItemTiers } from "@/lib/item-tier-locks";
 import { findThread, getOrCreateThread, guildToday } from "@/lib/threads";
 import { PageHeader } from "@/components/ui/container";
@@ -46,7 +47,10 @@ export default async function SubmitPage({
   });
   if (!allowed) notFound();
 
-  const slugs = await getUserCategorySlugs(session.user.id);
+  const [slugs, eligibility] = await Promise.all([
+    getUserCategorySlugs(session.user.id),
+    getEligibilityForUser(session.user.id),
+  ]);
   const allowBsShoeTiers = hasBsShoeTierException(slugs, categorySlug);
 
   const date = parseDateOnly(dateParam);
@@ -97,6 +101,7 @@ export default async function SubmitPage({
         allowBsShoeTiers={allowBsShoeTiers}
         unlockAllTiers={unlocksAllItemTiers(categorySlug)}
         submitterCategorySlugs={slugs}
+        eligibility={eligibility}
       />
     </div>
   );

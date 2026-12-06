@@ -4,7 +4,11 @@ import { requireActiveSession } from "@/lib/auth";
 import { listCategoriesForUser } from "@/lib/category-access";
 import { applyDueThreadAutoLocks, guildToday } from "@/lib/threads";
 import { formatDateLong, formatDateOnly } from "@/lib/date";
-import { CATEGORY_SEEDS } from "@/lib/categories";
+import {
+  CATEGORY_SEEDS,
+  isCustomRoleSlug,
+  type CategorySeed,
+} from "@/lib/categories";
 import { PageHeader } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -42,6 +46,14 @@ const accentClasses: Record<
     text: "text-destructive",
     tint: "from-destructive/20 via-transparent",
   },
+};
+
+/** Card style for admin-created roles (they have no entry in CATEGORY_SEEDS). */
+const CUSTOM_ROLE_CARD_STYLE: CategorySeed = {
+  slug: "custom",
+  name: "Custom",
+  description: "",
+  accent: "accent",
 };
 
 function hexAlpha(hex: string, alpha: number): string {
@@ -121,7 +133,9 @@ export default async function RegearHomePage() {
           {categories.map((category) => {
             const seed =
               CATEGORY_SEEDS.find((s) => s.slug === category.slug) ??
-              CATEGORY_SEEDS[0];
+              (isCustomRoleSlug(category.slug)
+                ? CUSTOM_ROLE_CARD_STYLE
+                : CATEGORY_SEEDS[0]);
             const style = resolveCategoryCardStyle(seed);
             const href = `/regear/${category.slug}/${todayIso}`;
 

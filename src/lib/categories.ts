@@ -2,8 +2,11 @@ import { Prisma, type Category } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   CATEGORY_SEEDS,
+  CUSTOM_FLAG_ROLE_PREFIX,
+  CUSTOM_THREAD_ROLE_PREFIX,
   categoryHasThreads,
   isAssignableCategorySlug,
+  isCustomRoleSlug,
 } from "@/lib/category-seeds";
 
 export {
@@ -17,6 +20,7 @@ export {
   categoryHasThreads,
   categoryIsOpenToAll,
   isAssignableCategorySlug,
+  isCustomRoleSlug,
   type CategorySeed,
 } from "@/lib/category-seeds";
 
@@ -81,7 +85,11 @@ export async function listCategories(): Promise<Category[]> {
 /** Look up a single category by slug. Seeds first if needed. Returns null if unknown. */
 export async function getCategoryBySlug(slug: string): Promise<Category | null> {
   const seed = CATEGORY_SEEDS.find((c) => c.slug === slug);
-  if (!seed) return null;
+  if (!seed) {
+    // Admin-created roles live only in the database.
+    if (!isCustomRoleSlug(slug)) return null;
+    return prisma.category.findUnique({ where: { slug } });
+  }
   await ensureCategoriesSeeded();
   return prisma.category.findUnique({ where: { slug } });
 }
@@ -99,6 +107,138 @@ export async function listThreadCategories(): Promise<Category[]> {
 export async function listAssignableCategories(): Promise<Category[]> {
   const all = await listCategories();
   return all.filter((c) => isAssignableCategorySlug(c.slug));
+}
+
+// -----------------------------------------------------------------------------
+// Admin-created roles
+// -----------------------------------------------------------------------------
+
+export class CustomRoleError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "CustomRoleError";
+    this.status = status;
+  }
+}
+
+export const MAX_CUSTOM_ROLE_NAME_LENGTH = 32;
+
+function slugifyRoleName(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/g, "");
+}
+
+/** Custom (admin-created) roles, newest last. Includes archived ones when asked. */
+export async function listCustomRoles(
+  opts: { includeInactive?: boolean } = {},
+): Promise<Category[]> {
+  const rows = await prisma.category.findMany({
+    where: {
+      OR: [
+        { slug: { startsWith: CUSTOM_THREAD_ROLE_PREFIX } },
+        { slug: { startsWith: CUSTOM_FLAG_ROLE_PREFIX } },
+      ],
+      ...(opts.includeInactive ? {} : { isActive: true }),
+    },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+  });
+  return rows.filter((r) => isCustomRoleSlug(r.slug));
+}
+
+/**
+ * Create a role an admin can hand out manually.
+ *   withThread=true  → gets its own daily regear thread (slug `role-…`)
+ *   withThread=false → roster flag only (slug `flag-…`), e.g. for tier eligibility
+ */
+export async function createCustomRole(args: {
+  name: string;
+  withThread: boolean;
+}): Promise<Category> {
+  await ensureCategoriesSeeded();
+  const name = args.name.trim().replace(/\s+/g, " ");
+  if (name.length < 2) {
+    throw new CustomRoleError(400, "Role name must be at least 2 characters.");
+  }
+  if (name.length > MAX_CUSTOM_ROLE_NAME_LENGTH) {
+    throw new CustomRoleError(
+      400,
+      `Role name must be at most ${MAX_CUSTOM_ROLE_NAME_LENGTH} characters.`,
+    );
+  }
+  const base = slugifyRoleName(name);
+  if (!base) {
+    throw new CustomRoleError(
+      400,
+      "Role name needs at least one letter or number.",
+    );
+  }
+
+  // Active names are unique across built-in and custom roles, case-insensitively.
+  const clash = await prisma.category.findFirst({
+    where: { name: { equals: name, mode: "insensitive" }, isActive: true },
+    select: { id: true },
+  });
+  if (clash) {
+    throw new CustomRoleError(409, `A role named "${name}" already exists.`);
+  }
+
+  const prefix = args.withThread
+    ? CUSTOM_THREAD_ROLE_PREFIX
+    : CUSTOM_FLAG_ROLE_PREFIX;
+  let slug = `${prefix}${base}`;
+  for (let n = 2; await prisma.category.findUnique({ where: { slug } }); n += 1) {
+    slug = `${prefix}${base}-${n}`;
+  }
+
+  // Custom roles sort after every built-in one.
+  const last = await prisma.category.findFirst({
+    orderBy: { sortOrder: "desc" },
+    select: { sortOrder: true },
+  });
+  const sortOrder = Math.max(1000, (last?.sortOrder ?? 0) + 1);
+
+  try {
+    return await prisma.category.create({
+      data: {
+        slug,
+        name,
+        description: args.withThread
+          ? "Custom role with its own daily regear thread."
+          : "Custom roster flag — no daily thread.",
+        sortOrder,
+        isActive: true,
+      },
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      throw new CustomRoleError(409, "That role already exists. Try again.");
+    }
+    throw err;
+  }
+}
+
+/**
+ * Retire a custom role. Threads and submissions already filed under it are
+ * kept (threads are FK-restricted), so this hides the role instead of
+ * deleting the row, and takes it away from everyone who held it.
+ */
+export async function archiveCustomRole(id: string): Promise<Category> {
+  const role = await prisma.category.findUnique({ where: { id } });
+  if (!role || !isCustomRoleSlug(role.slug)) {
+    throw new CustomRoleError(404, "Custom role not found.");
+  }
+  await prisma.userCategoryAccess.deleteMany({ where: { categoryId: id } });
+  return prisma.category.update({
+    where: { id },
+    data: { isActive: false },
+  });
 }
 
 /** Re-export Prisma error helper for callers that want to catch unique-violation. */

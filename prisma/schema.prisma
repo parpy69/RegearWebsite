@@ -141,6 +141,7 @@ model User {
   ctaEventsCreated          CtaEvent[]               @relation("CtaEventCreator")
   ctaSignups                CtaSignup[]
   ctaPresetsCreated         CtaPreset[]              @relation("CtaPresetCreator")
+  tierEligibility           TierEligibility[]
 
   @@index([role])
   @@index([status])
@@ -187,6 +188,7 @@ model Item {
 
   submissionItems SubmissionItem[]
   tallyDrops      CategoryTallyDrop[]
+  tierEligibility TierEligibility[]
 
   @@index([itemType])
   @@index([slot])
@@ -217,8 +219,39 @@ model Category {
   userAccess      UserCategoryAccess[]
   tallyDrops      CategoryTallyDrop[]
   tallyDropNotices TallyDropNotice[]
+  tierEligibility  TierEligibility[]
 
   @@index([sortOrder])
+}
+
+/**
+ * Admin-defined regear eligibility, attached to a role (Category) or to one
+ * player (User) — set exactly one of `categoryId` / `userId`.
+ *
+ *   - Tier ceiling : `itemId` null, `maxTier` 10 or 11. Lifts the T10/T11 cap
+ *                    the same way the "T10 regear" role does (T10 = up to T10,
+ *                    T11 = everything).
+ *   - Per-item     : `itemId` set, `tiers` = extra tiers allowed for that item
+ *                    on top of the guild's normal lock for it.
+ *
+ * A player's effective eligibility is the union of their own rows and the rows
+ * of every role they hold. Additive table — no existing table is altered.
+ */
+model TierEligibility {
+  id         String    @id @default(cuid())
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId String?
+  user       User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String?
+  item       Item?     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  itemId     String?
+  maxTier    Int?
+  tiers      Int[]
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([categoryId])
+  @@index([userId])
 }
 
 /**

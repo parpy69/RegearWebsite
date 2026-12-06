@@ -4,7 +4,12 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requireActiveSession } from "@/lib/auth";
 import { formatDateLong, formatDateOnly, parseDateOnly } from "@/lib/date";
-import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
+import {
+  getCategoryBySlug,
+  isThreadCategorySlug,
+  listThreadCategories,
+} from "@/lib/categories";
+import { getEligibilityForUser } from "@/lib/eligibility";
 import { userCanAccessCategorySlug, getUserCategorySlugs } from "@/lib/category-access";
 import { hasBsShoeTierException, unlocksAllItemTiers, actorUnlocksAllItemTiers } from "@/lib/item-tier-locks";
 import {
@@ -93,7 +98,11 @@ export default async function EditSubmissionPage({
   const threadHref = isOfficer
     ? withSubmissionFocusHash(threadBase, submission.id)
     : threadBase;
-  const slugs = await getUserCategorySlugs(submission.submitterId);
+  const [slugs, eligibility, threadCategories] = await Promise.all([
+    getUserCategorySlugs(submission.submitterId),
+    getEligibilityForUser(submission.submitterId),
+    isOfficer ? listThreadCategories() : Promise.resolve([]),
+  ]);
 
   return (
     <div className="space-y-8">
@@ -120,6 +129,11 @@ export default async function EditSubmissionPage({
         pinReturnToSubmission={isOfficer}
         submitterName={submission.submitter.albionName}
         canMoveThread={isOfficer}
+        threadOptions={threadCategories.map((c) => ({
+          slug: c.slug,
+          name: c.name,
+        }))}
+        eligibility={eligibility}
         submitterCategorySlugs={slugs}
         actorUnlocksAllTiers={actorUnlocksAllItemTiers(session.user.role)}
         allowBsShoeTiers={hasBsShoeTierException(slugs, categorySlug)}

@@ -22,8 +22,9 @@ import {
   uploadMediaViaBlob,
 } from "@/lib/client-upload";
 import { storeTicketMovedNotice } from "@/lib/ticket-moved-notice";
-import { THREAD_CATEGORY_SEEDS } from "@/lib/category-seeds";
 import {
+  NO_TIER_ELIGIBILITY,
+  type TierEligibilityGrants,
   hasBsShoeTierException,
   hasT10TierAccess,
   hasBrimstoneT11Access,
@@ -64,6 +65,10 @@ interface SubmissionFormProps {
   submitterCategorySlugs?: string[];
   /** Officer+ can move the ticket to another category thread. */
   canMoveThread?: boolean;
+  /** Threads the officer can move this ticket to (built-in + admin-created). */
+  threadOptions?: readonly { slug: string; name: string }[];
+  /** Admin-defined tier eligibility of the submitter (tier ceiling / per-item). */
+  eligibility?: TierEligibilityGrants;
   initial?: SubmissionFormInitial;
 }
 
@@ -80,6 +85,8 @@ export function SubmissionForm({
   actorUnlocksAllTiers = false,
   submitterCategorySlugs = [],
   canMoveThread = false,
+  threadOptions = [],
+  eligibility = NO_TIER_ELIGIBILITY,
   initial,
 }: SubmissionFormProps) {
   const router = useRouter();
@@ -109,8 +116,7 @@ export function SubmissionForm({
   const isEdit = mode === "edit";
   const canSubmit = items.length > 0 && Boolean(date);
   const selectedThreadName =
-    THREAD_CATEGORY_SEEDS.find((c) => c.slug === threadSlug)?.name ??
-    categoryName;
+    threadOptions.find((c) => c.slug === threadSlug)?.name ?? categoryName;
   const bsTiers =
     hasBsShoeTierException(submitterCategorySlugs, threadSlug) ||
     allowBsShoeTiers;
@@ -283,7 +289,7 @@ export function SubmissionForm({
                 <div className="space-y-1.5">
                   <Label>Thread</Label>
                   <div className="flex flex-wrap gap-1.5">
-                    {THREAD_CATEGORY_SEEDS.map((c) => {
+                    {threadOptions.map((c) => {
                       const active = c.slug === threadSlug;
                       return (
                         <button
@@ -371,6 +377,7 @@ export function SubmissionForm({
             hasT10Regear={hasT10Regear}
             hasBrimstoneT11={hasBrimstoneT11}
             bypassT10Lock={actorUnlocksAllTiers}
+            eligibility={eligibility}
             threadSlug={threadSlug}
           />
         </CardContent>

@@ -10,6 +10,7 @@ import { DEFAULT_ITEM_TIER } from "@/lib/item-tiers";
 import {
   allowedTiersForItem,
   snapItemTier,
+  type TierEligibilityGrants,
 } from "@/lib/item-tier-locks";
 
 export interface PickerItem {
@@ -42,6 +43,8 @@ interface ItemPickerProps {
   hasBrimstoneT11?: boolean;
   /** ADMIN/OWNER edit — T10/T11 without the roster flag. */
   bypassT10Lock?: boolean;
+  /** Admin-defined tier eligibility (tier ceiling / per-item tiers). */
+  eligibility?: TierEligibilityGrants;
   /** Daily thread — hides items restricted to other categories. */
   threadSlug?: string;
 }
@@ -71,6 +74,7 @@ export function ItemPicker({
   hasT10Regear = false,
   hasBrimstoneT11 = false,
   bypassT10Lock = false,
+  eligibility,
   threadSlug,
 }: ItemPickerProps) {
   const lockOpts = useMemo(
@@ -80,6 +84,7 @@ export function ItemPicker({
       hasT10Regear,
       hasBrimstoneT11,
       bypassT10Lock,
+      eligibility,
       threadSlug,
     }),
     [
@@ -88,6 +93,7 @@ export function ItemPicker({
       hasT10Regear,
       hasBrimstoneT11,
       bypassT10Lock,
+      eligibility,
       threadSlug,
     ],
   );

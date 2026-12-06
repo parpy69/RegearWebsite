@@ -4,10 +4,9 @@ import { useTransition } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { CategorySeed } from "@/lib/category-seeds";
 
 interface Props {
-  categories: readonly CategorySeed[];
+  categories: readonly { slug: string; name: string }[];
   categorySlug: string;
   dateIso: string; // YYYY-MM-DD
   todayIso: string;

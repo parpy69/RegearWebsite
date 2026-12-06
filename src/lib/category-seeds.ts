@@ -78,6 +78,12 @@ export const CATEGORY_SEEDS: readonly CategorySeed[] = [
     accent: "warning",
   },
   {
+    slug: "sankai-bs",
+    name: "Sankai BS",
+    description: "Sankai battle squad kit — standard regear rules.",
+    accent: "warning",
+  },
+  {
     slug: GUCCI_REGEARS_SLUG,
     name: "Gucci Return",
     description: "Open thread — every member can post.",
@@ -97,19 +103,41 @@ export const CATEGORY_SEEDS: readonly CategorySeed[] = [
 
 const BY_SLUG = new Map(CATEGORY_SEEDS.map((c) => [c.slug, c]));
 
+// -----------------------------------------------------------------------------
+// Admin-created roles
+//
+// Built-in roles above are fixed in code. Admins can also create their own on
+// the Users page; those live in the same `Category` table and are recognised
+// by slug prefix, so none of the edge-safe helpers below need the database.
+//   role-<name>  → role with its own daily regear thread
+//   flag-<name>  → roster flag only (no thread), like "T10 regear"
+// -----------------------------------------------------------------------------
+
+export const CUSTOM_THREAD_ROLE_PREFIX = "role-";
+export const CUSTOM_FLAG_ROLE_PREFIX = "flag-";
+
+const CUSTOM_ROLE_SLUG_RE = /^(role|flag)-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** True for slugs of roles an admin created (not the built-ins). */
+export function isCustomRoleSlug(slug: string): boolean {
+  return slug.length <= 60 && CUSTOM_ROLE_SLUG_RE.test(slug);
+}
+
 export function getCategorySeed(slug: string): CategorySeed | undefined {
   return BY_SLUG.get(slug);
 }
 
 export function isKnownCategorySlug(slug: string): boolean {
-  return BY_SLUG.has(slug);
+  return BY_SLUG.has(slug) || isCustomRoleSlug(slug);
 }
 
 /** True when this category has daily regear threads (not roster-only flags). */
 export function categoryHasThreads(slug: string): boolean {
   const seed = BY_SLUG.get(slug);
-  if (!seed) return false;
-  return seed.hasThreads !== false;
+  if (seed) return seed.hasThreads !== false;
+  return (
+    isCustomRoleSlug(slug) && slug.startsWith(CUSTOM_THREAD_ROLE_PREFIX)
+  );
 }
 
 /** Known slug that is allowed on /regear/<slug>/… routes. */
