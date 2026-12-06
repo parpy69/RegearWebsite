@@ -20,6 +20,7 @@ import { UserStatusSelect } from "@/components/admin/user-status-select";
 import { UserIgnEdit } from "@/components/admin/user-ign-edit";
 import { UserKickButton } from "@/components/admin/user-kick-button";
 import { UserCategoryRoles } from "@/components/admin/user-category-roles";
+import { AlbionSyncPanel } from "@/components/admin/albion-sync-panel";
 import { RoleManager } from "@/components/admin/role-manager";
 import { UserEligibilityButton } from "@/components/admin/user-eligibility-button";
 import { UserChestEdit } from "@/components/admin/user-chest-edit";
@@ -186,6 +187,8 @@ export default async function UsersPage({
           </div>
         </div>
       ) : null}
+
+      <AlbionSyncPanel />
 
       {isAdminStaff ? <RoleManager roles={customRoleRows} /> : null}
 

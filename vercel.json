@@ -1,0 +1,5 @@
+{
+  "crons": [
+    { "path": "/api/cron/albion-roster", "schedule": "0 * * * *" }
+  ]
+}
