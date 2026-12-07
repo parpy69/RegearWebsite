@@ -1,5 +1,12 @@
 {
   "crons": [
-    { "path": "/api/cron/albion-roster", "schedule": "0 * * * *" }
+    {
+      "path": "/api/cron/albion-roster",
+      "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/chest-sync",
+      "schedule": "*/10 * * * *"
+    }
   ]
 }
