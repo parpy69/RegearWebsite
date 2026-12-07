@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireActiveSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { env } from "@/lib/env";
 import { listCategoriesForUser } from "@/lib/category-access";
 import { applyDueThreadAutoLocks, guildToday } from "@/lib/threads";
 import { formatDateLong, formatDateOnly } from "@/lib/date";
@@ -61,17 +60,14 @@ const CUSTOM_ROLE_CARD_STYLE: CategorySeed = {
 /** Cards that show "last dropped / last delivered" under the title. */
 const ACTIVITY_SLUGS = new Set(["tank", "dps", "healer", "support"]);
 
-function formatActivity(d: Date | null): string {
+/** Thread dates are date-only (midnight UTC), so format them in UTC. */
+function formatThreadDate(d: Date | null): string {
   if (!d) return "—";
   return new Intl.DateTimeFormat("en-GB", {
-    timeZone: env.GUILD_TIMEZONE,
+    timeZone: "UTC",
     day: "numeric",
     month: "short",
     year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZoneName: "short",
   }).format(d);
 }
 
@@ -116,33 +112,47 @@ export default async function RegearHomePage() {
     role: session.user.role,
   });
 
-  // Last time a drop was sent to the officer board, and last time an officer
-  // marked a regear Delivered, for Tank / DPS / Healer / Support.
+  // Tank / DPS / Healer / Support: the last day covered by a drop, and the
+  // latest thread day that is fully delivered (has Delivered regears and
+  // nothing left Pending/Approved).
   const activity = new Map<string, { dropped: Date | null; delivered: Date | null }>();
   try {
     await Promise.all(
       categories
         .filter((c) => ACTIVITY_SLUGS.has(c.slug))
         .map(async (c) => {
-          const [drop, delivery] = await Promise.all([
+          const [drop, finished] = await Promise.all([
             prisma.tallyDropNotice.findFirst({
               where: { categoryId: c.id },
               orderBy: { postedAt: "desc" },
-              select: { postedAt: true },
+              select: { toIso: true, postedAt: true },
             }),
-            prisma.regearSubmission.findFirst({
+            prisma.regearThread.findFirst({
               where: {
-                status: "REGEARED",
-                reviewedAt: { not: null },
-                regearThread: { categoryId: c.id },
+                categoryId: c.id,
+                submissions: {
+                  some: { status: "REGEARED" },
+                  none: { status: { in: ["PENDING", "APPROVED"] } },
+                },
               },
-              orderBy: { reviewedAt: "desc" },
-              select: { reviewedAt: true },
+              orderBy: { date: "desc" },
+              select: { date: true },
             }),
           ]);
+          const dropDay = drop
+            ? drop.toIso
+              ? new Date(`${drop.toIso}T00:00:00Z`)
+              : new Date(
+                  Date.UTC(
+                    drop.postedAt.getUTCFullYear(),
+                    drop.postedAt.getUTCMonth(),
+                    drop.postedAt.getUTCDate(),
+                  ),
+                )
+            : null;
           activity.set(c.id, {
-            dropped: drop?.postedAt ?? null,
-            delivered: delivery?.reviewedAt ?? null,
+            dropped: dropDay,
+            delivered: finished?.date ?? null,
           });
         }),
     );
@@ -226,13 +236,13 @@ export default async function RegearHomePage() {
                           <p>
                             Last dropped:{" "}
                             <span className="font-medium text-foreground">
-                              {formatActivity(activity.get(category.id)!.dropped)}
+                              {formatThreadDate(activity.get(category.id)!.dropped)}
                             </span>
                           </p>
                           <p>
                             Last delivered:{" "}
                             <span className="font-medium text-foreground">
-                              {formatActivity(activity.get(category.id)!.delivered)}
+                              {formatThreadDate(activity.get(category.id)!.delivered)}
                             </span>
                           </p>
                         </div>
