@@ -7,6 +7,7 @@ import { GUCCI_REGEARS_SLUG } from "@/lib/category-seeds";
 export const RUNHO_BS_SLUG = "runho-bs";
 export const ROOKIE_BS_SLUG = "rookie-bs";
 export const AKORTHUS_BS_SLUG = "akorthus-bs";
+export const SANKAI_BS_SLUG = "sankai-bs";
 export const TANK_SLUG = "tank";
 export const DPS_SLUG = "dps";
 
@@ -48,6 +49,7 @@ const THREAD_LABEL: Record<string, string> = {
   [RUNHO_BS_SLUG]: "Runho BS",
   [ROOKIE_BS_SLUG]: "Rookie BS",
   [AKORTHUS_BS_SLUG]: "Akorthus BS",
+  [SANKAI_BS_SLUG]: "Sankai BS",
   [GUCCI_REGEARS_SLUG]: "Gucci Return",
 };
 
@@ -62,6 +64,8 @@ export function itemAllowedOnThread(
   threadSlug: string,
   _opts: ItemThreadAccessOpts = {},
 ): boolean {
+  // Sankai BS may pick any catalog item (tier rules still apply separately).
+  if (threadSlug === SANKAI_BS_SLUG) return true;
   const allowed = THREAD_LOCKS.get(lockKey(itemName));
   if (!allowed) return true;
   return allowed.includes(threadSlug);
