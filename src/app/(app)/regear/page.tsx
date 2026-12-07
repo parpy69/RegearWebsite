@@ -57,9 +57,6 @@ const CUSTOM_ROLE_CARD_STYLE: CategorySeed = {
   accent: "accent",
 };
 
-/** Cards that show "last dropped / last delivered" under the title. */
-const ACTIVITY_SLUGS = new Set(["tank", "dps", "healer", "support"]);
-
 /** Thread dates are date-only (midnight UTC), so format them in UTC. */
 function formatThreadDate(d: Date | null): string {
   if (!d) return "—";
@@ -112,15 +109,13 @@ export default async function RegearHomePage() {
     role: session.user.role,
   });
 
-  // Tank / DPS / Healer / Support: the last day covered by a drop, and the
+  // Every card: the last day covered by a drop, and the
   // latest thread day that is fully delivered (has Delivered regears and
   // nothing left Pending/Approved).
   const activity = new Map<string, { dropped: Date | null; delivered: Date | null }>();
   try {
     await Promise.all(
-      categories
-        .filter((c) => ACTIVITY_SLUGS.has(c.slug))
-        .map(async (c) => {
+      categories.map(async (c) => {
           const [drop, finished] = await Promise.all([
             prisma.tallyDropNotice.findFirst({
               where: { categoryId: c.id },
