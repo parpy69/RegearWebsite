@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireActiveSession } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { env } from "@/lib/env";
 import { listCategoriesForUser } from "@/lib/category-access";
 import { applyDueThreadAutoLocks, guildToday } from "@/lib/threads";
 import { formatDateLong, formatDateOnly } from "@/lib/date";
@@ -56,6 +58,23 @@ const CUSTOM_ROLE_CARD_STYLE: CategorySeed = {
   accent: "accent",
 };
 
+/** Cards that show "last dropped / last delivered" under the title. */
+const ACTIVITY_SLUGS = new Set(["tank", "dps", "healer", "support"]);
+
+function formatActivity(d: Date | null): string {
+  if (!d) return "—";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: env.GUILD_TIMEZONE,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZoneName: "short",
+  }).format(d);
+}
+
 function hexAlpha(hex: string, alpha: number): string {
   const a = Math.round(alpha * 255)
     .toString(16)
@@ -96,6 +115,41 @@ export default async function RegearHomePage() {
     userId: session.user.id,
     role: session.user.role,
   });
+
+  // Last time a drop was sent to the officer board, and last time an officer
+  // marked a regear Delivered, for Tank / DPS / Healer / Support.
+  const activity = new Map<string, { dropped: Date | null; delivered: Date | null }>();
+  try {
+    await Promise.all(
+      categories
+        .filter((c) => ACTIVITY_SLUGS.has(c.slug))
+        .map(async (c) => {
+          const [drop, delivery] = await Promise.all([
+            prisma.tallyDropNotice.findFirst({
+              where: { categoryId: c.id },
+              orderBy: { postedAt: "desc" },
+              select: { postedAt: true },
+            }),
+            prisma.regearSubmission.findFirst({
+              where: {
+                status: "REGEARED",
+                reviewedAt: { not: null },
+                regearThread: { categoryId: c.id },
+              },
+              orderBy: { reviewedAt: "desc" },
+              select: { reviewedAt: true },
+            }),
+          ]);
+          activity.set(c.id, {
+            dropped: drop?.postedAt ?? null,
+            delivered: delivery?.reviewedAt ?? null,
+          });
+        }),
+    );
+  } catch (err) {
+    console.error("[regear] last drop/delivered lookup failed", err);
+    activity.clear();
+  }
 
   const today = guildToday();
   const todayIso = formatDateOnly(today);
@@ -167,6 +221,22 @@ export default async function RegearHomePage() {
                       >
                         {category.name}
                       </h2>
+                      {activity.has(category.id) ? (
+                        <div className="space-y-0.5 pt-1 text-xs text-muted-foreground">
+                          <p>
+                            Last dropped:{" "}
+                            <span className="font-medium text-foreground">
+                              {formatActivity(activity.get(category.id)!.dropped)}
+                            </span>
+                          </p>
+                          <p>
+                            Last delivered:{" "}
+                            <span className="font-medium text-foreground">
+                              {formatActivity(activity.get(category.id)!.delivered)}
+                            </span>
+                          </p>
+                        </div>
+                      ) : null}
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-xs uppercase tracking-widest text-muted-foreground">
