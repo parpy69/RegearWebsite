@@ -14,7 +14,8 @@ export const runtime = "nodejs";
  *
  * Returns each IGN's OPEN regears only (PENDING = awaiting review,
  * APPROVED = approved but not regeared yet), with the thread date and
- * category. Nothing else about the user is returned. Disabled (404) when
+ * category, plus each IGN's most recent REGEARED date (`lastRegeared`).
+ * Nothing else about the user is returned. Disabled (404) when
  * BOT_API_TOKEN isn't set.
  */
 
@@ -73,8 +74,35 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  // Most recent REGEARED submission per IGN (by thread date).
+  const last = await Promise.all(
+    igns.map((ign) =>
+      prisma.regearSubmission.findFirst({
+        where: { status: "REGEARED", submitter: { normalizedIgn: ign } },
+        select: {
+          regearThread: {
+            select: { date: true, category: { select: { name: true, slug: true } } },
+          },
+        },
+        orderBy: { regearThread: { date: "desc" } },
+      }),
+    ),
+  );
+  const lastRegeared: Record<string, { date: string; category: string; slug: string } | null> =
+    Object.fromEntries(
+      igns.map((ign, i) => {
+        const t = last[i]?.regearThread;
+        return [
+          ign,
+          t
+            ? { date: t.date.toISOString().slice(0, 10), category: t.category.name, slug: t.category.slug }
+            : null,
+        ];
+      }),
+    );
+
   return NextResponse.json(
-    { regears: result },
+    { regears: result, lastRegeared },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
