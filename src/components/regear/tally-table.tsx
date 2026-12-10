@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Check } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,16 @@ import type {
 import { summarize } from "@/lib/aggregation";
 import { dropKey, TALLY_DROP_BOARD_REFRESH, type DropKey } from "@/lib/tally-drop";
 import { sortItemsByGearSlot } from "@/lib/item-slot-order";
+
+type SortKey =
+  | "item"
+  | "tier"
+  | "approved"
+  | "dropped"
+  | "droppedCount"
+  | "requested"
+  | "delivered";
+type SortDir = "asc" | "desc";
 
 interface Props {
   title: string;
@@ -51,7 +61,8 @@ export function TallyTable({
   drop,
 }: Props) {
   const summary = summarize(aggregates);
-  const rows = sortItemsByGearSlot(aggregates);
+  const baseRows = sortItemsByGearSlot(aggregates);
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir } | null>(null);
   const [dropped, setDropped] = useState(() => new Set(drop?.initialDropped ?? []));
   const [error, setError] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
@@ -132,6 +143,49 @@ export function TallyTable({
 
   const showDropped = Boolean(drop);
 
+  // Click a header: ascending, then descending, then back to the default
+  // (gear-slot) order. Ties keep the default order (Array.sort is stable).
+  function toggleSort(key: SortKey) {
+    setSort((cur) => {
+      if (!cur || cur.key !== key) return { key, dir: "asc" };
+      if (cur.dir === "asc") return { key, dir: "desc" };
+      return null;
+    });
+  }
+
+  function sortValue(row: ItemAggregateWithItem, key: SortKey): number | string {
+    const dk = dropKey(row.itemId, row.tier);
+    const isDropped = dropped.has(dk);
+    switch (key) {
+      case "item":
+        return row.item.name.toLowerCase();
+      case "tier":
+        return row.tier * 10 + (row.item.enchantment ?? 0);
+      case "approved":
+        return row.approved;
+      case "dropped":
+        return isDropped ? 1 : 0;
+      case "droppedCount":
+        return isDropped ? row.approved : (drop?.baseDroppedCount[dk] ?? 0);
+      case "requested":
+        return row.requested;
+      case "delivered":
+        return row.regeared;
+    }
+  }
+
+  const rows = sort
+    ? [...baseRows].sort((a, b) => {
+        const va = sortValue(a, sort.key);
+        const vb = sortValue(b, sort.key);
+        const cmp =
+          typeof va === "string" && typeof vb === "string"
+            ? va.localeCompare(vb)
+            : (va as number) - (vb as number);
+        return sort.dir === "asc" ? cmp : -cmp;
+      })
+    : baseRows;
+
   return (
     <Card className={className}>
       <CardContent className="space-y-3 py-4">
@@ -198,12 +252,16 @@ export function TallyTable({
               </colgroup>
               <thead>
                 <tr className="text-[0.65rem] uppercase tracking-widest text-muted-foreground">
-                  <th className="pb-1.5 pr-3 text-left font-medium">Item</th>
-                  <ColHead label="Tier" />
-                  <ColHead label="Approved" emphasis />
-                  {showDropped ? <ColHead label="Dropped" /> : null}
-                  {showDropped ? <ColHead label="Dropped count" /> : <ColHead label="Requested" />}
-                  <ColHead label="Delivered" delivered />
+                  <ColHead label="Item" sortKey="item" sort={sort} onSort={toggleSort} left />
+                  <ColHead label="Tier" sortKey="tier" sort={sort} onSort={toggleSort} />
+                  <ColHead label="Approved" sortKey="approved" sort={sort} onSort={toggleSort} emphasis />
+                  {showDropped ? <ColHead label="Dropped" sortKey="dropped" sort={sort} onSort={toggleSort} /> : null}
+                  {showDropped ? (
+                    <ColHead label="Dropped count" sortKey="droppedCount" sort={sort} onSort={toggleSort} />
+                  ) : (
+                    <ColHead label="Requested" sortKey="requested" sort={sort} onSort={toggleSort} />
+                  )}
+                  <ColHead label="Delivered" sortKey="delivered" sort={sort} onSort={toggleSort} delivered />
                 </tr>
               </thead>
               <tbody>
@@ -241,20 +299,40 @@ function ColHead({
   label,
   emphasis,
   delivered,
+  left,
+  sortKey,
+  sort,
+  onSort,
 }: {
   label: string;
   emphasis?: boolean;
   delivered?: boolean;
+  left?: boolean;
+  sortKey: SortKey;
+  sort: { key: SortKey; dir: SortDir } | null;
+  onSort: (key: SortKey) => void;
 }) {
+  const active = sort?.key === sortKey;
+  const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
   return (
     <th
+      aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
       className={cn(
-        "px-2 pb-1.5 text-center font-medium tabular-nums",
+        "pb-1.5 font-medium tabular-nums",
+        left ? "pr-3 text-left" : "px-2 text-center",
         emphasis && "text-primary",
         delivered && "text-emerald-800 dark:text-emerald-400/90",
       )}
     >
-      {label}
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        title={`Sort by ${label.toLowerCase()}`}
+        className="inline-flex items-center gap-1 uppercase tracking-widest hover:text-foreground"
+      >
+        {label}
+        <Icon className={cn("h-3 w-3", active ? "opacity-100" : "opacity-40")} />
+      </button>
     </th>
   );
 }
