@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatDateOnly } from "@/lib/date";
 import { dropKey, type DropKey } from "@/lib/tally-drop";
+import { submissionDomId } from "@/lib/submission-focus";
 
 /** One approved line behind a tally row: who asked, how many, who approved. */
 export interface TallyRequester {
@@ -13,7 +14,7 @@ export interface TallyRequester {
   approvedBy: string | null;
   /** Thread day, YYYY-MM-DD. */
   dateIso: string;
-  /** The thread page for that day (where the submission can be opened). */
+  /** Thread page for that day, anchored to this submission card. */
   href: string;
 }
 
@@ -65,7 +66,7 @@ export async function loadCategoryRequesters(
       status: s.status,
       approvedBy: s.reviewedBy?.albionName ?? null,
       dateIso,
-      href: `/regear/${categorySlug}/${dateIso}`,
+      href: `/regear/${categorySlug}/${dateIso}#${submissionDomId(s.id)}`,
     });
   }
   for (const list of Object.values(out)) {
