@@ -73,6 +73,7 @@ export function TallyTable({
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [pendingKey, setPendingKey] = useState<DropKey | null>(null);
   const [dispatching, setDispatching] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [, startTransition] = useTransition();
 
   // Soft nav (range change) reuses this client component — reset Dropped to
@@ -119,6 +120,36 @@ export function TallyTable({
     startTransition(() => {
       /* keep optimistic state; no full refresh needed */
     });
+  }
+
+  async function setAllDropped(next: boolean) {
+    if (!drop?.canToggle || aggregates.length === 0) return;
+    setError(null);
+    setBulkBusy(true);
+    const prev = new Set(dropped);
+    const keys = aggregates.map((a) => dropKey(a.itemId, a.tier));
+    const optimistic = new Set(dropped);
+    for (const k of keys) {
+      if (next) optimistic.add(k);
+      else optimistic.delete(k);
+    }
+    setDropped(optimistic);
+    const res = await fetch("/api/officer/tally/drop", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        categorySlug: drop.categorySlug,
+        rangeKey: drop.rangeKey,
+        dropped: next,
+        items: aggregates.map((a) => ({ itemId: a.itemId, tier: a.tier })),
+      }),
+    });
+    setBulkBusy(false);
+    if (!res.ok) {
+      setDropped(prev);
+      const body = await res.json().catch(() => ({}));
+      setError(body?.error?.message ?? "Failed to update Dropped.");
+    }
   }
 
   async function sendToDropBoard() {
@@ -204,6 +235,24 @@ export function TallyTable({
             <div className="text-sm font-semibold text-foreground">{title}</div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {drop?.canToggle && aggregates.length > 0 ? (
+              <button
+                type="button"
+                onClick={() =>
+                  void setAllDropped(
+                    !aggregates.every((a) => dropped.has(dropKey(a.itemId, a.tier))),
+                  )
+                }
+                disabled={bulkBusy}
+                className="inline-flex h-8 items-center rounded-md border border-border bg-surface/60 px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:bg-surface-raised/70 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {bulkBusy
+                  ? "Updating…"
+                  : aggregates.every((a) => dropped.has(dropKey(a.itemId, a.tier)))
+                    ? "Clear all"
+                    : "Mark all dropped"}
+              </button>
+            ) : null}
             {drop?.canToggle ? (
               <button
                 type="button"

@@ -69,3 +69,68 @@ export const PATCH = withMinRole(UserRole.ADMIN, async (req, { session }) => {
 
   return jsonOk({ ok: true, dropped: body.dropped });
 });
+
+const bulkSchema = z.object({
+  categorySlug: z.string().min(1),
+  rangeKey: z.string().min(1).max(64),
+  dropped: z.boolean(),
+  items: z
+    .array(
+      z.object({
+        itemId: z.string().min(1),
+        tier: z.coerce.number().int().min(1).max(20),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+
+/**
+ * PUT /api/officer/tally/drop
+ * Admin-only. Set the Dropped flag on many rows of a category tally at once
+ * ("Mark all dropped" / "Clear all").
+ */
+export const PUT = withMinRole(UserRole.ADMIN, async (req, { session }) => {
+  const body = await parseJson(req, bulkSchema);
+
+  if (!isThreadCategorySlug(body.categorySlug)) {
+    return jsonError(400, "Unknown category.");
+  }
+  const category = await getCategoryBySlug(body.categorySlug);
+  if (!category) return jsonError(400, "Unknown category.");
+
+  const itemIds = [...new Set(body.items.map((i) => i.itemId))];
+  const known = await prisma.item.findMany({
+    where: { id: { in: itemIds } },
+    select: { id: true },
+  });
+  const knownIds = new Set(known.map((i) => i.id));
+  const rows = body.items.filter((i) => knownIds.has(i.itemId));
+  if (rows.length === 0) return jsonError(400, "Unknown items.");
+
+  await prisma.$transaction([
+    prisma.categoryTallyDrop.deleteMany({
+      where: {
+        categoryId: category.id,
+        rangeKey: body.rangeKey,
+        OR: rows.map((r) => ({ itemId: r.itemId, tier: r.tier })),
+      },
+    }),
+    ...(body.dropped
+      ? [
+          prisma.categoryTallyDrop.createMany({
+            data: rows.map((r) => ({
+              categoryId: category.id,
+              itemId: r.itemId,
+              tier: r.tier,
+              rangeKey: body.rangeKey,
+              droppedById: session.user.id,
+            })),
+            skipDuplicates: true,
+          }),
+        ]
+      : []),
+  ]);
+
+  return jsonOk({ ok: true, dropped: body.dropped, count: rows.length });
+});
