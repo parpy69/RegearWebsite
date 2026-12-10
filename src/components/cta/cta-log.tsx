@@ -11,6 +11,38 @@ const POLL_MS = 15000;
 /** Leaving this close to the start (or after it) gets flagged. */
 const LAST_MINUTE_MS = 60 * 60 * 1000;
 
+/** Leaving the sign-up list and rejoining within this window is noise. */
+const QUICK_REJOIN_MS = 2 * 60 * 1000;
+
+/**
+ * Drops "left the sign-up list" + "signed up" pairs from the same player a few
+ * moments apart (a Leave tap followed by signing straight back up), so only
+ * real activity shows: joins, moves, removals and genuine leaves. Leaving a
+ * party spot is always kept.
+ */
+function hideQuickRejoins(entries: CtaLogEntry[]): CtaLogEntry[] {
+  const hidden = new Set<string>();
+  const joins = entries
+    .filter((e) => e.action === "JOIN")
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  for (const leave of entries) {
+    if (leave.action !== "LEAVE" || leave.fromSpot) continue;
+    const t = Date.parse(leave.createdAt);
+    const rejoin = joins.find(
+      (j) =>
+        j.userId === leave.userId &&
+        !hidden.has(j.id) &&
+        Date.parse(j.createdAt) > t &&
+        Date.parse(j.createdAt) - t <= QUICK_REJOIN_MS,
+    );
+    if (rejoin) {
+      hidden.add(leave.id);
+      hidden.add(rejoin.id);
+    }
+  }
+  return entries.filter((e) => !hidden.has(e.id));
+}
+
 const ACTION: Record<
   CtaLogAction,
   { icon: typeof LogIn; verb: string; tone: string }
@@ -78,7 +110,7 @@ export function CtaLogButton({
       const res = await fetch(`/api/cta/${eventId}/log`, { cache: "no-store" });
       if (!res.ok) return;
       const body = (await res.json()) as { entries?: CtaLogEntry[] };
-      if (body.entries) setEntries(body.entries);
+      if (body.entries) setEntries(hideQuickRejoins(body.entries));
     } catch {
       /* ignore blips */
     }
