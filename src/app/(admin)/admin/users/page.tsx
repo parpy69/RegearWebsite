@@ -64,7 +64,7 @@ const STATUS_FILTERS = new Set<string>(Object.values(UserStatus));
 export default async function UsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; sort?: string }>;
+  searchParams: Promise<{ status?: string; sort?: string; role?: string }>;
 }) {
   const { user: actor } = await requireMinRole(UserRole.OFFICER);
   const isAdminStaff = hasAtLeastRole(actor.role, "ADMIN");
@@ -76,24 +76,37 @@ export default async function UsersPage({
       : null;
   const sort = resolveUserSort(raw.sort);
 
-  const [users, categories] = await Promise.all([
-    prisma.user.findMany({
-      where: statusFilter ? { status: statusFilter } : undefined,
-      orderBy: orderByForUserSort(sort),
-      select: {
-        id: true,
-        albionName: true,
-        role: true,
-        status: true,
-        chestNumber: true,
-        createdAt: true,
-        updatedAt: true,
-        lastLoginAt: true,
-        categoryAccess: { select: { categoryId: true } },
-      },
-    }),
-    listAssignableCategories(),
-  ]);
+  const categories = await listAssignableCategories();
+
+  // Role filter: a role slug, "none" (no roles at all) or all (default).
+  const roleCategory =
+    raw.role && raw.role !== "all" && raw.role !== "none"
+      ? (categories.find((c) => c.slug === raw.role) ?? null)
+      : null;
+  const roleFilter: "all" | "none" | string =
+    raw.role === "none" ? "none" : roleCategory ? roleCategory.slug : "all";
+  const roleWhere =
+    roleFilter === "none"
+      ? { categoryAccess: { none: {} } }
+      : roleCategory
+        ? { categoryAccess: { some: { categoryId: roleCategory.id } } }
+        : {};
+
+  const users = await prisma.user.findMany({
+    where: { ...(statusFilter ? { status: statusFilter } : {}), ...roleWhere },
+    orderBy: orderByForUserSort(sort),
+    select: {
+      id: true,
+      albionName: true,
+      role: true,
+      status: true,
+      chestNumber: true,
+      createdAt: true,
+      updatedAt: true,
+      lastLoginAt: true,
+      categoryAccess: { select: { categoryId: true } },
+    },
+  });
 
   const [pendingMembershipCount, pendingResetCount] = await Promise.all([
     isAdminStaff
@@ -107,7 +120,7 @@ export default async function UsersPage({
   ]);
   const pendingRequestCount = pendingMembershipCount + pendingResetCount;
 
-  const pendingCount = statusFilter
+  const pendingCount = statusFilter || roleFilter !== "all"
     ? 0
     : users.filter((u) => u.status === UserStatus.PENDING).length;
 
@@ -136,6 +149,17 @@ export default async function UsersPage({
   }));
 
   const filterValue = statusFilter ?? "all";
+  const roleOptionsForFilter = [
+    { value: "all", label: "All roles" },
+    ...categories.map((c) => ({ value: c.slug, label: c.name })),
+    { value: "none", label: "No role" },
+  ];
+  const roleLabel =
+    roleFilter === "all"
+      ? null
+      : roleFilter === "none"
+        ? "No role"
+        : (roleCategory?.name ?? null);
 
   return (
     <div className="space-y-6">
@@ -202,7 +226,12 @@ export default async function UsersPage({
               Filter
             </span>
             <Suspense fallback={null}>
-              <UsersFilterBar status={filterValue} sort={sort} />
+              <UsersFilterBar
+                status={filterValue}
+                sort={sort}
+                role={roleFilter}
+                roleOptions={roleOptionsForFilter}
+              />
             </Suspense>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -211,11 +240,12 @@ export default async function UsersPage({
                 id: u.id,
                 albionName: u.albionName,
               }))}
-              filtered={Boolean(statusFilter)}
+              filtered={Boolean(statusFilter) || roleFilter !== "all"}
             />
             <span className="text-xs text-muted-foreground">
               {users.length} user{users.length === 1 ? "" : "s"}
               {statusFilter ? ` · ${statusFilter}` : ""}
+              {roleLabel ? ` · ${roleLabel}` : ""}
             </span>
           </div>
         </div>
@@ -364,8 +394,8 @@ export default async function UsersPage({
 
         {users.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted-foreground">
-            {statusFilter
-              ? `No users with status ${statusFilter}.`
+            {statusFilter || roleLabel
+              ? "No users match these filters."
               : "No users yet."}
           </div>
         ) : null}

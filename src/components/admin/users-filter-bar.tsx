@@ -36,21 +36,29 @@ const triggerClass = (active: boolean) =>
 export function UsersFilterBar({
   status,
   sort,
+  role,
+  roleOptions,
 }: {
   status: string;
   sort: UserSortValue;
+  role: string;
+  roleOptions: Array<{ value: string; label: string }>;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  function patch(update: { status?: string; sort?: string }) {
+  function patch(update: { status?: string; sort?: string; role?: string }) {
     const params = new URLSearchParams(searchParams.toString());
     if (update.status !== undefined) {
       // Keep `status=all` in the URL so Next always treats it as a param change
       // (deleting the key from ?status=PENDING can no-op the RSC refresh).
       if (update.status === "all") params.set("status", "all");
       else params.set("status", update.status);
+    }
+    if (update.role !== undefined) {
+      if (update.role === "all") params.delete("role");
+      else params.set("role", update.role);
     }
     if (update.sort !== undefined) {
       if (update.sort === DEFAULT_USER_SORT) params.delete("sort");
@@ -69,6 +77,14 @@ export function UsersFilterBar({
         active={status !== "all"}
         minWidth="min-w-[9rem]"
         onChange={(v) => patch({ status: v })}
+      />
+      <FilterListbox
+        ariaLabel="Filter by role"
+        value={role}
+        options={roleOptions}
+        active={role !== "all"}
+        minWidth="min-w-[9rem]"
+        onChange={(v) => patch({ role: v })}
       />
       <FilterListbox
         ariaLabel="Sort users"
