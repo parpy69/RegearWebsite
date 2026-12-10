@@ -242,20 +242,21 @@ export function TallyTable({
               )}
             >
               <colgroup>
-                <col className={showDropped ? "w-[26%]" : "w-[28%]"} />
+                {showDropped ? <col className="w-[6%]" /> : null}
+                <col className={showDropped ? "w-[28%]" : "w-[28%]"} />
                 <col className="w-[10%]" />
-                <col className={showDropped ? "w-[16%]" : "w-[18%]"} />
-                {showDropped ? <col className="w-[14%]" /> : null}
-                {showDropped ? <col className="w-[18%]" /> : null}
-                {!showDropped ? <col className="w-[18%]" /> : null}
-                <col className={showDropped ? "w-[16%]" : "w-[18%]"} />
+                <col className={showDropped ? "w-[15%]" : "w-[18%]"} />
+                {showDropped ? <col className="w-[21%]" /> : <col className="w-[18%]" />}
+                <col className={showDropped ? "w-[20%]" : "w-[18%]"} />
               </colgroup>
               <thead>
                 <tr className="text-[0.65rem] uppercase tracking-widest text-muted-foreground">
+                  {showDropped ? (
+                    <ColHead label="" title="Sort by dropped" sortKey="dropped" sort={sort} onSort={toggleSort} />
+                  ) : null}
                   <ColHead label="Item" sortKey="item" sort={sort} onSort={toggleSort} left />
                   <ColHead label="Tier" sortKey="tier" sort={sort} onSort={toggleSort} />
                   <ColHead label="Approved" sortKey="approved" sort={sort} onSort={toggleSort} emphasis />
-                  {showDropped ? <ColHead label="Dropped" sortKey="dropped" sort={sort} onSort={toggleSort} /> : null}
                   {showDropped ? (
                     <ColHead label="Dropped count" sortKey="droppedCount" sort={sort} onSort={toggleSort} />
                   ) : (
@@ -300,6 +301,7 @@ function ColHead({
   emphasis,
   delivered,
   left,
+  title,
   sortKey,
   sort,
   onSort,
@@ -308,6 +310,7 @@ function ColHead({
   emphasis?: boolean;
   delivered?: boolean;
   left?: boolean;
+  title?: string;
   sortKey: SortKey;
   sort: { key: SortKey; dir: SortDir } | null;
   onSort: (key: SortKey) => void;
@@ -327,7 +330,8 @@ function ColHead({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        title={`Sort by ${label.toLowerCase()}`}
+        title={title ?? `Sort by ${label.toLowerCase()}`}
+        aria-label={title ?? `Sort by ${label.toLowerCase()}`}
         className="inline-flex items-center gap-1 uppercase tracking-widest hover:text-foreground"
       >
         {label}
@@ -363,17 +367,8 @@ function TallyRow({
 
   return (
     <tr className="border-t border-border/40">
-      <td className="truncate py-1.5 pr-3 text-foreground">{row.item.name}</td>
-      <td className="px-2 py-1.5 text-center font-mono text-xs uppercase tracking-wider text-muted-foreground">
-        {tierLabel}
-      </td>
-      <NumCell
-        value={row.approved}
-        className={cn("font-semibold", row.approved > 0 && "text-primary")}
-      />
       {showDropped ? (
-        <>
-          <td className="px-2 py-1.5 text-center">
+          <td className="px-2 py-1 text-center">
             {canToggle ? (
               <label
                 className={cn(
@@ -395,6 +390,17 @@ function TallyRow({
               <span className="text-xs text-muted-foreground">—</span>
             )}
           </td>
+      ) : null}
+      <td className="truncate py-1 pr-3 text-foreground">{row.item.name}</td>
+      <td className="px-2 py-1 text-center font-mono text-xs uppercase tracking-wider text-muted-foreground">
+        {tierLabel}
+      </td>
+      <NumCell
+        value={row.approved}
+        className={cn("font-semibold", row.approved > 0 && "text-primary")}
+      />
+      {showDropped ? (
+        <>
           <NumCell
             value={droppedCount}
             className={cn(
@@ -425,7 +431,7 @@ function NumCell({
   return (
     <td
       className={cn(
-        "px-2 py-1.5 text-center font-mono tabular-nums text-foreground",
+        "px-2 py-1 text-center font-mono tabular-nums text-foreground",
         className,
       )}
     >
