@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { ChestBadge } from "@/components/regear/chest-badge";
 import { cn } from "@/lib/utils";
 import { officerNotesForDisplay } from "@/lib/officer-notes";
+import { DashboardSection } from "@/components/dashboard/dashboard-section";
 
 const STATUS_TONE: Record<
   string,
@@ -290,7 +291,7 @@ export function MemberDashboardView({
         />
       </div>
 
-      <Section
+      <DashboardSection
         title="In progress"
         subtitle={
           viewingAsOfficer
@@ -302,9 +303,11 @@ export function MemberDashboardView({
             ? "Nothing in flight for this member."
             : "Nothing in flight — submit from a regear thread when you die."
         }
-        rows={inFlight.map((s) => (
+        items={inFlight.map((s) => ({
+          id: s.id,
+          dateIso: formatDateOnly(s.regearThread.date),
+          node: (
           <SubmissionRow
-            key={s.id}
             submission={s}
             isNew={
               trackUnseen && isUnseenDashboardReview(s, previousSeenAt)
@@ -313,10 +316,11 @@ export function MemberDashboardView({
             viewingAsOfficer={viewingAsOfficer}
             memberName={member.albionName}
           />
-        ))}
+          ),
+        }))}
       />
 
-      <Section
+      <DashboardSection
         title="Delivered"
         subtitle="Officers marked these as handed out."
         empty={
@@ -324,9 +328,11 @@ export function MemberDashboardView({
             ? "No delivered regears for this member yet."
             : "No delivered regears yet."
         }
-        rows={delivered.map((s) => (
+        items={delivered.map((s) => ({
+          id: s.id,
+          dateIso: formatDateOnly(s.regearThread.date),
+          node: (
           <SubmissionRow
-            key={s.id}
             submission={s}
             isNew={
               trackUnseen && isUnseenDashboardReview(s, previousSeenAt)
@@ -335,16 +341,19 @@ export function MemberDashboardView({
             viewingAsOfficer={viewingAsOfficer}
             memberName={member.albionName}
           />
-        ))}
+          ),
+        }))}
       />
 
       {denied.length > 0 ? (
-        <Section
+        <DashboardSection
           title="Denied"
           subtitle="Rejected submissions — check the officer note if one was left."
-          rows={denied.map((s) => (
+          items={denied.map((s) => ({
+            id: s.id,
+            dateIso: formatDateOnly(s.regearThread.date),
+            node: (
             <SubmissionRow
-              key={s.id}
               submission={s}
               isNew={
                 trackUnseen && isUnseenDashboardReview(s, previousSeenAt)
@@ -352,7 +361,8 @@ export function MemberDashboardView({
               viewingAsOfficer={viewingAsOfficer}
               memberName={member.albionName}
             />
-          ))}
+            ),
+          }))}
         />
       ) : null}
     </div>
@@ -396,38 +406,6 @@ function Stat({
         <p className="text-[0.7rem] text-muted-foreground">{hint}</p>
       ) : null}
     </div>
-  );
-}
-
-function Section({
-  title,
-  subtitle,
-  empty,
-  rows,
-}: {
-  title: string;
-  subtitle: string;
-  empty?: string;
-  rows: React.ReactNode[];
-}) {
-  return (
-    <section className="space-y-3">
-      <div>
-        <h2 className="font-display text-xl font-semibold tracking-wide text-foreground">
-          {title}
-        </h2>
-        <p className="text-sm text-muted-foreground">{subtitle}</p>
-      </div>
-      <div className="surface-panel divide-y divide-border overflow-hidden">
-        {rows.length > 0 ? (
-          rows
-        ) : (
-          <p className="px-5 py-8 text-center text-sm text-muted-foreground">
-            {empty ?? "Nothing here."}
-          </p>
-        )}
-      </div>
-    </section>
   );
 }
 
