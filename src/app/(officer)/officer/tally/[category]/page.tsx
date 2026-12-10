@@ -13,6 +13,7 @@ import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
 import { todayYmd } from "@/lib/date";
 import { env } from "@/lib/env";
 import { loadCategoryDroppedCounts } from "@/lib/tally-dropped-count";
+import { loadCategoryRequesters } from "@/lib/tally-requesters";
 import {
   resolveTallyRange,
   tallyRangeKey,
@@ -63,7 +64,7 @@ export default async function CategoryTallyPage({
   const rangeKey = tallyRangeKey(range.fromIso, range.toIso);
   const basePath = `/officer/tally/${slug}`;
 
-  const [aggregates, dropState] = await Promise.all([
+  const [aggregates, dropState, requesters] = await Promise.all([
     categoryTotals(slug, {
       from: range.from ?? undefined,
       to: range.to ?? undefined,
@@ -73,6 +74,10 @@ export default async function CategoryTallyPage({
       categorySlug: slug,
       view: { from: range.from, to: range.to },
       viewRangeKey: rangeKey,
+    }),
+    loadCategoryRequesters(slug, {
+      from: range.from ?? undefined,
+      to: range.to ?? undefined,
     }),
   ]);
 
@@ -107,6 +112,7 @@ export default async function CategoryTallyPage({
         key={rangeKey}
         title={category.name}
         aggregates={aggregates}
+        requesters={requesters}
         emptyLabel={
           range.from || range.to
             ? "No submissions in this category for the selected range."

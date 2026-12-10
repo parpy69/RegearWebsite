@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronRight } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import type {
 } from "@/lib/aggregation";
 import { summarize } from "@/lib/aggregation";
 import { dropKey, TALLY_DROP_BOARD_REFRESH, type DropKey } from "@/lib/tally-drop";
+import type { TallyRequester } from "@/lib/tally-requesters";
 import { sortItemsByGearSlot } from "@/lib/item-slot-order";
 
 type SortKey =
@@ -27,6 +28,8 @@ interface Props {
   title: string;
   eyebrow?: string;
   aggregates: ItemAggregateWithItem[];
+  /** Who is behind each approved row; click an item to see them. */
+  requesters?: Record<DropKey, TallyRequester[]>;
   emptyLabel?: string;
   className?: string;
   /** When set, show the Dropped column. */
@@ -56,6 +59,7 @@ export function TallyTable({
   title,
   eyebrow,
   aggregates,
+  requesters,
   emptyLabel = "Nothing to tally yet.",
   className,
   drop,
@@ -64,6 +68,7 @@ export function TallyTable({
   const baseRows = sortItemsByGearSlot(aggregates);
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir } | null>(null);
   const [dropped, setDropped] = useState(() => new Set(drop?.initialDropped ?? []));
+  const [open, setOpen] = useState<Set<DropKey>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [pendingKey, setPendingKey] = useState<DropKey | null>(null);
@@ -275,6 +280,16 @@ export function TallyTable({
                   return (
                     <TallyRow
                       key={key}
+                      who={requesters?.[key]}
+                      expanded={open.has(key)}
+                      onExpand={() =>
+                        setOpen((cur) => {
+                          const next = new Set(cur);
+                          if (next.has(key)) next.delete(key);
+                          else next.add(key);
+                          return next;
+                        })
+                      }
                       row={row}
                       showDropped={showDropped}
                       isDropped={isDropped}
@@ -342,6 +357,9 @@ function ColHead({
 }
 
 function TallyRow({
+  who,
+  expanded,
+  onExpand,
   row,
   showDropped,
   isDropped,
@@ -350,6 +368,9 @@ function TallyRow({
   busy,
   onToggle,
 }: {
+  who?: TallyRequester[];
+  expanded: boolean;
+  onExpand: () => void;
   row: ItemAggregateWithItem;
   showDropped: boolean;
   isDropped: boolean;
@@ -366,6 +387,7 @@ function TallyRow({
     .join("");
 
   return (
+    <>
     <tr className="border-t border-border/40">
       {showDropped ? (
           <td className="px-2 py-1 text-center">
@@ -391,7 +413,27 @@ function TallyRow({
             )}
           </td>
       ) : null}
-      <td className="truncate py-1 pr-3 text-foreground">{row.item.name}</td>
+      <td className="truncate py-1 pr-3 text-foreground">
+        {who && who.length > 0 ? (
+          <button
+            type="button"
+            onClick={onExpand}
+            aria-expanded={expanded}
+            title="Show who requested this"
+            className="inline-flex max-w-full items-center gap-1 text-left hover:text-primary"
+          >
+            <ChevronRight
+              className={cn(
+                "h-3 w-3 shrink-0 text-muted-foreground transition-transform",
+                expanded && "rotate-90",
+              )}
+            />
+            <span className="truncate">{row.item.name}</span>
+          </button>
+        ) : (
+          row.item.name
+        )}
+      </td>
       <td className="px-2 py-1 text-center font-mono text-xs uppercase tracking-wider text-muted-foreground">
         {tierLabel}
       </td>
@@ -418,6 +460,35 @@ function TallyRow({
         className={cn(row.regeared > 0 && "font-semibold text-emerald-800 dark:text-emerald-400")}
       />
     </tr>
+    {expanded && who && who.length > 0 ? (
+      <tr className="bg-surface/40">
+        <td />
+        <td colSpan={5} className="pb-2 pr-3 pt-0.5">
+          <ul className="space-y-0.5 text-xs">
+            {who.map((w) => (
+              <li
+                key={w.submissionId}
+                className="flex flex-wrap items-baseline gap-x-2"
+              >
+                <a
+                  href={w.href}
+                  className="font-medium text-foreground underline-offset-2 hover:text-primary hover:underline"
+                >
+                  {w.name}
+                </a>
+                <span className="font-mono text-muted-foreground">×{w.quantity}</span>
+                <span className="text-muted-foreground">
+                  {w.dateIso}
+                  {w.approvedBy ? ` · approved by ${w.approvedBy}` : ""}
+                  {w.status === "REGEARED" ? " · delivered" : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </td>
+      </tr>
+    ) : null}
+    </>
   );
 }
 
