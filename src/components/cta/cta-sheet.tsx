@@ -1445,22 +1445,27 @@ function SlotRow({
             ) : null}
           </span>
         ) : null}
-        <span className="flex w-11 shrink-0 items-center justify-end gap-0.5 text-[0.7rem] font-semibold tabular-nums text-muted-foreground">
-          {player?.late ? (
-            <AlarmClock
-              className="h-3.5 w-3.5 text-amber-500"
-              aria-label="Will be late"
-            >
-              <title>Will be late</title>
-            </AlarmClock>
-          ) : null}
-          {isLeader ? (
-            <Crown
-              className="h-3 w-3 text-amber-400"
-              aria-label="Party leader"
-            />
-          ) : null}
-          {index + 1}
+        {/* Three fixed columns (late / leader / number) so every row lines up. */}
+        <span className="flex shrink-0 items-center text-[0.7rem] font-semibold tabular-nums text-muted-foreground">
+          <span className="flex w-4 justify-center">
+            {player?.late ? (
+              <AlarmClock
+                className="h-3.5 w-3.5 text-amber-500"
+                aria-label="Will be late"
+              >
+                <title>Will be late</title>
+              </AlarmClock>
+            ) : null}
+          </span>
+          <span className="flex w-4 justify-center">
+            {isLeader ? (
+              <Crown
+                className="h-3 w-3 text-amber-400"
+                aria-label="Party leader"
+              />
+            ) : null}
+          </span>
+          <span className="w-5 text-right">{index + 1}</span>
         </span>
 
         <span
