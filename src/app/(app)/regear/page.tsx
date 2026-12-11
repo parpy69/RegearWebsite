@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requireActiveSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { listCategoriesForUser } from "@/lib/category-access";
+import { GUCCI_REGEARS_SLUG } from "@/lib/category-seeds";
 import { applyDueThreadAutoLocks, guildToday } from "@/lib/threads";
 import { formatDateLong, formatDateOnly } from "@/lib/date";
 import {
@@ -112,11 +113,14 @@ export default async function RegearHomePage() {
   // Every card: the last day covered by a drop, and the
   // latest thread day that is fully delivered (has Delivered regears and
   // nothing left Pending/Approved).
-  const activity = new Map<string, { dropped: Date | null; delivered: Date | null }>();
+  const activity = new Map<
+    string,
+    { dropped: Date | null; delivered: Date | null; upToDate: boolean }
+  >();
   try {
     await Promise.all(
       categories.map(async (c) => {
-          const [drop, finished] = await Promise.all([
+          const [drop, finished, outstanding] = await Promise.all([
             prisma.tallyDropNotice.findFirst({
               where: { categoryId: c.id },
               orderBy: { postedAt: "desc" },
@@ -133,6 +137,16 @@ export default async function RegearHomePage() {
               orderBy: { date: "desc" },
               select: { date: true },
             }),
+            // Gucci Return only: nothing waiting means nothing was asked for
+            // since the last delivery, so the card is up to date.
+            c.slug === GUCCI_REGEARS_SLUG
+              ? prisma.regearSubmission.count({
+                  where: {
+                    regearThread: { categoryId: c.id },
+                    status: { in: ["PENDING", "APPROVED"] },
+                  },
+                })
+              : Promise.resolve(-1),
           ]);
           const dropDay = drop
             ? drop.toIso
@@ -148,6 +162,7 @@ export default async function RegearHomePage() {
           activity.set(c.id, {
             dropped: dropDay,
             delivered: finished?.date ?? null,
+            upToDate: outstanding === 0 && finished !== null,
           });
         }),
     );
@@ -240,6 +255,11 @@ export default async function RegearHomePage() {
                               {formatThreadDate(activity.get(category.id)!.delivered)}
                             </span>
                           </p>
+                          {activity.get(category.id)!.upToDate ? (
+                            <p className="font-medium text-emerald-800 dark:text-emerald-400">
+                              Up to date · nothing requested since
+                            </p>
+                          ) : null}
                         </div>
                       ) : null}
                     </div>
