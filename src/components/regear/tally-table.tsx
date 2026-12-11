@@ -154,6 +154,10 @@ export function TallyTable({
 
   async function sendToDropBoard() {
     if (!drop?.canToggle) return;
+    if (!allDropped) {
+      setError(`Mark every item dropped first (${undroppedCount} left).`);
+      return;
+    }
     setError(null);
     setNoticeMsg(null);
     setDispatching(true);
@@ -178,6 +182,12 @@ export function TallyTable({
   }
 
   const showDropped = Boolean(drop);
+  const allDropped =
+    aggregates.length > 0 &&
+    aggregates.every((a) => dropped.has(dropKey(a.itemId, a.tier)));
+  const undroppedCount = aggregates.filter(
+    (a) => !dropped.has(dropKey(a.itemId, a.tier)),
+  ).length;
 
   // Click a header: ascending, then descending, then back to the default
   // (gear-slot) order. Ties keep the default order (Array.sort is stable).
@@ -257,11 +267,11 @@ export function TallyTable({
               <button
                 type="button"
                 onClick={() => void sendToDropBoard()}
-                disabled={dispatching || dropped.size === 0}
+                disabled={dispatching || bulkBusy || !allDropped}
                 title={
-                  dropped.size === 0
-                    ? "Tick Dropped on items first"
-                    : "Post this range to the officer drop board"
+                  allDropped
+                    ? "Post this range to the officer drop board"
+                    : `Mark every item dropped first (${undroppedCount} left)`
                 }
                 className={cn(
                   "inline-flex h-8 items-center rounded-md border px-3 text-xs font-semibold uppercase tracking-wider transition-colors",
