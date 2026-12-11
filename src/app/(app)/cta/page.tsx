@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireActiveSession } from "@/lib/auth";
 import Link from "next/link";
+import { BarChart3 } from "lucide-react";
 import { canArrangeCta, canEditCta, canViewCta } from "@/lib/cta-comp";
 import { listCtaEvents } from "@/lib/cta-events";
 import { listCtaPresets } from "@/lib/cta-presets";
@@ -29,9 +30,10 @@ export default async function CtaPage() {
           canArrangeCta(user.role) ? (
             <Link
               href="/cta/attendance"
-              className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-surface/60 px-3 text-sm text-muted-foreground transition-colors hover:bg-surface-raised/70 hover:text-foreground"
+              className="inline-flex h-10 items-center gap-2 rounded-md border border-primary/60 bg-primary/20 px-4 text-sm font-semibold uppercase tracking-wider text-primary transition-colors hover:bg-primary/30"
             >
-              Attendance
+              <BarChart3 className="h-4 w-4" />
+              CTA attendance
             </Link>
           ) : undefined
         }
