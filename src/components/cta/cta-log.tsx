@@ -57,13 +57,19 @@ type Filter = "leaves" | "all";
 
 const seenKey = (eventId: string) => `cta-log-seen:${eventId}`;
 
+function fmtDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
 function fmtTime(iso: string): string {
-  const d = new Date(iso);
-  const sameDay = d.toDateString() === new Date().toDateString();
-  return d.toLocaleString(undefined, {
-    ...(sameDay ? {} : { day: "numeric", month: "short" }),
+  return new Date(iso).toLocaleTimeString(undefined, {
     hour: "2-digit",
     minute: "2-digit",
+    second: "2-digit",
   });
 }
 
@@ -263,6 +269,9 @@ function LogRow({
         ) : null}
       </div>
       <div className="shrink-0 text-right tabular-nums">
+        <div className="text-[0.65rem] text-muted-foreground">
+          {fmtDate(e.createdAt)}
+        </div>
         <div className="text-foreground">{fmtTime(e.createdAt)}</div>
         {vsStart ? (
           <div
