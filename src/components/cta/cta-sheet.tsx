@@ -15,6 +15,7 @@ import {
   Move,
   Pencil,
   RotateCcw,
+  AlarmClock,
   Clock,
   MessageSquareText,
   ScrollText,
@@ -1023,6 +1024,7 @@ function PlayerChip({
   moving,
   showNoteIcon = true,
   centered = false,
+  hideLate = false,
   className,
   children,
 }: {
@@ -1034,6 +1036,8 @@ function PlayerChip({
   showNoteIcon?: boolean;
   /** Spots: name centred in the box. The sign-up list stays left-aligned. */
   centered?: boolean;
+  /** Spots show the late marker next to the spot number instead. */
+  hideLate?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) {
@@ -1077,7 +1081,7 @@ function PlayerChip({
       >
         {player.albionName}
       </span>
-      {player.late ? (
+      {player.late && !hideLate ? (
         <Clock
           className="h-3.5 w-3.5 shrink-0 text-amber-400"
           aria-label="Will be late"
@@ -1414,6 +1418,7 @@ function SlotRow({
         "group/row scroll-mt-24 border-l-4 transition-colors",
         ROLE_STYLE[slot.role].edge,
         isMe && "bg-primary/5",
+        player?.late && !isMe && "bg-amber-400/10",
         copied?.slotId === slot.id && "bg-primary/10",
         dropActive && "bg-primary/15",
       )}
@@ -1440,7 +1445,15 @@ function SlotRow({
             ) : null}
           </span>
         ) : null}
-        <span className="flex w-8 shrink-0 items-center justify-end gap-0.5 text-[0.7rem] font-semibold tabular-nums text-muted-foreground">
+        <span className="flex w-11 shrink-0 items-center justify-end gap-0.5 text-[0.7rem] font-semibold tabular-nums text-muted-foreground">
+          {player?.late ? (
+            <AlarmClock
+              className="h-3.5 w-3.5 text-amber-500"
+              aria-label="Will be late"
+            >
+              <title>Will be late</title>
+            </AlarmClock>
+          ) : null}
           {isLeader ? (
             <Crown
               className="h-3 w-3 text-amber-400"
@@ -1529,6 +1542,7 @@ function SlotRow({
               canArrange={canArrange}
               moving={moving}
               centered
+              hideLate
               className="w-full"
             >
               {isMoveTarget ? (
