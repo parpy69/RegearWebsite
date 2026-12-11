@@ -123,3 +123,97 @@ export function CtaCountdown({
     </span>
   );
 }
+
+/** Card-sized countdown: big number, colour warms up as the start gets closer. */
+function shortLeft(ms: number) {
+  const m = Math.max(0, Math.floor(ms / 60_000));
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${pad(m % 60)}m`;
+  if (m > 0) return `${m}m`;
+  return "<1m";
+}
+
+/** Stages: >6h calm, <6h amber, <1h orange, <15m red, live green, ended grey. */
+function blockTone(left: number, live: boolean, ended: boolean) {
+  if (ended) return "bg-muted/50 text-muted-foreground";
+  if (live) return "bg-emerald-400/20 text-emerald-800 dark:text-emerald-300";
+  if (left <= 15 * 60_000) return "bg-red-400/25 text-red-800 dark:text-red-300";
+  if (left <= 60 * 60_000) return "bg-orange-400/25 text-orange-800 dark:text-orange-300";
+  if (left <= 6 * 60 * 60_000) return "bg-amber-400/20 text-amber-800 dark:text-amber-300";
+  return "bg-primary/10 text-primary";
+}
+
+export function CtaCountdownBlock({
+  startTime,
+  endedAt,
+  className,
+}: {
+  startTime: string | null;
+  endedAt: string | null;
+  className?: string;
+}) {
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!startTime || endedAt) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(t);
+  }, [startTime, endedAt]);
+
+  const base =
+    "flex w-[5.5rem] shrink-0 flex-col items-center justify-center px-2 py-2 text-center tabular-nums";
+
+  if (endedAt) {
+    return (
+      <div className={cn(base, blockTone(0, false, true), className)}>
+        <span className="text-sm font-semibold">Ended</span>
+      </div>
+    );
+  }
+  if (!startTime) {
+    return (
+      <div className={cn(base, blockTone(0, false, true), className)}>
+        <span className="text-xs">No start time</span>
+      </div>
+    );
+  }
+  if (now === null) {
+    return <div className={cn(base, "bg-muted/30", className)} aria-hidden />;
+  }
+
+  const start = new Date(startTime);
+  const left = start.getTime() - now;
+  const live = left <= 0 && -left < LIVE_MS;
+  const over = left <= 0 && !live;
+  const local = start.toLocaleString(undefined, {
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  return (
+    <div
+      className={cn(base, blockTone(left, live, over), className)}
+      title={`${start.toISOString().slice(0, 16).replace("T", " ")} UTC · ${local} your time`}
+    >
+      {over ? (
+        <span className="text-sm font-semibold">Ended</span>
+      ) : live ? (
+        <>
+          <span className="text-sm font-semibold">Live</span>
+          <span className="text-[0.65rem]">{shortLeft(-left)} ago</span>
+        </>
+      ) : (
+        <>
+          <span className="text-lg font-semibold leading-tight">
+            {shortLeft(left)}
+          </span>
+          <span className="text-[0.65rem]">to start</span>
+        </>
+      )}
+    </div>
+  );
+}

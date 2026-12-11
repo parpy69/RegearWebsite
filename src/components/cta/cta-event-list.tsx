@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { CtaCountdown, CtaStartPreview } from "@/components/cta/cta-countdown";
+import { CtaCountdownBlock, CtaStartPreview } from "@/components/cta/cta-countdown";
 import {
   MAX_PARTIES,
   PARTY_SIZE,
@@ -371,42 +371,47 @@ const GRID = "grid gap-3 md:grid-cols-2 xl:grid-cols-3";
 const ctaDay = (ev: CtaEventSummary) => ev.startTime ?? ev.createdAt;
 
 function EventCard({ ev }: { ev: CtaEventSummary }) {
+  const pct =
+    ev.slotCount > 0
+      ? Math.min(100, Math.round((ev.placedCount / ev.slotCount) * 100))
+      : 0;
   return (
     <li>
       <Link
         href={`/cta/${ev.id}`}
-        className="surface-panel flex h-full flex-col gap-2 p-5 transition-colors hover:border-primary/50"
+        className="surface-panel flex h-full overflow-hidden transition-colors hover:border-primary/50"
       >
-        <div className="flex items-start justify-between gap-2">
-          <span className="font-display text-lg font-semibold text-foreground">
-            {ev.title}
-          </span>
-          <Badge tone={ev.signupsOpen ? "success" : "muted"}>
-            {ev.endedAt ? "Ended" : ev.signupsOpen ? "Open" : "Closed"}
-          </Badge>
-        </div>
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-          {ev.startsAt ? (
-            <span className="font-semibold text-foreground">{ev.startsAt}</span>
-          ) : null}
+        <CtaCountdownBlock startTime={ev.startTime} endedAt={ev.endedAt} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-3 py-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate font-display text-sm font-semibold text-foreground">
+              {ev.title}
+            </span>
+            <Badge tone={ev.signupsOpen ? "success" : "muted"}>
+              {ev.endedAt ? "Ended" : ev.signupsOpen ? "Open" : "Closed"}
+            </Badge>
+          </div>
           <span
-            className="inline-flex items-center gap-1 text-muted-foreground"
+            className="flex items-center gap-1.5 text-xs text-muted-foreground"
             title={`Created ${fmtUtc(ev.createdAt, true)}`}
           >
-            <CalendarDays className="h-3.5 w-3.5" />
+            {ev.startsAt ? (
+              <span className="font-semibold text-foreground">{ev.startsAt}</span>
+            ) : null}
+            <CalendarDays className="h-3 w-3" />
             {fmtUtc(ctaDay(ev))}
           </span>
-        </span>
-        <CtaCountdown
-          startTime={ev.startTime}
-          endedAt={ev.endedAt}
-          className="w-fit"
-        />
-
-        <span className="mt-auto inline-flex items-center gap-1.5 text-sm text-foreground">
-          <UsersRound className="h-4 w-4 text-primary" />
-          {ev.signupCount} signed up · {ev.placedCount} / {ev.slotCount} placed
-        </span>
+          <div className="h-1.5 overflow-hidden rounded-full bg-border/60">
+            <div className="h-full bg-primary/60" style={{ width: `${pct}%` }} />
+          </div>
+          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <UsersRound className="h-3.5 w-3.5 text-primary" />
+            <span className="font-semibold text-foreground">
+              {ev.placedCount} / {ev.slotCount}
+            </span>
+            placed · {ev.signupCount} signed up
+          </span>
+        </div>
       </Link>
     </li>
   );
