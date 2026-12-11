@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireActiveSession } from "@/lib/auth";
-import { canEditCta, canViewCta } from "@/lib/cta-comp";
+import Link from "next/link";
+import { canArrangeCta, canEditCta, canViewCta } from "@/lib/cta-comp";
 import { listCtaEvents } from "@/lib/cta-events";
 import { listCtaPresets } from "@/lib/cta-presets";
 import { PageHeader } from "@/components/ui/container";
@@ -24,6 +25,16 @@ export default async function CtaPage() {
       <PageHeader
         eyebrow="CTA masses"
         title="CTA"
+        actions={
+          canArrangeCta(user.role) ? (
+            <Link
+              href="/cta/attendance"
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-surface/60 px-3 text-sm text-muted-foreground transition-colors hover:bg-surface-raised/70 hover:text-foreground"
+            >
+              Attendance
+            </Link>
+          ) : undefined
+        }
         description={
           <>
             Click a CTA and sign up with your role. Add a note with the
