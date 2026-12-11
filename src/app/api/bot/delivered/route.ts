@@ -13,8 +13,8 @@ export const runtime = "nodejs";
  *
  * Regears marked Delivered (status REGEARED) after `since` (max 2 days back),
  * oldest first, so the bot can DM each member that their regear is ready.
- * Returns the IGN, the regear day + category, the member's chest label and
- * when it was delivered — nothing else. Disabled (404) when BOT_API_TOKEN isn't set.
+ * Returns the IGN, the regear day + category, the items (name, tier, qty),
+ * the member's chest label and when it was delivered — nothing else. Disabled (404) when BOT_API_TOKEN isn't set.
  */
 
 function authorized(req: NextRequest, token: string): boolean {
@@ -47,6 +47,10 @@ export async function GET(req: NextRequest) {
       regearThread: {
         select: { date: true, category: { select: { name: true, slug: true } } },
       },
+      items: {
+        select: { tier: true, quantity: true, item: { select: { name: true } } },
+        orderBy: [{ tier: "asc" }],
+      },
     },
     orderBy: { reviewedAt: "asc" },
     take: 200,
@@ -63,6 +67,7 @@ export async function GET(req: NextRequest) {
         category: r.regearThread.category.name,
         slug: r.regearThread.category.slug,
         deliveredAt: r.reviewedAt ? r.reviewedAt.toISOString() : null,
+        items: r.items.map((i) => ({ name: i.item.name, tier: i.tier, quantity: i.quantity })),
       })),
     },
     { headers: { "Cache-Control": "no-store" } },
