@@ -769,12 +769,12 @@ export async function updateSubmission(
 
   const submission = await prisma.$transaction(async (tx) => {
     if (patch.items) {
-      // Keep "not returned" marks on lines that survive the edit unchanged.
+      // Keep "returned" ticks on lines that survive the edit unchanged.
       const flagged = await tx.submissionItem.findMany({
-        where: { submissionId: id, notReturned: true },
+        where: { submissionId: id, returned: true },
         select: { itemId: true, tier: true },
       });
-      const notReturnedKeys = new Set(flagged.map((f) => `${f.itemId}#${f.tier}`));
+      const returnedKeys = new Set(flagged.map((f) => `${f.itemId}#${f.tier}`));
       await tx.submissionItem.deleteMany({ where: { submissionId: id } });
       await tx.submissionItem.createMany({
         data: patch.items.map((it) => ({
@@ -782,7 +782,7 @@ export async function updateSubmission(
           itemId: it.itemId,
           tier: it.tier,
           quantity: it.quantity,
-          notReturned: notReturnedKeys.has(`${it.itemId}#${it.tier}`),
+          returned: returnedKeys.has(`${it.itemId}#${it.tier}`),
         })),
       });
     }

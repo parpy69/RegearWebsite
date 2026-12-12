@@ -12,15 +12,15 @@ type Ctx = { params: Promise<{ id: string }> };
 const bodySchema = z.object({
   itemId: z.string().min(1),
   tier: z.coerce.number().int().min(1).max(20),
-  notReturned: z.boolean(),
+  returned: z.boolean(),
 });
 
 /**
  * POST /api/regear/submissions/[id]/returned
  *
- * Admin only, Gucci Return threads only. Marks one line of a request as
- * "not returned" (or back to returned). The line stays on the card, but it
- * is left out of every tally, and the change is written to the edit trail.
+ * Admin only, Gucci Return threads only. Ticks one line of a request as
+ * returned (or clears the tick). It only changes how the card is shown, and
+ * the change is written to the edit trail.
  */
 export const POST = withMinRole<Ctx>("ADMIN", async (req, { session, params }) => {
   const { id } = await params;
@@ -35,7 +35,7 @@ export const POST = withMinRole<Ctx>("ADMIN", async (req, { session, params }) =
   });
   if (!submission) return jsonError(404, "Submission not found.");
   if (submission.regearThread.category.slug !== GUCCI_REGEARS_SLUG) {
-    return jsonError(400, "Only Gucci Return requests can be marked not returned.");
+    return jsonError(400, "Only Gucci Return requests can be marked returned.");
   }
 
   const line = await prisma.submissionItem.findUnique({
@@ -46,11 +46,11 @@ export const POST = withMinRole<Ctx>("ADMIN", async (req, { session, params }) =
         tier: body.tier,
       },
     },
-    select: { id: true, notReturned: true, item: { select: { name: true } } },
+    select: { id: true, returned: true, item: { select: { name: true } } },
   });
   if (!line) return jsonError(404, "Item not found on this request.");
-  if (line.notReturned === body.notReturned) {
-    return jsonOk({ ok: true, notReturned: body.notReturned });
+  if (line.returned === body.returned) {
+    return jsonOk({ ok: true, returned: body.returned });
   }
 
   const actor = await prisma.user.findUnique({
@@ -61,7 +61,7 @@ export const POST = withMinRole<Ctx>("ADMIN", async (req, { session, params }) =
   await prisma.$transaction([
     prisma.submissionItem.update({
       where: { id: line.id },
-      data: { notReturned: body.notReturned },
+      data: { returned: body.returned },
     }),
     prisma.submissionEditLog.create({
       data: {
@@ -70,15 +70,15 @@ export const POST = withMinRole<Ctx>("ADMIN", async (req, { session, params }) =
         actorNameSnap: actor?.albionName ?? "Admin",
         entries: [
           {
-            kind: "returned",
+            kind: "itemReturned",
             name: line.item.name,
             tier: body.tier,
-            notReturned: body.notReturned,
+            returned: body.returned,
           },
         ] as Prisma.InputJsonValue,
       },
     }),
   ]);
 
-  return jsonOk({ ok: true, notReturned: body.notReturned });
+  return jsonOk({ ok: true, returned: body.returned });
 });

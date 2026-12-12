@@ -16,6 +16,7 @@ export type SubmissionEditEntry =
   | { kind: "tier"; name: string; fromTier: number; toTier: number; quantity: number }
   | { kind: "qty"; name: string; tier: number; from: number; to: number }
   | { kind: "returned"; name: string; tier: number; notReturned: boolean }
+  | { kind: "itemReturned"; name: string; tier: number; returned: boolean }
   | { kind: "moved"; fromDate: string; toDate: string; fromCategory?: string; toCategory?: string }
   | {
       kind: "field";
@@ -140,6 +141,10 @@ export function formatEditEntry(entry: SubmissionEditEntry): string {
       return `${entry.name} T${entry.fromTier} → T${entry.toTier}`;
     case "qty":
       return `${entry.name} T${entry.tier} ×${entry.from} → ×${entry.to}`;
+    case "itemReturned":
+      return entry.returned
+        ? `Marked T${entry.tier} ${entry.name} as returned`
+        : `Marked T${entry.tier} ${entry.name} as not returned`;
     case "returned":
       return entry.notReturned
         ? `Marked T${entry.tier} ${entry.name} as not returned`

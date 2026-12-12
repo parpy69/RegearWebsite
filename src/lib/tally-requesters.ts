@@ -31,7 +31,6 @@ export async function loadCategoryRequesters(
   if (opts.to) dateFilter.lte = opts.to;
   const rows = await prisma.submissionItem.findMany({
     where: {
-      notReturned: false,
       submission: {
         status: { in: ["APPROVED", "REGEARED"] },
         regearThread: {

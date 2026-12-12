@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Pencil, ImageIcon, Video as VideoIcon, User } from "lucide-react";
+import { Check, Pencil, ImageIcon, Video as VideoIcon, User } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { MediaLightbox, useMediaLightbox } from "@/components/regear/media-lightbox";
@@ -47,7 +47,7 @@ interface SubmissionCardProps {
   canReopen?: boolean;
   /** Admin-only delete on the thread page. */
   canDelete?: boolean;
-  /** Admin-only, Gucci Return: mark single items as not returned. */
+  /** Admin-only, Gucci Return: tick single items as returned. */
   canMarkReturns?: boolean;
 }
 
@@ -64,16 +64,16 @@ export function SubmissionCard({
   const [returnBusy, setReturnBusy] = useState<string | null>(null);
   const [returnError, setReturnError] = useState<string | null>(null);
 
-  async function setNotReturned(
+  async function setReturned(
     si: { id: string; itemId: string; tier: number },
-    notReturned: boolean,
+    returned: boolean,
   ) {
     setReturnBusy(si.id);
     setReturnError(null);
     const res = await fetch(`/api/regear/submissions/${submission.id}/returned`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ itemId: si.itemId, tier: si.tier, notReturned }),
+      body: JSON.stringify({ itemId: si.itemId, tier: si.tier, returned }),
     });
     setReturnBusy(null);
     if (!res.ok) {
@@ -89,9 +89,8 @@ export function SubmissionCard({
   const canEdit = Boolean(editHref);
   const tone = STATUS_TONE[submission.status] ?? "muted";
   const items = sortItemsByGearSlot(submission.items);
-  const returnedItems = items.filter((i) => !i.notReturned);
-  const hasNotReturned = returnedItems.length !== items.length;
-  const totalUnits = returnedItems.reduce((n, i) => n + i.quantity, 0);
+  const returnedCount = items.filter((i) => i.returned).length;
+  const totalUnits = items.reduce((n, i) => n + i.quantity, 0);
   const reviewAction = formatReviewActionBy(
     submission.status,
     submission.reviewedBy?.albionName,
@@ -196,7 +195,7 @@ export function SubmissionCard({
                 key={si.id}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-surface/60 px-2 py-1 text-xs",
-                  si.notReturned && "border-dashed bg-surface/30",
+                  si.returned && "border-dashed bg-surface/30",
                 )}
               >
                 <span
@@ -210,7 +209,7 @@ export function SubmissionCard({
                 <span
                   className={cn(
                     "font-medium text-foreground",
-                    si.notReturned && "text-muted-foreground line-through",
+                    si.returned && "text-muted-foreground line-through",
                   )}
                 >
                   {si.item.name}
@@ -218,33 +217,33 @@ export function SubmissionCard({
                 <span
                   className={cn(
                     "font-mono text-sm font-semibold tabular-nums text-foreground",
-                    si.notReturned && "text-muted-foreground line-through",
+                    si.returned && "text-muted-foreground line-through",
                   )}
                 >
                   ×{si.quantity}
                 </span>
-                {si.notReturned ? (
-                  <span className="rounded-sm bg-destructive/10 px-1.5 py-0.5 text-[0.65rem] font-medium uppercase tracking-wider text-destructive">
-                    Not returned
+                {si.returned ? (
+                  <span
+                    className="inline-flex items-center gap-0.5 rounded-sm bg-emerald-400/20 px-1.5 py-0.5 text-[0.65rem] font-medium uppercase tracking-wider text-emerald-800 dark:text-emerald-300"
+                    title="Returned"
+                  >
+                    <Check className="h-3 w-3" aria-hidden />
+                    Returned
                   </span>
                 ) : null}
                 {canMarkReturns ? (
                   <button
                     type="button"
                     disabled={returnBusy === si.id}
-                    onClick={() => void setNotReturned(si, !si.notReturned)}
+                    onClick={() => void setReturned(si, !si.returned)}
                     title={
-                      si.notReturned
-                        ? "Mark this item as returned again"
-                        : "Mark this item as not returned"
+                      si.returned
+                        ? "Clear the returned tick"
+                        : "Mark this item as returned"
                     }
-                    className="ml-1 rounded border border-border px-1.5 py-0.5 text-[0.65rem] text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive disabled:opacity-50"
+                    className="ml-1 rounded border border-border px-1.5 py-0.5 text-[0.65rem] text-muted-foreground transition-colors hover:border-emerald-500/50 hover:text-emerald-700 disabled:opacity-50"
                   >
-                    {returnBusy === si.id
-                      ? "…"
-                      : si.notReturned
-                        ? "Undo"
-                        : "Not returned"}
+                    {returnBusy === si.id ? "…" : si.returned ? "Undo" : "Mark returned"}
                   </button>
                 ) : null}
               </li>
@@ -289,8 +288,8 @@ export function SubmissionCard({
           ) : null}
 
           <div className="mt-3 text-[0.65rem] uppercase tracking-widest text-muted-foreground/60">
-            {hasNotReturned
-              ? `${returnedItems.length} of ${items.length} item${items.length === 1 ? "" : "s"} returned`
+            {returnedCount > 0
+              ? `${returnedCount} of ${items.length} item${items.length === 1 ? "" : "s"} returned`
               : `${items.length} item${items.length === 1 ? "" : "s"}`}{" "}
             · {totalUnits} unit{totalUnits === 1 ? "" : "s"}
           </div>

@@ -193,7 +193,7 @@ export async function aggregateWhere(
   // (regearThreadId, status) indexes on RegearSubmission plus the
   // (itemId) index on SubmissionItem.
   const rows = await prisma.submissionItem.findMany({
-    where: { submission: where, notReturned: false },
+    where: { submission: where },
     select: {
       itemId: true,
       tier: true,
@@ -348,7 +348,6 @@ export async function categoryTotalsByCategoryId(
 
   const rows = await prisma.submissionItem.findMany({
     where: {
-      notReturned: false,
       submission:
         Object.keys(threadWhere).length > 0
           ? { regearThread: threadWhere }

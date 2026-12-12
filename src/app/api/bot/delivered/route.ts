@@ -48,8 +48,6 @@ export async function GET(req: NextRequest) {
         select: { date: true, category: { select: { name: true, slug: true } } },
       },
       items: {
-        // Lines an admin marked "not returned" were not put in the chest.
-        where: { notReturned: false },
         select: { tier: true, quantity: true, item: { select: { name: true } } },
         orderBy: [{ tier: "asc" }],
       },
