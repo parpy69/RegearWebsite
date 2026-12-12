@@ -142,6 +142,7 @@ export async function loadCategoryDroppedCounts(opts: {
     }),
     prisma.submissionItem.findMany({
       where: {
+        notReturned: false,
         submission: {
           regearThread: {
             category: { slug: opts.categorySlug },

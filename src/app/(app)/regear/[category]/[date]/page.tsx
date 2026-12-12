@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, ClipboardList, Plus } from "lucide-react";
+import { GUCCI_REGEARS_SLUG } from "@/lib/category-seeds";
 import { requireActiveSession } from "@/lib/auth";
 import {
   addDays,
@@ -227,6 +228,7 @@ export default async function ThreadPage({
                 showReviewControls={isOfficer}
                 canReopen={isAdmin}
                 canDelete={isAdmin}
+                canMarkReturns={isAdmin && categorySlug === GUCCI_REGEARS_SLUG}
               />
             );
           })}

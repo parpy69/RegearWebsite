@@ -552,6 +552,9 @@ model SubmissionItem {
   // player actually lost — e.g. T7 Cleric Cowl x1, T8 Cleric Cowl x2.
   tier           Int               @default(8)
   quantity       Int               @default(1)
+  // Gucci Return only: an admin marked this line as not returned. Kept on the
+  // card (crossed out) but left out of tallies and delivery counts.
+  notReturned    Boolean           @default(false)
 
   @@unique([submissionId, itemId, tier])
   @@index([itemId])

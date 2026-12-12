@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Pencil, ImageIcon, Video as VideoIcon, User } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -45,6 +47,8 @@ interface SubmissionCardProps {
   canReopen?: boolean;
   /** Admin-only delete on the thread page. */
   canDelete?: boolean;
+  /** Admin-only, Gucci Return: mark single items as not returned. */
+  canMarkReturns?: boolean;
 }
 
 export function SubmissionCard({
@@ -54,13 +58,40 @@ export function SubmissionCard({
   showReviewControls,
   canReopen,
   canDelete,
+  canMarkReturns,
 }: SubmissionCardProps) {
+  const router = useRouter();
+  const [returnBusy, setReturnBusy] = useState<string | null>(null);
+  const [returnError, setReturnError] = useState<string | null>(null);
+
+  async function setNotReturned(
+    si: { id: string; itemId: string; tier: number },
+    notReturned: boolean,
+  ) {
+    setReturnBusy(si.id);
+    setReturnError(null);
+    const res = await fetch(`/api/regear/submissions/${submission.id}/returned`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ itemId: si.itemId, tier: si.tier, notReturned }),
+    });
+    setReturnBusy(null);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setReturnError(body?.error?.message ?? "Couldn't update this item.");
+      return;
+    }
+    router.refresh();
+  }
+
   const lightbox = useMediaLightbox();
   const isMine = submission.submitterId === currentUserId;
   const canEdit = Boolean(editHref);
   const tone = STATUS_TONE[submission.status] ?? "muted";
   const items = sortItemsByGearSlot(submission.items);
-  const totalUnits = items.reduce((n, i) => n + i.quantity, 0);
+  const returnedItems = items.filter((i) => !i.notReturned);
+  const hasNotReturned = returnedItems.length !== items.length;
+  const totalUnits = returnedItems.reduce((n, i) => n + i.quantity, 0);
   const reviewAction = formatReviewActionBy(
     submission.status,
     submission.reviewedBy?.albionName,
@@ -165,6 +196,7 @@ export function SubmissionCard({
                 key={si.id}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-surface/60 px-2 py-1 text-xs",
+                  si.notReturned && "border-dashed bg-surface/30",
                 )}
               >
                 <span
@@ -175,10 +207,46 @@ export function SubmissionCard({
                 >
                   T{si.tier}
                 </span>
-                <span className="font-medium text-foreground">{si.item.name}</span>
-                <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
+                <span
+                  className={cn(
+                    "font-medium text-foreground",
+                    si.notReturned && "text-muted-foreground line-through",
+                  )}
+                >
+                  {si.item.name}
+                </span>
+                <span
+                  className={cn(
+                    "font-mono text-sm font-semibold tabular-nums text-foreground",
+                    si.notReturned && "text-muted-foreground line-through",
+                  )}
+                >
                   ×{si.quantity}
                 </span>
+                {si.notReturned ? (
+                  <span className="rounded-sm bg-destructive/10 px-1.5 py-0.5 text-[0.65rem] font-medium uppercase tracking-wider text-destructive">
+                    Not returned
+                  </span>
+                ) : null}
+                {canMarkReturns ? (
+                  <button
+                    type="button"
+                    disabled={returnBusy === si.id}
+                    onClick={() => void setNotReturned(si, !si.notReturned)}
+                    title={
+                      si.notReturned
+                        ? "Mark this item as returned again"
+                        : "Mark this item as not returned"
+                    }
+                    className="ml-1 rounded border border-border px-1.5 py-0.5 text-[0.65rem] text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive disabled:opacity-50"
+                  >
+                    {returnBusy === si.id
+                      ? "…"
+                      : si.notReturned
+                        ? "Undo"
+                        : "Not returned"}
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -216,9 +284,15 @@ export function SubmissionCard({
             <p className="mt-3 text-xs text-muted-foreground">{reviewAction}</p>
           ) : null}
 
+          {returnError ? (
+            <p className="mt-2 text-xs text-destructive">{returnError}</p>
+          ) : null}
+
           <div className="mt-3 text-[0.65rem] uppercase tracking-widest text-muted-foreground/60">
-            {items.length} item{items.length === 1 ? "" : "s"} ·{" "}
-            {totalUnits} unit{totalUnits === 1 ? "" : "s"}
+            {hasNotReturned
+              ? `${returnedItems.length} of ${items.length} item${items.length === 1 ? "" : "s"} returned`
+              : `${items.length} item${items.length === 1 ? "" : "s"}`}{" "}
+            · {totalUnits} unit{totalUnits === 1 ? "" : "s"}
           </div>
 
           {showReviewControls ? (
