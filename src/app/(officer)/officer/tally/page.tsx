@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, BarChart3 } from "lucide-react";
 import { UserRole } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
+import { hasAtLeastRole } from "@/lib/permissions";
 import { PageHeader } from "@/components/ui/container";
 import { TallyRangePicker } from "@/components/regear/tally-range-picker";
 import { categoryTotalsByCategoryId, summarize } from "@/lib/aggregation";
@@ -25,7 +26,8 @@ export default async function TallyIndexPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  await requireMinRole(UserRole.OFFICER);
+  const session = await requireMinRole(UserRole.OFFICER);
+  const isAdmin = hasAtLeastRole(session.user.role, UserRole.ADMIN);
 
   const raw = await searchParams;
   const range = resolveTallyRange(raw);
@@ -56,6 +58,26 @@ export default async function TallyIndexPage({
         today={todayIso}
         current={{ from: range.fromIso, to: range.toIso }}
       />
+
+      {isAdmin && (
+        <Link
+          href={`/officer/tally/usage${qs}`}
+          className="group surface-panel flex items-center justify-between gap-3 border border-amber-300/70 bg-amber-100/40 p-4 transition-colors hover:border-amber-400 dark:bg-amber-400/10"
+        >
+          <div className="flex items-center gap-3">
+            <BarChart3 className="h-5 w-5 text-amber-800 dark:text-amber-300" />
+            <div>
+              <p className="font-display text-base font-semibold tracking-wide text-foreground">
+                Gear usage
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Most requested items and which roles use them.
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        </Link>
+      )}
 
       <section className="space-y-3">
         <div className="border-b border-border/60 pb-2">
