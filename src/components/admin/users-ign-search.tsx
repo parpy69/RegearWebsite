@@ -64,6 +64,7 @@ export function UsersIgnSearch({
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [shown, setShown] = useState<number | null>(null);
   const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -71,6 +72,30 @@ export function UsersIgnSearch({
       if (clearTimer.current) clearTimeout(clearTimer.current);
       clearHighlights();
     };
+  }, []);
+
+  // Live filter: hide every row whose name doesn't contain what is typed.
+  useEffect(() => {
+    const q = query.trim().toLowerCase();
+    let count = 0;
+    for (const u of users) {
+      const el = document.getElementById(`user-row-${u.id}`);
+      if (!el) continue;
+      const match = !q || u.albionName.toLowerCase().includes(q);
+      el.style.display = match ? "" : "none";
+      if (match) count += 1;
+    }
+    setShown(q ? count : null);
+  }, [query, users]);
+
+  useEffect(() => {
+    return () => {
+      for (const u of users) {
+        const el = document.getElementById(`user-row-${u.id}`);
+        if (el) el.style.display = "";
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function go() {
@@ -148,6 +173,20 @@ export function UsersIgnSearch({
       {message ? (
         <span className="text-[0.7rem] text-warning" role="status">
           {message}
+        </span>
+      ) : shown !== null ? (
+        <span
+          className={cn(
+            "text-[0.7rem]",
+            shown === 0 ? "text-warning" : "text-muted-foreground",
+          )}
+          role="status"
+        >
+          {shown === 0
+            ? filtered
+              ? "No match in this filter — try All statuses"
+              : "No user with that name"
+            : `${shown} match${shown === 1 ? "" : "es"}`}
         </span>
       ) : null}
     </form>
