@@ -2,7 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { normalizeIgn } from "@/lib/ign";
 
 /**
- * Hourly guild-roster check against the public Albion gameinfo API (Asia).
+ * Hourly guild-roster check against the public Albion gameinfo API (Asia),
+ * covering both One Class and Two Class.
  *
  * Marks ACTIVE site accounts as REMOVED once they have been missing from the
  * guild roster on 2 consecutive checks. Safety rails:
@@ -15,6 +16,11 @@ import { normalizeIgn } from "@/lib/ign";
 const GAMEINFO_BASE = "https://gameinfo-sgp.albiononline.com/api/gameinfo";
 /** "One Class" (Asia). NOT "One Class Only". */
 const DEFAULT_GUILD_ID = "5J0STBroTPqUhRMln1aDPg";
+/**
+ * "Two Class" — the same community, a second guild because of the 300-member
+ * cap. Members of either guild count as being in the guild.
+ */
+const TWO_CLASS_GUILD_ID = "tFCVfdAvQiG9Vw-PxSSq8g";
 const STATE_ID = "main";
 const REQUIRED_MISSES = 2;
 const MIN_ROSTER = 20;
@@ -33,9 +39,10 @@ export interface SyncResult {
   staffMissing: string[];
 }
 
-function guildId(): string {
+function guildIds(): string[] {
   const v = process.env.ALBION_GUILD_ID?.trim();
-  return v && /^[A-Za-z0-9_-]{10,40}$/.test(v) ? v : DEFAULT_GUILD_ID;
+  const primary = v && /^[A-Za-z0-9_-]{10,40}$/.test(v) ? v : DEFAULT_GUILD_ID;
+  return [primary, TWO_CLASS_GUILD_ID];
 }
 
 async function fetchRosterNames(id: string): Promise<Set<string>> {
@@ -91,7 +98,10 @@ export async function runAlbionRosterSync(): Promise<SyncResult> {
 
   let names: Set<string>;
   try {
-    names = await fetchRosterNames(guildId());
+    // Every guild must load. If one fails we stop: a missing guild would look
+    // like all of its members left and get them removed by mistake.
+    const rosters = await Promise.all(guildIds().map((id) => fetchRosterNames(id)));
+    names = new Set(rosters.flatMap((r) => [...r]));
   } catch (err) {
     const message = `Albion API unavailable — no changes made (${
       err instanceof Error ? err.message : "unknown error"
