@@ -160,6 +160,14 @@ export default async function ThreadPage({
             <Badge tone="muted" className="font-mono">
               {dateIso}
             </Badge>
+            {isOfficer ? (
+              <Link
+                href={`/officer/tally/${categorySlug}/delivery?from=${dateIso}&to=${dateIso}`}
+                className="inline-flex h-9 items-center rounded-md border border-emerald-300/80 bg-emerald-100/60 px-3 text-sm font-medium text-emerald-900 transition-colors hover:bg-emerald-100 dark:bg-emerald-400/10 dark:text-emerald-200"
+              >
+                Delivery list
+              </Link>
+            ) : null}
             {isOfficer && !inFuture ? (
               <ThreadLockControl
                 categorySlug={categorySlug}

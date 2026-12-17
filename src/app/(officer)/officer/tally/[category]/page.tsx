@@ -92,6 +92,13 @@ export default async function CategoryTallyPage({
             : "All-time APPROVED and DELIVERED submissions for this category."
         }
         actions={
+          <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/officer/tally/${slug}/delivery${qs}`}
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-emerald-300/80 bg-emerald-100/60 px-3 text-sm font-medium text-emerald-900 transition-colors hover:bg-emerald-100 dark:bg-emerald-400/10 dark:text-emerald-200"
+          >
+            Delivery list
+          </Link>
           <Link
             href={`/officer/tally${qs}`}
             className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-surface/60 px-3 text-sm text-muted-foreground transition-colors hover:bg-surface-raised/70 hover:text-foreground"
@@ -99,6 +106,7 @@ export default async function CategoryTallyPage({
             <ArrowLeft className="h-4 w-4" />
             All categories
           </Link>
+          </div>
         }
       />
 
