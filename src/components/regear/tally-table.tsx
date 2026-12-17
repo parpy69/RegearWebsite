@@ -445,6 +445,8 @@ function TallyRow({
     .filter(Boolean)
     .join("");
 
+  const pendingCount = who ? who.filter((w) => w.status === "PENDING").length : 0;
+
   return (
     <>
     <tr className="border-t border-border/40">
@@ -488,6 +490,13 @@ function TallyRow({
               )}
             />
             <span className="truncate">{row.item.name}</span>
+            {pendingCount > 0 ? (
+              <span className="ml-1 shrink-0 rounded bg-amber-100 px-1.5 py-px text-[0.6rem] font-medium uppercase tracking-wide text-amber-900 dark:bg-amber-400/20 dark:text-amber-200">
+                {pendingCount === who!.length
+                  ? "Pending"
+                  : `+${pendingCount} pending`}
+              </span>
+            ) : null}
           </button>
         ) : (
           row.item.name
@@ -536,6 +545,11 @@ function TallyRow({
                   {w.name}
                 </a>
                 <span className="font-mono text-muted-foreground">×{w.quantity}</span>
+                {w.status === "PENDING" ? (
+                  <span className="rounded bg-amber-100 px-1.5 py-px text-[0.6rem] font-medium uppercase tracking-wide text-amber-900 dark:bg-amber-400/20 dark:text-amber-200">
+                    Pending
+                  </span>
+                ) : null}
                 <span className="text-muted-foreground">
                   {w.dateIso}
                   {w.approvedBy ? ` · approved by ${w.approvedBy}` : ""}

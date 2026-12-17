@@ -4,13 +4,13 @@ import { formatDateOnly } from "@/lib/date";
 import { dropKey, type DropKey } from "@/lib/tally-drop";
 import { submissionDomId } from "@/lib/submission-focus";
 
-/** One approved line behind a tally row: who asked, how many, who approved. */
+/** One line behind a tally row: who asked, how many, who approved (if anyone yet). */
 export interface TallyRequester {
   submissionId: string;
   name: string;
   quantity: number;
-  /** APPROVED = not delivered yet, REGEARED = delivered. */
-  status: "APPROVED" | "REGEARED";
+  /** PENDING = still waiting for review, APPROVED = not delivered yet, REGEARED = delivered. */
+  status: "PENDING" | "APPROVED" | "REGEARED";
   approvedBy: string | null;
   /** Thread day, YYYY-MM-DD. */
   dateIso: string;
@@ -19,8 +19,9 @@ export interface TallyRequester {
 }
 
 /**
- * Who is behind each (item, tier) row of a category tally — the same
- * approved + delivered submissions the Approved column counts.
+ * Who is behind each (item, tier) row of a category tally: approved and
+ * delivered submissions (what the Approved column counts) plus pending ones,
+ * so a row with 0 approved still shows whose ticket is waiting.
  */
 export async function loadCategoryRequesters(
   categorySlug: string,
@@ -32,7 +33,7 @@ export async function loadCategoryRequesters(
   const rows = await prisma.submissionItem.findMany({
     where: {
       submission: {
-        status: { in: ["APPROVED", "REGEARED"] },
+        status: { in: ["PENDING", "APPROVED", "REGEARED"] },
         regearThread: {
           category: { slug: categorySlug },
           ...(opts.from || opts.to ? { date: dateFilter } : {}),
@@ -57,7 +58,8 @@ export async function loadCategoryRequesters(
   const out: Record<DropKey, TallyRequester[]> = {};
   for (const r of rows) {
     const s = r.submission;
-    if (s.status !== "APPROVED" && s.status !== "REGEARED") continue;
+    if (s.status !== "PENDING" && s.status !== "APPROVED" && s.status !== "REGEARED")
+      continue;
     const dateIso = formatDateOnly(s.regearThread.date);
     (out[dropKey(r.itemId, r.tier)] ??= []).push({
       submissionId: s.id,
