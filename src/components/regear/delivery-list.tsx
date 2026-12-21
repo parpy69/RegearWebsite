@@ -203,24 +203,24 @@ export function DeliveryList({ categorySlug, fromIso, toIso, players }: Props) {
                 </span>
               </div>
               {isOpen ? (
-                <div className="mb-2 ml-8 rounded-md border border-amber-300/60 bg-amber-100/30 px-3 py-2 dark:bg-amber-400/5">
-                  <p className="mb-1 text-xs font-medium text-foreground">
+                <div className="mb-2 ml-8 w-fit min-w-[15rem] max-w-full rounded-md border border-amber-300/60 bg-amber-100/30 px-3 py-1.5 dark:bg-amber-400/5">
+                  <p className="mb-0.5 text-xs font-medium text-foreground">
                     {p.done ? "Delivered to" : "Drop in"} chest {p.chest ?? "(none set)"}
                   </p>
-                  <ul className="space-y-0.5 text-sm">
+                  <ul className="space-y-0 text-[0.8rem] leading-5">
                     {p.items.map((i) => (
-                      <li key={`${i.name}#${i.tier}`} className="flex items-center gap-2">
-                        <span className="w-8 rounded bg-emerald-100/70 px-1 text-center text-[0.7rem] text-emerald-900 dark:bg-emerald-400/15 dark:text-emerald-300">
+                      <li key={`${i.name}#${i.tier}`} className="flex items-center gap-2.5">
+                        <span className="w-7 rounded bg-emerald-100/70 px-1 text-center text-[0.65rem] leading-4 text-emerald-900 dark:bg-emerald-400/15 dark:text-emerald-300">
                           T{i.tier}
                         </span>
-                        <span className="flex-1 text-foreground">{i.name}</span>
-                        <span className="font-mono text-xs text-muted-foreground">
+                        <span className="flex-1 whitespace-nowrap pr-3 text-foreground">{i.name}</span>
+                        <span className="font-mono text-xs tabular-nums text-muted-foreground">
                           ×{i.quantity}
                         </span>
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-1.5 flex flex-wrap gap-x-2 text-[0.7rem] text-muted-foreground">
+                  <p className="mt-1 flex flex-wrap gap-x-2 text-[0.65rem] text-muted-foreground">
                     From requests on
                     {p.requests.map((r) => (
                       <a
