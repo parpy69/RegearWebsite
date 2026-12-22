@@ -10,15 +10,15 @@ import type { DeliveryPlayer } from "@/lib/delivery-list";
 function tierRowTint(tier: number): string {
   switch (tier) {
     case 7:
-      return "bg-sky-100/60 dark:bg-[#162230]";
+      return "bg-sky-100/60 dark:bg-[#1c3752]";
     case 8:
-      return "bg-emerald-100/60 dark:bg-[#17261f]";
+      return "bg-emerald-100/60 dark:bg-[#1b4030]";
     case 9:
-      return "bg-amber-100/70 dark:bg-[#2a2415]";
+      return "bg-amber-100/70 dark:bg-[#483815]";
     case 10:
-      return "bg-orange-100/70 dark:bg-[#2c1e17]";
+      return "bg-orange-100/70 dark:bg-[#4a2a17]";
     case 11:
-      return "bg-violet-100/70 dark:bg-[#221a33]";
+      return "bg-violet-100/70 dark:bg-[#3a2a63]";
     default:
       return "bg-surface/60";
   }
