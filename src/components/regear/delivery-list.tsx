@@ -223,8 +223,16 @@ export function DeliveryList({ categorySlug, fromIso, toIso, players }: Props) {
               </div>
               {isOpen ? (
                 <div className="mb-2 ml-8 w-fit min-w-[15rem] max-w-full rounded-md border border-amber-300/60 bg-amber-100/30 px-3 py-1.5 dark:bg-amber-400/5">
-                  <p className="mb-0.5 text-xs font-medium text-foreground">
-                    {p.done ? "Delivered to" : "Drop in"} chest {p.chest ?? "(none set)"}
+                  <p className="mb-1 flex items-center gap-2 text-xs font-medium text-foreground">
+                    <span>Chest -</span>
+                    <span className="rounded-md bg-rose-200 px-2 py-0.5 font-mono text-sm font-bold tracking-wide text-rose-950 ring-1 ring-inset ring-rose-400/70 dark:bg-rose-400/30 dark:text-rose-50 dark:ring-rose-300/60">
+                      {p.chest ?? "none set"}
+                    </span>
+                    {p.done ? (
+                      <span className="text-[0.65rem] font-normal text-muted-foreground">
+                        delivered
+                      </span>
+                    ) : null}
                   </p>
                   <ul className="space-y-0.5 text-[0.8rem] leading-5">
                     {p.items.map((i) => (
