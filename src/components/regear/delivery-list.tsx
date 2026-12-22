@@ -4,7 +4,26 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronRight, PackageCheck, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { tierBadgeClassName } from "@/lib/item-chip-styles";
 import type { DeliveryPlayer } from "@/lib/delivery-list";
+
+/** Faint row tint per tier, same hues as the tier tags on the request cards. */
+function tierRowTint(tier: number): string {
+  switch (tier) {
+    case 7:
+      return "bg-sky-100/60 dark:bg-sky-400/10";
+    case 8:
+      return "bg-emerald-100/60 dark:bg-emerald-400/10";
+    case 9:
+      return "bg-amber-100/70 dark:bg-amber-400/10";
+    case 10:
+      return "bg-orange-100/70 dark:bg-orange-400/10";
+    case 11:
+      return "bg-violet-100/70 dark:bg-violet-400/10";
+    default:
+      return "bg-surface/60";
+  }
+}
 
 interface Props {
   categorySlug: string;
@@ -207,10 +226,21 @@ export function DeliveryList({ categorySlug, fromIso, toIso, players }: Props) {
                   <p className="mb-0.5 text-xs font-medium text-foreground">
                     {p.done ? "Delivered to" : "Drop in"} chest {p.chest ?? "(none set)"}
                   </p>
-                  <ul className="space-y-0 text-[0.8rem] leading-5">
+                  <ul className="space-y-0.5 text-[0.8rem] leading-5">
                     {p.items.map((i) => (
-                      <li key={`${i.name}#${i.tier}`} className="flex items-center gap-2.5">
-                        <span className="w-7 rounded bg-emerald-100/70 px-1 text-center text-[0.65rem] leading-4 text-emerald-900 dark:bg-emerald-400/15 dark:text-emerald-300">
+                      <li
+                        key={`${i.name}#${i.tier}`}
+                        className={cn(
+                          "flex items-center gap-2.5 rounded px-1.5 py-0.5",
+                          tierRowTint(i.tier),
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "w-8 rounded px-1 text-center text-[0.65rem] font-medium leading-4",
+                            tierBadgeClassName(i.tier),
+                          )}
+                        >
                           T{i.tier}
                         </span>
                         <span className="flex-1 whitespace-nowrap pr-3 text-foreground">{i.name}</span>
