@@ -42,6 +42,10 @@ export const PALETTES: Record<string, Palette> = {
     l: ["#F1F5DC", "#CFDC8A", "#E0EAAE", "#3F4D0B", "#5F7414"],
     d: ["#2a3014", "#5c6b27", "#444f1f", "#dde8a8", "#bcd460"],
   },
+  "t10-regear": {
+    l: ["#FBF1D0", "#EAD27A", "#F6E2A6", "#5c4100", "#8a6400"],
+    d: ["#352c0f", "#6e5a1c", "#52431a", "#f3dfa0", "#e6c25a"],
+  },
   "sankai-bs": {
     l: ["#E0F4F8", "#9ED6E3", "#BDE6EF", "#0C4B5C", "#12708A"],
     d: ["#12303a", "#2a6477", "#1c4a5a", "#b3e4f0", "#66c7de"],

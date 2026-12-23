@@ -68,16 +68,16 @@ export function UserKickButton({
         disabled={disabled || pending}
         title={disabled ? disabledReason : `Kick ${albionName}`}
         className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-md border border-red-500/40 bg-red-500/10 px-2.5 text-xs font-medium text-red-400 transition hover:bg-red-500/20 hover:text-red-300",
+          "inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-transparent text-muted-foreground transition hover:border-red-500/50 hover:bg-red-500/10 hover:text-red-500",
           "disabled:cursor-not-allowed disabled:opacity-40",
         )}
+        aria-label={`Kick ${albionName}`}
       >
         {pending ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
         ) : (
-          <UserX className="h-3.5 w-3.5" />
+          <UserX className="h-4 w-4" />
         )}
-        Kick
       </button>
       {error ? <span className="text-[0.65rem] text-destructive">{error}</span> : null}
       {confirm.dialog}

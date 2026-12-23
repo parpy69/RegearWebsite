@@ -13,6 +13,19 @@ const STATUSES: UserStatus[] = [
   UserStatus.REJECTED,
 ];
 
+const STATUS_TONE: Record<UserStatus, string> = {
+  ACTIVE:
+    "border-[#BFDDA0] bg-[#D3EBB8] text-[#27500A] dark:border-[#3b6b4a] dark:bg-[#29523a] dark:text-[#c2ebc9]",
+  PENDING:
+    "border-[#F5CE98] bg-[#FAE0BB] text-[#633806] dark:border-[#7d5a2a] dark:bg-[#5e4220] dark:text-[#fad9a8]",
+  SUSPENDED:
+    "border-[#F0BFA3] bg-[#F9D9C6] text-[#6B2A0E] dark:border-[#8a4a2a] dark:bg-[#5a2f1a] dark:text-[#fbd2bd]",
+  REMOVED:
+    "border-[#D3D1C7] bg-[#ECEBE6] text-[#555] dark:border-[#454b54] dark:bg-[#2b3038] dark:text-[#b0b5bd]",
+  REJECTED:
+    "border-[#F2B8B8] bg-[#F7CFCF] text-[#791F1F] dark:border-[#7d3a42] dark:bg-[#5e2a31] dark:text-[#fbc4c4]",
+};
+
 /**
  * Inline dropdown for admins to change a user's `UserStatus`. Optimistically
  * updates the local state and rolls back on server error. Actual
@@ -62,7 +75,8 @@ export function UserStatusSelect({
         onChange={(e) => onChange(e.target.value as UserStatus)}
         title={disabled ? disabledReason : undefined}
         className={cn(
-          "h-9 rounded-md border border-input bg-surface/70 px-2 text-sm text-foreground",
+          "h-9 rounded-md border px-2 text-sm font-semibold",
+          STATUS_TONE[value],
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
           "disabled:cursor-not-allowed disabled:opacity-60",
         )}
