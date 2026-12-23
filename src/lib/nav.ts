@@ -46,13 +46,6 @@ export const primaryNav: NavItem[] = [
 
 export const officerNav: NavItem[] = [
   {
-    href: "/officer",
-    label: "Queue",
-    icon: "package-check",
-    // Admins get Inventory in this spot; the queue itself still works for them.
-    roles: ["OFFICER"],
-  },
-  {
     href: "/officer/inventory",
     label: "Inventory",
     icon: "package-check",
