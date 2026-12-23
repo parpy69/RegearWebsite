@@ -419,6 +419,9 @@ export const submissionInclude = {
   reviewedBy: {
     select: { id: true, albionName: true },
   },
+  deliveredBy: {
+    select: { id: true, albionName: true },
+  },
   reviewNoteBy: {
     select: { id: true, albionName: true },
   },
@@ -951,6 +954,13 @@ export async function reviewSubmission(
         : statusChanged
           ? { reviewedById: reviewer.id, reviewedAt: new Date() }
           : {}),
+      // Who delivered, and when: set when it becomes Delivered, cleared when
+      // it moves to any other status.
+      ...(statusChanged
+        ? input.status === "REGEARED"
+          ? { deliveredById: reviewer.id, deliveredAt: new Date() }
+          : { deliveredById: null, deliveredAt: null }
+        : {}),
     },
     include: submissionInclude,
   });

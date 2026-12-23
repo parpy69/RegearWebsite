@@ -24,11 +24,12 @@ const bodySchema = z.object({
  * Officer+. Mark a category's approved regears in an inclusive date range as
  * Delivered (for one player or everyone), or put one player's delivered
  * regears back to Approved. Pending/rejected requests are never touched. The
- * original approver is kept; `reviewedAt` is stamped so members' dashboards
+ * original approver is kept; `reviewedAt` is stamped (and the delivering
+ * officer + time go in `deliveredBy`/`deliveredAt`) so members' dashboards
  * and the Discord bot's "recently delivered" feed pick the change up exactly
  * like a single Delivered tick on a request card does.
  */
-export const POST = withMinRole(UserRole.OFFICER, async (req) => {
+export const POST = withMinRole(UserRole.OFFICER, async (req, { session }) => {
   const body = await parseJson(req, bodySchema);
 
   if (!isThreadCategorySlug(body.categorySlug)) {
@@ -60,8 +61,13 @@ export const POST = withMinRole(UserRole.OFFICER, async (req) => {
   const res = await prisma.regearSubmission.updateMany({
     where,
     data: body.delivered
-      ? { status: "REGEARED", reviewedAt: new Date() }
-      : { status: "APPROVED" },
+      ? {
+          status: "REGEARED",
+          reviewedAt: new Date(),
+          deliveredById: session.user.id,
+          deliveredAt: new Date(),
+        }
+      : { status: "APPROVED", deliveredById: null, deliveredAt: null },
   });
 
   return jsonOk({ ok: true, changed: res.count, delivered: body.delivered });

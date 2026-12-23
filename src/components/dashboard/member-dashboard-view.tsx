@@ -15,7 +15,8 @@ import { isUnseenDashboardReview } from "@/lib/dashboard-notifications";
 import { formatDateLong, formatDateOnly } from "@/lib/date";
 import { PageHeader } from "@/components/ui/container";
 import { Badge } from "@/components/ui/badge";
-import { ChestBadge } from "@/components/regear/chest-badge";
+import { RequestBox } from "@/components/dashboard/request-box";
+import { NEUTRAL_PALETTE, PALETTES, paletteVars } from "@/lib/category-palette";
 import { cn } from "@/lib/utils";
 import { officerNotesForDisplay } from "@/lib/officer-notes";
 import { DashboardSection } from "@/components/dashboard/dashboard-section";
@@ -155,7 +156,9 @@ export function MemberDashboardView({
                 : `Hey, ${member.albionName}`}
             </span>
             {chestNumber ? (
-              <ChestBadge chestNumber={chestNumber} className="text-xs" />
+              <span className="inline-flex items-center rounded-md border border-[#ED93B1] bg-[#F4C0D1] px-2.5 py-0.5 font-mono text-sm font-bold tracking-wide text-[#4B1528] dark:border-rose-400 dark:bg-[#3d1b27] dark:text-rose-300">
+                Chest {chestNumber}
+              </span>
             ) : (
               <span className="rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                 No chest assigned
@@ -172,7 +175,8 @@ export function MemberDashboardView({
               member.combatRoles.map((role) => (
                 <span
                   key={role.slug}
-                  className="inline-flex h-7 items-center rounded-md border border-primary/60 bg-primary/15 px-2 text-[0.7rem] font-semibold uppercase tracking-wider text-primary"
+                  style={paletteVars(PALETTES[role.slug] ?? NEUTRAL_PALETTE)}
+                  className="inline-flex h-7 items-center rounded-md bg-[var(--pl)] px-2.5 text-[0.7rem] font-semibold uppercase tracking-wider text-[var(--tx)] dark:bg-[var(--dpl)] dark:text-[var(--dtx)]"
                 >
                   {role.name}
                 </span>
@@ -369,6 +373,13 @@ export function MemberDashboardView({
   );
 }
 
+const STAT_PALETTE = {
+  warning: "support",
+  success: "runho-bs",
+  primary: "healer",
+  destructive: "dps",
+} as const;
+
 function Stat({
   label,
   value,
@@ -382,31 +393,46 @@ function Stat({
   tone: "warning" | "success" | "primary" | "destructive";
   hint?: string;
 }) {
-  const toneClass =
-    tone === "warning"
-      ? "border-amber-600/40 text-amber-800 dark:border-amber-500/35 dark:text-amber-300"
-      : tone === "success"
-        ? "border-emerald-600/40 text-emerald-800 dark:border-emerald-500/35 dark:text-emerald-300"
-        : tone === "destructive"
-          ? "border-red-600/40 text-red-700 dark:border-red-500/35 dark:text-red-300"
-          : "border-sky-600/40 text-sky-800 dark:border-sky-500/35 dark:text-sky-300";
-
   return (
-    <div className={cn("surface-panel space-y-2 border px-4 py-4", toneClass)}>
-      <div className="flex items-center justify-between gap-2 text-muted-foreground">
+    <div
+      style={paletteVars(PALETTES[STAT_PALETTE[tone]])}
+      className="space-y-1 rounded-xl border border-[var(--bd)] bg-[var(--bg)] px-4 py-3 dark:border-[var(--dbd)] dark:bg-[var(--dbg)]"
+    >
+      <div className="flex items-center justify-between gap-2 text-[var(--nm)] dark:text-[var(--dnm)]">
         <span className="text-[0.65rem] font-semibold uppercase tracking-[0.2em]">
           {label}
         </span>
-        <span className={toneClass}>{icon}</span>
+        {icon}
       </div>
-      <div className="font-display text-3xl font-semibold text-foreground">
+      <div className="font-display text-3xl font-semibold text-[var(--tx)] dark:text-[var(--dtx)]">
         {value}
       </div>
-      {hint ? (
-        <p className="text-[0.7rem] text-muted-foreground">{hint}</p>
-      ) : null}
+      <p className="min-h-4 text-[0.7rem] text-[var(--nm)] dark:text-[var(--dnm)]">
+        {hint ?? ""}
+      </p>
     </div>
   );
+}
+
+/** Guild time is UTC, so dates and times here are shown in UTC. */
+function formatWhen(d: Date | string): string {
+  return `${new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(d))} UTC`;
+}
+
+function formatDayLabel(d: Date): string {
+  const sameYear = d.getUTCFullYear() === new Date().getUTCFullYear();
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    ...(sameYear ? {} : { year: "numeric" }),
+  }).format(d);
 }
 
 function SubmissionRow({
@@ -424,119 +450,57 @@ function SubmissionRow({
 }) {
   const category = submission.regearThread.category;
   const dateIso = formatDateOnly(submission.regearThread.date);
-  const href = `/regear/${category.slug}/${dateIso}`;
   const totalUnits = submission.items.reduce((n, i) => n + i.quantity, 0);
-  const reviewAction = formatReviewActionBy(
-    submission.status,
-    submission.reviewedBy?.albionName,
-    submission.reviewedAt,
-  );
-  const officerNotes = officerNotesForDisplay(submission);
-  const submittedAt = new Date(submission.createdAt).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const accent = updateAccent(submission.status);
-  const showChest = submission.status === "REGEARED" && chestNumber != null;
+  const delivered = submission.status === "REGEARED";
+  const showChest = delivered && chestNumber != null;
+  const deliveredBy = delivered
+    ? (submission.deliveredBy?.albionName ??
+      submission.reviewedBy?.albionName ??
+      null)
+    : null;
+  const deliveredAt = submission.deliveredAt ?? submission.reviewedAt;
 
   return (
-    <Link
-      href={href}
-      className={cn(
-        "relative flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-raised/40 sm:flex-row sm:items-center sm:justify-between",
-        isNew && accent.bg,
-        isNew && accent.hoverBg,
-      )}
-    >
-      {isNew ? (
-        <span
-          aria-hidden
-          className={cn("absolute inset-y-0 left-0 w-1", accent.bar)}
-        />
-      ) : null}
-      <div className="min-w-0 space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          {isNew ? (
-            <span
-              className={cn(
-                "rounded-sm px-1.5 py-0.5 text-[0.6rem] font-bold uppercase tracking-widest",
-                accent.pill,
-              )}
-            >
-              New
-            </span>
-          ) : null}
-          <span className="font-semibold text-foreground">{category.name}</span>
-          <span className="text-xs text-muted-foreground">
-            {formatDateLong(submission.regearThread.date)}
-          </span>
-          <Badge tone={STATUS_TONE[submission.status] ?? "muted"}>
-            {formatSubmissionStatusLabel(submission.status)}
-          </Badge>
-          {showChest ? (
-            <span className="rounded-md border border-emerald-600/45 bg-emerald-500/10 px-2 py-0.5 font-mono text-[0.7rem] font-semibold text-emerald-800 dark:border-emerald-500/40 dark:text-emerald-300">
-              Chest {chestNumber}
-            </span>
-          ) : null}
-        </div>
-        {showChest ? (
-          <p className="text-sm text-emerald-900/90 dark:text-emerald-200/90">
-            {viewingAsOfficer ? (
-              <>
-                Ready for pickup from{" "}
-                <span className="font-semibold text-emerald-800 dark:text-emerald-300">
-                  chest {chestNumber}
-                </span>
-                {memberName ? ` (${memberName})` : ""}.
-              </>
-            ) : (
-              <>
-                Your regear is ready — pick it up from{" "}
-                <span className="font-semibold text-emerald-800 dark:text-emerald-300">
-                  chest {chestNumber}
-                </span>
-                .
-              </>
-            )}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap gap-1.5">
-          {submission.items.slice(0, 4).map((it) => (
-            <span
-              key={`${it.itemId}-${it.tier}`}
-              className="rounded-md border border-border bg-surface/70 px-2 py-0.5 font-mono text-[0.7rem] text-muted-foreground"
-            >
-              T{it.tier} {it.item.name}
-              {it.quantity > 1 ? ` ×${it.quantity}` : ""}
-            </span>
-          ))}
-          {submission.items.length > 4 ? (
-            <span className="text-[0.7rem] text-muted-foreground">
-              +{submission.items.length - 4} more
-            </span>
-          ) : null}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Submitted {submittedAt}
-          {" · "}
-          {submission.items.length} item
-          {submission.items.length === 1 ? "" : "s"} · {totalUnits} unit
-          {totalUnits === 1 ? "" : "s"}
-          {reviewAction ? ` · ${reviewAction}` : ""}
-        </p>
-        {officerNotes.length > 0 ? (
-          <div className="space-y-0.5">
-            {officerNotes.map((note) => (
-              <p key={note.id} className="line-clamp-2 text-xs text-primary/80">
-                Note by {note.authorNameSnap}: {note.body}
-              </p>
-            ))}
-          </div>
-        ) : null}
-      </div>
-      <ArrowRight className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" />
-    </Link>
+    <RequestBox
+      href={`/regear/${category.slug}/${dateIso}`}
+      categorySlug={category.slug}
+      categoryName={category.name}
+      dateLabel={formatDayLabel(submission.regearThread.date)}
+      status={submission.status}
+      statusLabel={formatSubmissionStatusLabel(submission.status)}
+      chestNumber={showChest ? chestNumber : null}
+      readyText={
+        showChest
+          ? viewingAsOfficer
+            ? `Ready for pickup from chest ${chestNumber}${memberName ? ` (${memberName})` : ""}.`
+            : `Your regear is ready — pick it up from chest ${chestNumber}.`
+          : null
+      }
+      summary={`${submission.items.length} item${submission.items.length === 1 ? "" : "s"} · ${totalUnits} unit${totalUnits === 1 ? "" : "s"}`}
+      items={submission.items.map((it) => ({
+        key: `${it.itemId}-${it.tier}`,
+        tier: it.tier,
+        name: it.item.name,
+        quantity: it.quantity,
+      }))}
+      submittedLabel={`Submitted ${formatWhen(submission.createdAt)}`}
+      deliveredBy={deliveredBy}
+      deliveredWhen={deliveredBy && deliveredAt ? formatWhen(deliveredAt) : null}
+      reviewLine={
+        delivered
+          ? null
+          : formatReviewActionBy(
+              submission.status,
+              submission.reviewedBy?.albionName,
+              submission.reviewedAt,
+            )
+      }
+      notes={officerNotesForDisplay(submission).map((n) => ({
+        id: n.id,
+        author: n.authorNameSnap,
+        body: n.body,
+      }))}
+      isNew={isNew}
+    />
   );
 }

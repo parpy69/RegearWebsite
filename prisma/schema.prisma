@@ -123,6 +123,7 @@ model User {
 
   submissions   RegearSubmission[]
   reviewed      RegearSubmission[] @relation("SubmissionReviewer")
+  delivered     RegearSubmission[] @relation("SubmissionDeliverer")
   reviewNotes   RegearSubmission[] @relation("SubmissionNoteAuthor")
   officerNotesWritten       SubmissionOfficerNote[]  @relation("OfficerNoteAuthor")
   membershipRequests        GuildMembershipRequest[] @relation("MembershipRequestSubmitter")
@@ -358,6 +359,11 @@ model RegearSubmission {
   reviewedBy     User?             @relation("SubmissionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
   reviewedById   String?
   reviewedAt     DateTime?
+  /// Officer who marked this Delivered, and when (set by the thread's Delivered
+  /// button and by the Delivery list). Older rows fall back to reviewedBy/At.
+  deliveredBy    User?             @relation("SubmissionDeliverer", fields: [deliveredById], references: [id], onDelete: SetNull)
+  deliveredById  String?
+  deliveredAt    DateTime?
   reviewNote     String?
   /// Who wrote/last edited `reviewNote` — separate from who approved/denied.
   reviewNoteBy   User?             @relation("SubmissionNoteAuthor", fields: [reviewNoteById], references: [id], onDelete: SetNull)
