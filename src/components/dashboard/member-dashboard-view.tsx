@@ -414,17 +414,6 @@ function Stat({
   );
 }
 
-/** Guild time is UTC, so dates and times here are shown in UTC. */
-function formatWhen(d: Date | string): string {
-  return `${new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(d))} UTC`;
-}
-
 function formatDayLabel(d: Date): string {
   const sameYear = d.getUTCFullYear() === new Date().getUTCFullYear();
   return new Intl.DateTimeFormat("en-US", {
@@ -483,9 +472,11 @@ function SubmissionRow({
         name: it.item.name,
         quantity: it.quantity,
       }))}
-      submittedLabel={`Submitted ${formatWhen(submission.createdAt)}`}
+      submittedAt={new Date(submission.createdAt).toISOString()}
       deliveredBy={deliveredBy}
-      deliveredWhen={deliveredBy && deliveredAt ? formatWhen(deliveredAt) : null}
+      deliveredAt={
+        deliveredBy && deliveredAt ? new Date(deliveredAt).toISOString() : null
+      }
       reviewLine={
         delivered
           ? null

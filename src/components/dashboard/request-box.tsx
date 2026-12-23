@@ -19,6 +19,28 @@ const STATUS_PILL: Record<string, string> = {
     "bg-[#F7CFCF] text-[#791F1F] dark:bg-[#5e2a31] dark:text-[#fbc4c4]",
 };
 
+const WHEN_FORMAT: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+};
+
+/**
+ * Date + time in the viewer's own time zone. The server can't know that zone,
+ * so the first paint is UTC (labelled) and it switches to local once mounted.
+ */
+function useLocalWhen(iso: string | null): string | null {
+  const utc = iso
+    ? `${new Date(iso).toLocaleString("en-US", { ...WHEN_FORMAT, timeZone: "UTC" })} UTC`
+    : null;
+  const [text, setText] = useState(utc);
+  useEffect(() => {
+    if (iso) setText(new Date(iso).toLocaleString("en-US", WHEN_FORMAT));
+  }, [iso]);
+  return text;
+}
+
 export interface RequestBoxProps {
   href: string;
   categorySlug: string;
@@ -33,10 +55,11 @@ export interface RequestBoxProps {
   /** e.g. "4 items · 12 units". */
   summary: string;
   items: Array<{ key: string; tier: number; name: string; quantity: number }>;
-  submittedLabel: string;
-  /** Delivered: who and when. Other statuses leave these null. */
+  /** ISO timestamp the request was submitted. */
+  submittedAt: string;
+  /** Delivered: who and when (ISO). Other statuses leave these null. */
   deliveredBy: string | null;
-  deliveredWhen: string | null;
+  deliveredAt: string | null;
   /** "Approved by X" / "Denied by X" (not used for Delivered). */
   reviewLine: string | null;
   notes: Array<{ id: string; author: string; body: string }>;
@@ -55,6 +78,8 @@ export function RequestBox(p: RequestBoxProps) {
   }, [section.version, section.open]);
 
   const palette = PALETTES[p.categorySlug] ?? NEUTRAL_PALETTE;
+  const submittedWhen = useLocalWhen(p.submittedAt);
+  const deliveredWhen = useLocalWhen(p.deliveredAt);
 
   return (
     <div
@@ -106,7 +131,7 @@ export function RequestBox(p: RequestBoxProps) {
             <span className="font-semibold text-teal-700 dark:text-teal-300">
               {p.deliveredBy}
             </span>
-            {p.deliveredWhen ? ` · ${p.deliveredWhen}` : ""}
+            {deliveredWhen ? ` · ${deliveredWhen}` : ""}
           </span>
         ) : null}
       </button>
@@ -156,14 +181,14 @@ export function RequestBox(p: RequestBoxProps) {
                     {p.deliveredBy}
                   </span>
                 </p>
-                {p.deliveredWhen ? (
-                  <p className="whitespace-nowrap">{p.deliveredWhen}</p>
+                {deliveredWhen ? (
+                  <p className="whitespace-nowrap">{deliveredWhen}</p>
                 ) : null}
               </>
             ) : p.reviewLine ? (
               <p className="whitespace-nowrap">{p.reviewLine}</p>
             ) : null}
-            <p className="whitespace-nowrap">{p.submittedLabel}</p>
+            <p className="whitespace-nowrap">Submitted {submittedWhen}</p>
           </div>
           <Link
             href={p.href}
