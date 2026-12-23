@@ -6,57 +6,71 @@ import { listCategoriesForUser } from "@/lib/category-access";
 import { GUCCI_REGEARS_SLUG } from "@/lib/category-seeds";
 import { applyDueThreadAutoLocks, guildToday } from "@/lib/threads";
 import { formatDateLong, formatDateOnly } from "@/lib/date";
-import {
-  CATEGORY_SEEDS,
-  isCustomRoleSlug,
-  type CategorySeed,
-} from "@/lib/categories";
 import { PageHeader } from "@/components/ui/container";
-import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ArrowRight, CalendarDays } from "lucide-react";
 
 export const metadata: Metadata = { title: "Regears" };
 export const dynamic = "force-dynamic";
 
-const accentClasses: Record<
-  (typeof CATEGORY_SEEDS)[number]["accent"],
-  { ring: string; text: string; tint: string }
-> = {
-  primary: {
-    ring: "border-primary/40 hover:border-primary/70",
-    text: "text-primary",
-    tint: "from-primary/20 via-transparent",
+type Palette = {
+  /** Light: card fill, border, pill/footer fill, text on pill, role name. */
+  l: [string, string, string, string, string];
+  /** Dark: same five slots. */
+  d: [string, string, string, string, string];
+};
+
+const PALETTES: Record<string, Palette> = {
+  tank: {
+    l: ["#EAF1FD", "#B5D0F7", "#CFE0FA", "#0C447C", "#185FA5"],
+    d: ["#18283f", "#2f5185", "#24406b", "#bcd6fb", "#7db2f5"],
   },
-  accent: {
-    ring: "border-accent/40 hover:border-accent/70",
-    text: "text-accent",
-    tint: "from-accent/20 via-transparent",
+  dps: {
+    l: ["#FCECEC", "#F2B8B8", "#F7CFCF", "#791F1F", "#A32D2D"],
+    d: ["#3a1c20", "#7d3a42", "#5e2a31", "#fbc4c4", "#f58a8a"],
   },
-  success: {
-    ring: "border-success/40 hover:border-success/70",
-    text: "text-success",
-    tint: "from-success/20 via-transparent",
+  healer: {
+    l: ["#EBF5E1", "#BFDDA0", "#D3EBB8", "#27500A", "#3B6D11"],
+    d: ["#1b3324", "#3b6b4a", "#29523a", "#c2ebc9", "#7fd194"],
   },
-  warning: {
-    ring: "border-warning/40 hover:border-warning/70",
-    text: "text-warning",
-    tint: "from-warning/20 via-transparent",
+  support: {
+    l: ["#FDF1E1", "#F5CE98", "#FAE0BB", "#633806", "#854F0B"],
+    d: ["#3a2a14", "#7d5a2a", "#5e4220", "#fad9a8", "#f2b45e"],
   },
-  destructive: {
-    ring: "border-destructive/40 hover:border-destructive/70",
-    text: "text-destructive",
-    tint: "from-destructive/20 via-transparent",
+  [GUCCI_REGEARS_SLUG]: {
+    l: ["#F0EDFD", "#CFC8F5", "#DDD7F8", "#3C3489", "#534AB7"],
+    d: ["#2a2145", "#5a4b9a", "#40336f", "#d4cbfa", "#a99bf5"],
+  },
+  "runho-bs": {
+    l: ["#E1F5F0", "#9FD9CB", "#BDE8DE", "#0B4F44", "#0F6E5E"],
+    d: ["#152f2b", "#2f6b60", "#22504a", "#b5ebdf", "#6fd6c1"],
+  },
+  "rookie-bs": {
+    l: ["#FCE8F1", "#F2B2CF", "#F7CCE0", "#72173F", "#A8265F"],
+    d: ["#3a1b2b", "#7d3a5c", "#5e2943", "#f9c6dc", "#f58bb9"],
+  },
+  "akorthus-bs": {
+    l: ["#F1F5DC", "#CFDC8A", "#E0EAAE", "#3F4D0B", "#5F7414"],
+    d: ["#2a3014", "#5c6b27", "#444f1f", "#dde8a8", "#bcd460"],
+  },
+  "sankai-bs": {
+    l: ["#E0F4F8", "#9ED6E3", "#BDE6EF", "#0C4B5C", "#12708A"],
+    d: ["#12303a", "#2a6477", "#1c4a5a", "#b3e4f0", "#66c7de"],
   },
 };
 
-/** Card style for admin-created roles (they have no entry in CATEGORY_SEEDS). */
-const CUSTOM_ROLE_CARD_STYLE: CategorySeed = {
-  slug: "custom",
-  name: "Custom",
-  description: "",
-  accent: "accent",
+/** Admin-created roles (no entry above) get a neutral card. */
+const NEUTRAL_PALETTE: Palette = {
+  l: ["#F1F0EC", "#D3D1C7", "#E2E0D8", "#444441", "#5F5E5A"],
+  d: ["#23262b", "#454b54", "#343942", "#d3d6db", "#b0b5bd"],
 };
+
+/** Card rows on the page, top to bottom. Anything not listed goes last. */
+const ROWS: string[][] = [
+  ["tank", "dps", "healer"],
+  ["support", GUCCI_REGEARS_SLUG],
+  ["runho-bs", "rookie-bs", "akorthus-bs", "sankai-bs"],
+];
 
 /** Thread dates are date-only (midnight UTC), so format them in UTC. */
 function formatThreadDate(d: Date | null): string {
@@ -65,38 +79,22 @@ function formatThreadDate(d: Date | null): string {
     timeZone: "UTC",
     day: "numeric",
     month: "short",
-    year: "numeric",
   }).format(d);
 }
 
-function hexAlpha(hex: string, alpha: number): string {
-  const a = Math.round(alpha * 255)
-    .toString(16)
-    .padStart(2, "0");
-  return `${hex}${a}`;
-}
-
-function resolveCategoryCardStyle(seed: (typeof CATEGORY_SEEDS)[number]) {
-  if (seed.color) {
-    const c = seed.color;
-    return {
-      cardClassName: `relative flex h-full flex-col overflow-hidden border-2 transition-all group-hover:-translate-y-0.5 group-hover:shadow-glow`,
-      cardStyle: { borderColor: hexAlpha(c, 0.45) } as React.CSSProperties,
-      tintStyle: {
-        background: `linear-gradient(to bottom right, ${hexAlpha(c, 0.22)}, transparent 70%)`,
-      } as React.CSSProperties,
-      textStyle: { color: c } as React.CSSProperties,
-    };
-  }
-  const style = accentClasses[seed.accent];
+function paletteVars(p: Palette): React.CSSProperties {
   return {
-    cardClassName: `relative flex h-full flex-col overflow-hidden border-2 transition-all group-hover:-translate-y-0.5 group-hover:shadow-glow ${style.ring}`,
-    cardStyle: undefined,
-    tintStyle: undefined,
-    textStyle: undefined,
-    textClassName: style.text,
-    tintClassName: `pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br ${style.tint} to-transparent opacity-70`,
-  };
+    "--bg": p.l[0],
+    "--bd": p.l[1],
+    "--pl": p.l[2],
+    "--tx": p.l[3],
+    "--nm": p.l[4],
+    "--dbg": p.d[0],
+    "--dbd": p.d[1],
+    "--dpl": p.d[2],
+    "--dtx": p.d[3],
+    "--dnm": p.d[4],
+  } as React.CSSProperties;
 }
 
 export default async function RegearHomePage() {
@@ -175,6 +173,21 @@ export default async function RegearHomePage() {
   const todayIso = formatDateOnly(today);
   const todayLong = formatDateLong(today);
 
+  // Group the cards into the fixed rows; roles not listed (admin-created
+  // ones) go in a last row so nothing disappears.
+  const bySlug = new Map(categories.map((c) => [c.slug, c]));
+  const placed = new Set<string>();
+  const rows: (typeof categories)[] = ROWS.map((slugs) =>
+    slugs.flatMap((slug) => {
+      const c = bySlug.get(slug);
+      if (!c) return [];
+      placed.add(slug);
+      return [c];
+    }),
+  ).filter((r) => r.length > 0);
+  const rest = categories.filter((c) => !placed.has(c.slug));
+  if (rest.length > 0) rows.push(rest);
+
   return (
     <div className="space-y-8">
       <PageHeader
@@ -203,80 +216,74 @@ export default async function RegearHomePage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((category) => {
-            const seed =
-              CATEGORY_SEEDS.find((s) => s.slug === category.slug) ??
-              (isCustomRoleSlug(category.slug)
-                ? CUSTOM_ROLE_CARD_STYLE
-                : CATEGORY_SEEDS[0]);
-            const style = resolveCategoryCardStyle(seed);
-            const href = `/regear/${category.slug}/${todayIso}`;
+        <div className="space-y-4">
+          {rows.map((row, rowIdx) => (
+            <div
+              key={rowIdx}
+              className={
+                row.length > 3
+                  ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+                  : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+              }
+            >
+              {row.map((category) => {
+                const palette = PALETTES[category.slug] ?? NEUTRAL_PALETTE;
+                const info = activity.get(category.id);
+                const href = `/regear/${category.slug}/${todayIso}`;
 
-            return (
-              <Link
-                key={category.id}
-                href={href}
-                className="group focus-visible:outline-none"
-                aria-label={`Open today's ${category.name} thread`}
-              >
-                <Card className={style.cardClassName} style={style.cardStyle}>
-                  {style.tintClassName ? (
-                    <div aria-hidden className={style.tintClassName} />
-                  ) : (
+                return (
+                  <Link
+                    key={category.id}
+                    href={href}
+                    className="group focus-visible:outline-none"
+                    aria-label={`Open today's ${category.name} thread`}
+                  >
                     <div
-                      aria-hidden
-                      className="pointer-events-none absolute inset-0 -z-10 opacity-70"
-                      style={style.tintStyle}
-                    />
-                  )}
-                  <div className="flex flex-1 flex-col justify-between gap-6 p-6">
-                    <div className="space-y-2">
-                      <p className="text-[0.65rem] font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-                        Today · {todayIso}
-                      </p>
-                      <h2
-                        className={`font-display text-3xl font-bold uppercase tracking-[0.15em] ${style.textClassName ?? ""}`}
-                        style={style.textStyle}
-                      >
+                      style={paletteVars(palette)}
+                      className="flex h-full flex-col gap-3 rounded-2xl border bg-[var(--bg)] border-[var(--bd)] p-5 transition-all group-hover:-translate-y-0.5 group-hover:shadow-md dark:bg-[var(--dbg)] dark:border-[var(--dbd)]"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="rounded-full bg-[var(--pl)] px-2.5 py-0.5 text-[0.65rem] font-semibold text-[var(--tx)] dark:bg-[var(--dpl)] dark:text-[var(--dtx)]">
+                          Today
+                        </span>
+                        <span className="font-mono text-[0.7rem] text-muted-foreground">
+                          {todayIso.slice(5)}
+                        </span>
+                      </div>
+                      <h2 className="font-display text-2xl font-bold uppercase leading-tight tracking-[0.05em] text-[var(--nm)] dark:text-[var(--dnm)]">
                         {category.name}
                       </h2>
-                      {activity.has(category.id) ? (
-                        <div className="space-y-0.5 pt-1 text-xs text-muted-foreground">
-                          <p>
-                            Last dropped:{" "}
-                            <span className="font-medium text-foreground">
-                              {formatThreadDate(activity.get(category.id)!.dropped)}
+                      {info ? (
+                        <div className="space-y-1 text-xs text-muted-foreground">
+                          <div className="flex items-center justify-between">
+                            <span>Last dropped</span>
+                            <span className="rounded bg-white px-2 py-px font-semibold text-[var(--tx)] dark:bg-black/35 dark:text-[var(--dtx)]">
+                              {formatThreadDate(info.dropped)}
                             </span>
-                          </p>
-                          <p>
-                            Last delivered:{" "}
-                            <span className="font-medium text-foreground">
-                              {formatThreadDate(activity.get(category.id)!.delivered)}
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span>Last delivered</span>
+                            <span className="rounded bg-white px-2 py-px font-semibold text-[var(--tx)] dark:bg-black/35 dark:text-[var(--dtx)]">
+                              {formatThreadDate(info.delivered)}
                             </span>
-                          </p>
-                          {activity.get(category.id)!.upToDate ? (
-                            <p className="font-medium text-emerald-800 dark:text-emerald-400">
+                          </div>
+                          {info.upToDate ? (
+                            <p className="pt-0.5 font-medium text-emerald-800 dark:text-emerald-400">
                               Up to date · nothing requested since
                             </p>
                           ) : null}
                         </div>
                       ) : null}
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs uppercase tracking-widest text-muted-foreground">
+                      <div className="mt-auto flex items-center justify-between rounded-lg bg-[var(--pl)] px-3 py-1.5 text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-[var(--tx)] dark:bg-[var(--dpl)] dark:text-[var(--dtx)]">
                         Open thread
-                      </span>
-                      <ArrowRight
-                        className={`h-5 w-5 transition-transform group-hover:translate-x-1 ${style.textClassName ?? ""}`}
-                        style={style.textStyle}
-                      />
+                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                      </div>
                     </div>
-                  </div>
-                </Card>
-              </Link>
-            );
-          })}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </div>
       )}
     </div>
