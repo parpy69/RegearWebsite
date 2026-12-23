@@ -16,6 +16,7 @@ import { formatDateLong, formatDateOnly } from "@/lib/date";
 import { PageHeader } from "@/components/ui/container";
 import { Badge } from "@/components/ui/badge";
 import { RequestBox } from "@/components/dashboard/request-box";
+import { UserCategoryRoles } from "@/components/admin/user-category-roles";
 import { NEUTRAL_PALETTE, PALETTES, paletteVars } from "@/lib/category-palette";
 import { cn } from "@/lib/utils";
 import { officerNotesForDisplay } from "@/lib/officer-notes";
@@ -93,6 +94,14 @@ export interface MemberDashboardViewProps {
     chestNumber: string | null;
     combatRoles: Array<{ slug: string; name: string }>;
   };
+  /** Officer view: lets officers add/remove this member's combat roles. */
+  roleEditor?: {
+    userId: string;
+    allCategories: Array<{ id: string; slug: string; name: string }>;
+    selectedIds: string[];
+    disabled?: boolean;
+    disabledReason?: string;
+  };
   submissions: SubmissionWithRelations[];
   /** Own-dashboard watermark; officer peek passes null + trackUnseen false. */
   previousSeenAt: Date | null;
@@ -103,6 +112,7 @@ export interface MemberDashboardViewProps {
 
 export function MemberDashboardView({
   member,
+  roleEditor,
   submissions,
   previousSeenAt,
   trackUnseen,
@@ -167,6 +177,21 @@ export function MemberDashboardView({
           </>
         }
         meta={
+          viewingAsOfficer && roleEditor ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="hidden text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:inline">
+                Combat roles
+              </span>
+              <UserCategoryRoles
+                userId={roleEditor.userId}
+                albionName={member.albionName}
+                allCategories={roleEditor.allCategories}
+                selectedIds={roleEditor.selectedIds}
+                disabled={roleEditor.disabled}
+                disabledReason={roleEditor.disabledReason}
+              />
+            </div>
+          ) : (
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
               Combat roles
@@ -185,6 +210,7 @@ export function MemberDashboardView({
               <span className="text-xs text-muted-foreground">None assigned</span>
             )}
           </div>
+          )
         }
         description={
           viewingAsOfficer
