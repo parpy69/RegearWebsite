@@ -190,6 +190,8 @@ model Item {
   submissionItems SubmissionItem[]
   tallyDrops      CategoryTallyDrop[]
   tierEligibility TierEligibility[]
+  stockLogLines   StockLogLine[]
+  stockDrops      StockDrop[]
 
   @@index([itemType])
   @@index([slot])
@@ -717,4 +719,58 @@ model StaffChatMessage {
 
   @@index([createdAt])
   @@index([authorId])
+}
+
+// -----------------------------------------------------------------------------
+// Guild Inventory (admin only)
+//
+// Left = latest COUNT + RESTOCK/ADJUST since it - StockDrop since it.
+// -----------------------------------------------------------------------------
+
+/// A pasted chest log (COUNT = new starting stock, RESTOCK = added pieces) or
+/// a manual correction (ADJUST).
+model StockLog {
+  id            String         @id @default(cuid())
+  kind          String
+  label         String
+  /// Newest line in the chest log (game time, UTC); entry time for ADJUST.
+  effectiveAt   DateTime
+  pieces        Int
+  /// Counted chest-log lines, kept so a re-pasted line is not added twice.
+  rawText       String?        @db.Text
+  createdByName String
+  createdAt     DateTime       @default(now())
+  lines         StockLogLine[]
+
+  @@index([kind, effectiveAt])
+}
+
+model StockLogLine {
+  id       String   @id @default(cuid())
+  log      StockLog @relation(fields: [logId], references: [id], onDelete: Cascade)
+  logId    String
+  item     Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  itemId   String
+  tier     Int
+  quantity Int
+
+  @@unique([logId, itemId, tier])
+  @@index([itemId])
+}
+
+/// Pieces that left the vault when a tally row was ticked Dropped. The amount
+/// is saved at that moment, so later kicks or deletions can't change stock.
+model StockDrop {
+  id            String   @id @default(cuid())
+  categoryId    String
+  item          Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  itemId        String
+  tier          Int
+  rangeKey      String
+  quantity      Int
+  droppedByName String
+  droppedAt     DateTime @default(now())
+
+  @@unique([categoryId, itemId, tier, rangeKey])
+  @@index([droppedAt])
 }
