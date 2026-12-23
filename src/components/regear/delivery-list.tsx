@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronRight, PackageCheck, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { tierTagClassName } from "@/lib/item-chip-styles";
 import type { DeliveryPlayer } from "@/lib/delivery-list";
 
 /** Faint row tint per tier. Light: pastel. Dark: deep tint of the same hue. */
@@ -21,24 +22,6 @@ function tierRowTint(tier: number): string {
       return "bg-violet-100/70 dark:bg-[#3a2a63]";
     default:
       return "bg-surface/60";
-  }
-}
-
-/** Tier tag. Light matches the request cards; dark uses solid bright tags. */
-function tierTag(tier: number): string {
-  switch (tier) {
-    case 7:
-      return "bg-sky-500/20 text-sky-800 ring-1 ring-inset ring-sky-600/45 dark:bg-[#6bb3e8] dark:text-[#04192b] dark:ring-0";
-    case 8:
-      return "bg-emerald-500/20 text-emerald-800 ring-1 ring-inset ring-emerald-600/45 dark:bg-[#5fbf8f] dark:text-[#062014] dark:ring-0";
-    case 9:
-      return "bg-amber-500/25 text-amber-900 ring-1 ring-inset ring-amber-600/50 dark:bg-[#e5a93a] dark:text-[#2b1c02] dark:ring-0";
-    case 10:
-      return "bg-orange-500/25 text-orange-900 ring-1 ring-inset ring-orange-600/50 dark:bg-[#e8833a] dark:text-[#2a1204] dark:ring-0";
-    case 11:
-      return "bg-violet-500/25 text-violet-900 ring-1 ring-inset ring-violet-600/50 dark:bg-[#a78bfa] dark:text-[#1a0b3d] dark:ring-0";
-    default:
-      return "bg-primary/20 text-primary ring-1 ring-inset ring-primary/45";
   }
 }
 
@@ -263,7 +246,7 @@ export function DeliveryList({ categorySlug, fromIso, toIso, players }: Props) {
                         <span
                           className={cn(
                             "w-8 rounded px-1 text-center text-[0.65rem] font-semibold leading-4",
-                            tierTag(i.tier),
+                            tierTagClassName(i.tier),
                           )}
                         >
                           T{i.tier}
