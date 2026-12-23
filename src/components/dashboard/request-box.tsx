@@ -147,37 +147,30 @@ export function RequestBox(p: RequestBoxProps) {
               ))}
             </div>
           ) : null}
-          <div className="mt-2 flex items-end justify-between gap-2 text-[0.7rem] text-muted-foreground">
-            <span>
-              {p.deliveredBy ? (
-                <>
+          <div className="mt-2 space-y-0.5 text-[0.7rem] text-muted-foreground">
+            {p.deliveredBy ? (
+              <>
+                <p className="whitespace-nowrap">
                   Delivered by{" "}
                   <span className="font-semibold text-teal-700 dark:text-teal-300">
                     {p.deliveredBy}
                   </span>
-                  {p.deliveredWhen ? (
-                    <>
-                      <br />
-                      {p.deliveredWhen}
-                    </>
-                  ) : null}
-                  <br />
-                </>
-              ) : p.reviewLine ? (
-                <>
-                  {p.reviewLine}
-                  <br />
-                </>
-              ) : null}
-              {p.submittedLabel}
-            </span>
-            <Link
-              href={p.href}
-              className="shrink-0 underline underline-offset-2 hover:text-primary"
-            >
-              Open request →
-            </Link>
+                </p>
+                {p.deliveredWhen ? (
+                  <p className="whitespace-nowrap">{p.deliveredWhen}</p>
+                ) : null}
+              </>
+            ) : p.reviewLine ? (
+              <p className="whitespace-nowrap">{p.reviewLine}</p>
+            ) : null}
+            <p className="whitespace-nowrap">{p.submittedLabel}</p>
           </div>
+          <Link
+            href={p.href}
+            className="mt-2 block rounded-md border border-border py-1 text-center text-[0.7rem] font-semibold text-foreground transition-colors hover:border-primary hover:text-primary"
+          >
+            Open request →
+          </Link>
         </div>
       ) : null}
     </div>
