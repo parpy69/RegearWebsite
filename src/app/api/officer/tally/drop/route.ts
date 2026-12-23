@@ -3,6 +3,7 @@ import { UserRole } from "@prisma/client";
 import { jsonError, jsonOk, parseJson, withMinRole } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { getCategoryBySlug, isThreadCategorySlug } from "@/lib/categories";
+import { stockDropWrites, stockUndropWrite } from "@/lib/stock-drops";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,8 +35,16 @@ export const PATCH = withMinRole(UserRole.ADMIN, async (req, { session }) => {
   });
   if (!item) return jsonError(400, "Unknown item.");
 
+  const rows = [{ itemId: body.itemId, tier: body.tier }];
   if (body.dropped) {
-    await prisma.categoryTallyDrop.upsert({
+    // Saved together with the tick so Guild Inventory can't drift from it.
+    const stockWrites = await stockDropWrites({
+      category,
+      rangeKey: body.rangeKey,
+      rows,
+      actorName: session.user.albionName,
+    });
+    const tick = prisma.categoryTallyDrop.upsert({
       where: {
         categoryId_itemId_tier_rangeKey: {
           categoryId: category.id,
@@ -56,15 +65,23 @@ export const PATCH = withMinRole(UserRole.ADMIN, async (req, { session }) => {
         droppedById: session.user.id,
       },
     });
+    await prisma.$transaction([tick, ...stockWrites]);
   } else {
-    await prisma.categoryTallyDrop.deleteMany({
-      where: {
+    await prisma.$transaction([
+      prisma.categoryTallyDrop.deleteMany({
+        where: {
+          categoryId: category.id,
+          itemId: body.itemId,
+          tier: body.tier,
+          rangeKey: body.rangeKey,
+        },
+      }),
+      stockUndropWrite({
         categoryId: category.id,
-        itemId: body.itemId,
-        tier: body.tier,
         rangeKey: body.rangeKey,
-      },
-    });
+        rows,
+      }),
+    ]);
   }
 
   return jsonOk({ ok: true, dropped: body.dropped });
@@ -108,6 +125,21 @@ export const PUT = withMinRole(UserRole.ADMIN, async (req, { session }) => {
   const rows = body.items.filter((i) => knownIds.has(i.itemId));
   if (rows.length === 0) return jsonError(400, "Unknown items.");
 
+  const stockWrites = body.dropped
+    ? await stockDropWrites({
+        category,
+        rangeKey: body.rangeKey,
+        rows,
+        actorName: session.user.albionName,
+      })
+    : [
+        stockUndropWrite({
+          categoryId: category.id,
+          rangeKey: body.rangeKey,
+          rows,
+        }),
+      ];
+
   await prisma.$transaction([
     prisma.categoryTallyDrop.deleteMany({
       where: {
@@ -130,6 +162,7 @@ export const PUT = withMinRole(UserRole.ADMIN, async (req, { session }) => {
           }),
         ]
       : []),
+    ...stockWrites,
   ]);
 
   return jsonOk({ ok: true, dropped: body.dropped, count: rows.length });

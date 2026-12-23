@@ -46,10 +46,10 @@ export const primaryNav: NavItem[] = [
 
 export const officerNav: NavItem[] = [
   {
-    href: "/officer",
-    label: "Queue",
+    href: "/officer/inventory",
+    label: "Inventory",
     icon: "package-check",
-    roles: ["OFFICER", "ADMIN", "OWNER"],
+    roles: ["ADMIN", "OWNER"],
   },
   {
     href: "/officer/tally",
