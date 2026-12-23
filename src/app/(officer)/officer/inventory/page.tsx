@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { UserRole } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
 import { loadStock } from "@/lib/stock";
@@ -17,14 +15,8 @@ export default async function GuildInventoryPage() {
 
   return (
     <div className="space-y-6">
-      <Link
-        href="/officer/tally"
-        className="inline-flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> Tally
-      </Link>
       <PageHeader
-        eyebrow="Admin • Tally"
+        eyebrow="Admin"
         title="Guild Inventory"
         description="Pieces left for regears. Ticking Dropped on a tally takes them out; unticking puts them back. Gucci Return is not included."
       />

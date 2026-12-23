@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, BarChart3, Boxes } from "lucide-react";
+import { ArrowRight, BarChart3 } from "lucide-react";
 import { UserRole } from "@prisma/client";
 import { requireMinRole } from "@/lib/auth";
 import { hasAtLeastRole } from "@/lib/permissions";
@@ -72,26 +72,6 @@ export default async function TallyIndexPage({
               </p>
               <p className="text-xs text-muted-foreground">
                 Most requested items and which roles use them.
-              </p>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-        </Link>
-      )}
-
-      {isAdmin && (
-        <Link
-          href="/officer/tally/inventory"
-          className="group surface-panel flex items-center justify-between gap-3 border border-[#BFDDA0] bg-[#EBF5E1]/70 p-4 transition-colors hover:border-[#8fbf62] dark:border-[#3b6b4a] dark:bg-[#1b3324]"
-        >
-          <div className="flex items-center gap-3">
-            <Boxes className="h-5 w-5 text-[#27500A] dark:text-[#c2ebc9]" />
-            <div>
-              <p className="font-display text-base font-semibold tracking-wide text-foreground">
-                Guild Inventory
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Pieces left for regears, after everything ticked Dropped.
               </p>
             </div>
           </div>
