@@ -31,7 +31,7 @@ import {
   orderByForUserSort,
   resolveUserSort,
 } from "@/lib/users-filter";
-import { cn, formatDateTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
@@ -53,6 +53,15 @@ const toneByStatus: Record<
   REJECTED: "muted",
   REMOVED: "destructive",
 };
+
+/** Short date for the roster ("Aug 29, 2026"). */
+function shortDate(d: Date): string {
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 
 const STATUS_FILTERS = new Set<string>(Object.values(UserStatus));
 
@@ -304,6 +313,9 @@ export default async function UsersPage({
                 className={cn(
                   "grid grid-cols-1 gap-3 px-6 py-4 md:grid-cols-[minmax(0,1.3fr)_110px_110px_minmax(7.5rem,9rem)_minmax(0,2fr)_88px] md:items-start md:gap-4",
                   "scroll-mt-24 transition-[background-color,box-shadow] duration-300",
+                  (u.status === UserStatus.REMOVED ||
+                    u.status === UserStatus.REJECTED) &&
+                    "opacity-70",
                   "data-[user-highlight]:bg-primary/15 data-[user-highlight]:shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.55)]",
                   "data-[user-highlight]:[&_[data-user-ign]]:text-primary data-[user-highlight]:[&_[data-user-ign]]:font-semibold",
                 )}
@@ -332,8 +344,8 @@ export default async function UsersPage({
                     ) : null}
                   </div>
                   <div className="mt-1 hidden text-[0.7rem] text-muted-foreground md:block">
-                    Joined {formatDateTime(u.createdAt)}
-                    {u.lastLoginAt ? ` · Last ${formatDateTime(u.lastLoginAt)}` : ""}
+                    Joined {shortDate(u.createdAt)}
+                    {u.lastLoginAt ? ` · Last seen ${shortDate(u.lastLoginAt)}` : ""}
                   </div>
                 </div>
                 <div>

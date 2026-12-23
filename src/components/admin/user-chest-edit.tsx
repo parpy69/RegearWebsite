@@ -86,7 +86,7 @@ export function UserChestEdit({ userId, currentChest }: Props) {
             className={cn(
               "font-mono text-sm",
               currentChest
-                ? "font-medium text-foreground"
+                ? "rounded-md border border-[#ED93B1] bg-[#F4C0D1] px-2 py-0.5 font-bold text-[#4B1528] dark:border-rose-400 dark:bg-[#3d1b27] dark:text-rose-300"
                 : "text-muted-foreground",
             )}
           >
