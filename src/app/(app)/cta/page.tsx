@@ -12,6 +12,24 @@ import { CtaEventList } from "@/components/cta/cta-event-list";
 export const metadata: Metadata = { title: "CTA" };
 export const dynamic = "force-dynamic";
 
+const TIPS = [
+  {
+    title: "Sign up",
+    text: "Click a CTA and sign up with your role. Add a note with the weapon(s) you want to play, e.g. “x GA or x Siegebow”.",
+    tone: "border-[#B5D0F7] bg-[#EAF1FD] text-[#0C447C] dark:border-[#2f5185] dark:bg-[#18283f] dark:text-[#bcd6fb]",
+  },
+  {
+    title: "Running late?",
+    text: "Tick “I'll be late” when you sign up (or later) so the caller knows.",
+    tone: "border-[#F5CE98] bg-[#FDF1E1] text-[#633806] dark:border-[#7d5a2a] dark:bg-[#3a2a14] dark:text-[#fad9a8]",
+  },
+  {
+    title: "The comp comes first",
+    text: "The caller may move you to a different spot or role. Once you're placed, check your spot for the build and notes.",
+    tone: "border-[#CFC8F5] bg-[#F0EDFD] text-[#3C3489] dark:border-[#5a4b9a] dark:bg-[#2a2145] dark:text-[#d4cbfa]",
+  },
+];
+
 export default async function CtaPage() {
   const { user } = await requireActiveSession();
   if (!canViewCta(user.role)) notFound();
@@ -37,20 +55,18 @@ export default async function CtaPage() {
             </Link>
           ) : undefined
         }
-        description={
-          <>
-            Click a CTA and sign up with your role. Add a note with the
-            weapon(s) you want to play, e.g. “x GA or x Siegebow”.{" "}
-            <strong className="font-semibold text-foreground">
-              Running late? Tick “I&apos;ll be late” when you sign up (or later)
-              so the caller knows.
-            </strong>{" "}
-            The comp comes first, so the caller may move you to a different spot
-            or role. Once you&apos;re placed, check your spot for the build and
-            notes.
-          </>
-        }
       />
+      <ul className="grid gap-3 md:grid-cols-3">
+        {TIPS.map((tip) => (
+          <li
+            key={tip.title}
+            className={`rounded-xl border px-4 py-3 text-sm ${tip.tone}`}
+          >
+            <p className="font-semibold">{tip.title}</p>
+            <p className="mt-0.5">{tip.text}</p>
+          </li>
+        ))}
+      </ul>
       <CtaEventList
         events={events}
         hasMore={hasMore}

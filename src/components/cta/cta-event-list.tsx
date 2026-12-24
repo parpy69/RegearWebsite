@@ -194,13 +194,30 @@ export function CtaEventList({
 
   return (
     <div className="space-y-6">
+      <section className="space-y-3">
+        <h2 className="font-display text-lg font-semibold text-foreground">Upcoming</h2>
+      {active.length === 0 ? (
+        <div className="surface-panel px-5 py-4 text-center text-sm text-muted-foreground">
+          {events.length === 0 ? "No CTAs yet." : "No upcoming CTAs."}
+        </div>
+      ) : (
+        <ul className={GRID}>
+          {active.map((ev) => (
+            <EventCard key={ev.id} ev={ev} />
+          ))}
+        </ul>
+      )}
+      </section>
+
       {canEdit ? (
+        <section className="space-y-3">
+        <h2 className="font-display text-lg font-semibold text-foreground">New CTA</h2>
         <form
           onSubmit={onCreate}
           className="surface-panel grid gap-3 p-5 md:grid-cols-[1fr_14rem_14rem_auto] md:items-end"
         >
           <div className="space-y-1.5">
-            <Label htmlFor="cta-title">New CTA</Label>
+            <Label htmlFor="cta-title">Name</Label>
             <Input
               id="cta-title"
               value={title}
@@ -260,13 +277,19 @@ export function CtaEventList({
             <p className="text-sm text-destructive md:col-span-4">{error}</p>
           ) : null}
         </form>
+        </section>
       ) : null}
 
       {canEdit ? (
-        <div className="surface-panel space-y-3 p-5">
-          <div className="flex items-baseline justify-between gap-3">
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h2 className="font-display text-lg font-semibold text-foreground">
               Presets
+              {presets.length > 0 ? (
+                <span className="ml-2 text-sm font-normal text-muted-foreground">
+                  {presets.length}
+                </span>
+              ) : null}
             </h2>
             <span className="text-xs text-muted-foreground">
               Save one from any CTA via Edit comp → Save as preset
@@ -277,7 +300,7 @@ export function CtaEventList({
               No presets yet. Build a comp (e.g. Full Brawl, ZvZ) and save it.
             </p>
           ) : (
-            <ul className="flex flex-wrap gap-2">
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {presets.map((p) => (
                 <PresetChip
                   key={p.id}
@@ -291,20 +314,8 @@ export function CtaEventList({
           {presetError ? (
             <p className="text-sm text-destructive">{presetError}</p>
           ) : null}
-        </div>
+        </section>
       ) : null}
-
-      {active.length === 0 ? (
-        <div className="surface-panel px-5 py-10 text-center text-sm text-muted-foreground">
-          {events.length === 0 ? "No CTAs yet." : "No upcoming CTAs."}
-        </div>
-      ) : (
-        <ul className={GRID}>
-          {active.map((ev) => (
-            <EventCard key={ev.id} ev={ev} />
-          ))}
-        </ul>
-      )}
 
       {past.length > 0 || hasMore ? (
         <section className="space-y-4">
@@ -417,6 +428,14 @@ function EventCard({ ev }: { ev: CtaEventSummary }) {
   );
 }
 
+/** Preset size at a glance: one pastel per party count. */
+const PARTY_TONE: Record<number, string> = {
+  1: "bg-[#E2E0D8] text-[#444441] dark:bg-[#343942] dark:text-[#d3d6db]",
+  2: "bg-[#CFE0FA] text-[#0C447C] dark:bg-[#24406b] dark:text-[#bcd6fb]",
+  3: "bg-[#FAE0BB] text-[#633806] dark:bg-[#5e4220] dark:text-[#fad9a8]",
+  4: "bg-[#D3EBB8] text-[#27500A] dark:bg-[#29523a] dark:text-[#c2ebc9]",
+};
+
 function PresetChip({
   preset,
   onRename,
@@ -441,7 +460,8 @@ function PresetChip({
   }
 
   return (
-    <li className="flex items-center gap-2 rounded-md border border-border bg-surface/50 py-1 pl-3 pr-1 text-sm">
+    <li className="rounded-xl border border-border bg-surface py-2 pl-3.5 pr-2 text-sm">
+      <div className="flex h-7 items-center justify-between gap-2">
       {editing ? (
         <input
           autoFocus
@@ -458,7 +478,7 @@ function PresetChip({
               setEditing(false);
             }
           }}
-          className="h-7 w-44 rounded border border-primary/50 bg-background px-2 font-medium text-foreground outline-none focus:ring-1 focus:ring-primary"
+          className="h-7 min-w-0 flex-1 rounded border border-primary/50 bg-background px-2 font-medium text-foreground outline-none focus:ring-1 focus:ring-primary"
         />
       ) : (
         <button
@@ -469,24 +489,32 @@ function PresetChip({
             setName(preset.name);
             setEditing(true);
           }}
-          className="group/name inline-flex items-center gap-1.5 font-medium text-foreground hover:text-primary"
+          className="group/name inline-flex min-w-0 items-center gap-1.5 font-semibold text-foreground hover:text-primary"
         >
-          {preset.name}
-          <Pencil className="h-3 w-3 text-muted-foreground group-hover/name:text-primary" />
+          <span className="truncate">{preset.name}</span>
+          <Pencil className="h-3 w-3 shrink-0 text-muted-foreground group-hover/name:text-primary" />
         </button>
       )}
-      <span className="text-xs text-muted-foreground">
-        {preset.partyCount} {preset.partyCount === 1 ? "party" : "parties"} ·{" "}
-        {preset.slotCount} spots
-      </span>
       <button
         type="button"
         aria-label={`Delete ${preset.name}`}
         onClick={onDelete}
-        className="flex h-7 w-7 items-center justify-center rounded text-muted-foreground hover:text-destructive"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-destructive"
       >
         <Trash2 className="h-3.5 w-3.5" />
       </button>
+      </div>
+      <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+        <span
+          className={cn(
+            "rounded-full px-2 py-px font-semibold",
+            PARTY_TONE[preset.partyCount] ?? PARTY_TONE[1],
+          )}
+        >
+          {preset.partyCount} {preset.partyCount === 1 ? "party" : "parties"}
+        </span>
+        {preset.slotCount} spots
+      </p>
     </li>
   );
 }
