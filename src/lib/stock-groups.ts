@@ -1,6 +1,6 @@
 /**
  * Guild Inventory blocks: one table per role, then off-hands and armor pieces.
- * Weapons are grouped by name because one weapon can be requested by several
+ * Items are grouped by name because one weapon can be requested by several
  * roles; this is the guild's own sheet layout, including the row order.
  */
 
@@ -85,21 +85,39 @@ export const STOCK_GROUPS: StockGroup[] = [
     label: "Helmets",
     head: ["#D5DDF8", "#333f70"],
     title: ["#EEF1FD", "#212845"],
-    items: [],
+    items: [
+      "Cleric Cowl", "Hellion Hood", "Assassin Hood", "Judicator Helmet",
+      "Guardian Helmet", "Feyscale Hat", "Stalker Hood", "Royal Hood",
+      "Tenacity Hood", "Mistwalker Hood", "Knight Helmet", "Scholar Cowl",
+      "Druid Cowl", "Soldier Helmet", "Dragonslayer Hood", "Demon Helmet",
+    ],
   },
   {
     id: "armor",
     label: "Armor",
     head: ["#E3D7F6", "#40336f"],
     title: ["#F4EFFC", "#2a2145"],
-    items: [],
+    items: [
+      "Mage Robe", "Robe of Purity", "Cultist Robe", "Assassin Jacket",
+      "Royal Jacket", "Hellion Jacket", "Mistwalker Jacket",
+      "Jacket of Tenacity", "Soldier Armor", "Knight Armor", "Guardian Armor",
+      "Royal Armor", "Demon Armor", "Judicator Armor", "Duskweaver Armor",
+      "Armor of Valor", "Cleric Robe", "Scholar Robe", "Dragonslayer Jacket",
+      "Druid Robe",
+    ],
   },
   {
     id: "shoes",
     label: "Shoes",
     head: ["#F6D6EA", "#5a2b52"],
     title: ["#FCEEF7", "#371c33"],
-    items: [],
+    items: [
+      "Boots of Valor", "Scholar Sandals", "Cleric Sandals", "Graveguard Boots",
+      "Guardian Boots", "Hunter Shoes", "Mercenary Shoes", "Royal Shoes",
+      "Hellion Shoes", "Feyscale Sandals", "Stalker Shoes", "Mistwalker Shoes",
+      "Cultist Sandals", "Mage Sandals", "Royal Sandals", "Shoe of Tenacity",
+      "Purity Sandals", "Duskweaver Boots", "Druid Sandals",
+    ],
   },
   {
     id: "other",
