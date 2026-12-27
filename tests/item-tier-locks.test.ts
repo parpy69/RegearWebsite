@@ -250,4 +250,13 @@ describe("catalog coverage", () => {
       ).not.toEqual([...ITEM_TIER_OPTIONS]);
     }
   });
+
+  it("uses the tiers set on an item added on the site, but not over a lock", () => {
+    const itemTiers = [8, 10];
+    expect(allowedTiersForItem("Brand New Item", { itemTiers })).toEqual([8]);
+    expect(
+      allowedTiersForItem("Brand New Item", { itemTiers, hasT10Regear: true }),
+    ).toEqual([10, 8]);
+    expect(allowedTiersForItem("HOJ", { itemTiers: [9] })).toEqual([8]);
+  });
 });

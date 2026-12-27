@@ -167,6 +167,7 @@ export const ITEM_SEEDS: readonly ItemSeed[] = [
   { name: "Knight Helmet", ...H },
   { name: "Scholar Cowl", ...H },
   { name: "Cleric Cowl", ...H },
+  { name: "Mage Cowl", ...H },
   { name: "Royal Cowl", ...H },
   { name: "Druid Cowl", ...H },
   { name: "Cowl of Purity", ...H },

@@ -59,6 +59,7 @@ export const GET = withAuth(async (req, { session }) => {
       enchantment: it.enchantment,
       itemType: it.itemType,
       slot: it.slot,
+      allowedTiers: it.allowedTiers,
     })),
   });
 });

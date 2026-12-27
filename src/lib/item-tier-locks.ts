@@ -28,6 +28,8 @@ export interface ItemTierLockOptions {
   hasBrimstoneT11?: boolean;
   /** ADMIN/OWNER edit — can still set T10/T11 without the roster flag. */
   bypassT10Lock?: boolean;
+  /** `Item.allowedTiers`: tiers set when an admin added the item on the site. */
+  itemTiers?: readonly number[];
   /** Admin-defined eligibility (roles / players) — see `TierEligibility`. */
   eligibility?: TierEligibilityGrants;
 }
@@ -200,6 +202,7 @@ add(T8_T9, [
   "Knight Helmet",
   "Scholar Cowl",
   "Cleric Cowl",
+  "Mage Cowl",
   "Cowl of Purity",
   "Royal Jacket",
   "Dragonslayer Jacket",
@@ -388,7 +391,11 @@ export function allowedTiersForItem(
     } else if (allowBsShoeTiers && BS_INCUBUS_KEYS.has(key)) {
       allowed = T7_T8;
     } else {
-      allowed = LOCKS.get(key) ?? ITEM_TIER_OPTIONS;
+      allowed =
+        LOCKS.get(key) ??
+        (opts.itemTiers?.length
+          ? [...opts.itemTiers].sort((a, b) => b - a)
+          : ITEM_TIER_OPTIONS);
     }
   }
   return withItemGrants(

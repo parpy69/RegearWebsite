@@ -184,6 +184,14 @@ model Item {
   itemType       String?  // e.g. "weapon", "armor", "cape", "consumable"
   slot           String?  // e.g. "head", "mainhand", "cape"
   iconUrl        String?
+  // Items added from Guild Inventory: tiers members may pick, which inventory
+  // table they show in, and the chest-log name when it differs from `name`.
+  allowedTiers   Int[]
+  stockGroup     String?
+  gameName       String?
+  // Removed from the list: hidden from the picker and inventory. The row stays
+  // because old requests point to it.
+  hiddenAt       DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

@@ -50,4 +50,11 @@ describe("parseStockLog", () => {
     expect(index.get(stockNameKey("Hand of Justice"))).toBe("a");
     expect(index.get(stockNameKey("HOJ"))).toBe("a");
   });
+
+  it("matches an item added on the site by its chest-log name", () => {
+    const index = buildStockNameIndex([
+      { id: "b", name: "Twinblade", gameName: "Phantom Twinblade" },
+    ]);
+    expect(index.get(stockNameKey("Phantom Twinblade"))).toBe("b");
+  });
 });

@@ -89,7 +89,7 @@ export const STOCK_GROUPS: StockGroup[] = [
       "Cleric Cowl", "Hellion Hood", "Assassin Hood", "Judicator Helmet",
       "Guardian Helmet", "Feyscale Hat", "Stalker Hood", "Royal Hood",
       "Tenacity Hood", "Mistwalker Hood", "Knight Helmet", "Scholar Cowl",
-      "Druid Cowl", "Soldier Helmet", "Dragonslayer Hood", "Demon Helmet",
+      "Druid Cowl", "Soldier Helmet", "Dragonslayer Hood", "Demon Helmet", "Mage Cowl",
     ],
   },
   {
@@ -141,14 +141,33 @@ const BY_SLOT: Record<string, string> = {
 };
 
 /** Which block an item goes in, and its row position there. */
-export function stockGroupOf(item: { name: string; slot: string | null }): {
+export function stockGroupOf(item: {
+  name: string;
+  slot: string | null;
+  stockGroup?: string | null;
+}): {
   id: string;
   order: number;
 } {
   return (
     BY_NAME.get(item.name) ?? {
-      id: BY_SLOT[item.slot ?? ""] ?? "other",
+      id: item.stockGroup ?? BY_SLOT[item.slot ?? ""] ?? "other",
       order: Number.MAX_SAFE_INTEGER,
     }
   );
 }
+
+/** What an item added to a table gets by default. */
+export const NEW_ITEM_GROUPS: Record<
+  string,
+  { itemType: "weapon" | "armor"; slot: string; tiers: number[] }
+> = {
+  tank: { itemType: "weapon", slot: "mainhand", tiers: [8] },
+  dps: { itemType: "weapon", slot: "mainhand", tiers: [9, 10] },
+  healer: { itemType: "weapon", slot: "mainhand", tiers: [8] },
+  support: { itemType: "weapon", slot: "mainhand", tiers: [8] },
+  offhand: { itemType: "weapon", slot: "offhand", tiers: [9] },
+  helmet: { itemType: "armor", slot: "head", tiers: [8, 9] },
+  armor: { itemType: "armor", slot: "chest", tiers: [9, 10] },
+  shoes: { itemType: "armor", slot: "shoes", tiers: [8] },
+};

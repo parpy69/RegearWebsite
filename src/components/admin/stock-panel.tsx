@@ -9,7 +9,13 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
+import {
+  AddItemForm,
+  ItemListPanel,
+  useRemoveItem,
+} from "@/components/admin/item-list-panel";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import type { CatalogItem } from "@/lib/item-catalog";
 import { tierTagClassName } from "@/lib/item-chip-styles";
 import { STOCK_GROUPS, stockGroupOf, type StockGroup } from "@/lib/stock-groups";
 import type { StockOverview, StockPreview, StockRow } from "@/lib/stock";
@@ -106,9 +112,15 @@ async function send(method: "POST" | "DELETE", body: unknown) {
   return data;
 }
 
-export function StockPanel({ stock }: { stock: StockOverview }) {
+export function StockPanel({
+  stock,
+  items,
+}: {
+  stock: StockOverview;
+  items: CatalogItem[];
+}) {
   const hasCount = stock.countedAt !== null;
-  const [form, setForm] = useState<"COUNT" | "RESTOCK" | null>(
+  const [form, setForm] = useState<"COUNT" | "RESTOCK" | "ITEMS" | null>(
     hasCount ? null : "COUNT",
   );
   const [level, setLevel] = useState<Level | null>(null);
@@ -149,7 +161,15 @@ export function StockPanel({ stock }: { stock: StockOverview }) {
             "No full count yet. Paste one to start."
           )}
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={BUTTON}
+            aria-expanded={form === "ITEMS"}
+            onClick={() => setForm(form === "ITEMS" ? null : "ITEMS")}
+          >
+            Add or remove items
+          </button>
           <button
             type="button"
             className={BUTTON}
@@ -170,7 +190,9 @@ export function StockPanel({ stock }: { stock: StockOverview }) {
         </div>
       </div>
 
-      {form ? (
+      {form === "ITEMS" ? (
+        <ItemListPanel items={items} onClose={() => setForm(null)} />
+      ) : form ? (
         <LogForm key={form} kind={form} onClose={() => setForm(null)} />
       ) : null}
 
@@ -310,6 +332,7 @@ function GroupTable({
   onEdit: (key: string | null) => void;
 }) {
   const { group, tiers, items } = block;
+  const remove = useRemoveItem();
   const total = sumLeft(items.flatMap((i) => [...i.tiers.values()]));
 
   return (
@@ -412,6 +435,15 @@ function GroupTable({
                           row={open}
                           onDone={() => onEdit(null)}
                         />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            remove.ask({ id: item.itemId, name: item.name })
+                          }
+                          className="text-xs text-destructive hover:underline"
+                        >
+                          Remove {item.name} from the list
+                        </button>
                       </td>
                     </tr>
                   ) : null}
@@ -434,6 +466,7 @@ function GroupTable({
           </tfoot>
         </table>
       </div>
+      {remove.dialog}
     </section>
   );
 }
@@ -579,6 +612,7 @@ function LogForm({
             setSubtract(on);
             void run(true, on);
           }}
+          onItemAdded={() => void run(true)}
         />
       ) : null}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
@@ -632,13 +666,16 @@ function PreviewDetails({
   subtract,
   busy,
   onSubtract,
+  onItemAdded,
 }: {
   kind: "COUNT" | "RESTOCK";
   preview: StockPreview;
   subtract: boolean;
   busy: boolean;
   onSubtract: (on: boolean) => void;
+  onItemAdded: () => void;
 }) {
+  const [adding, setAdding] = useState<string | null>(null);
   const isCount = kind === "COUNT";
   const list = isCount
     ? p.differences.map((d) => ({
@@ -679,11 +716,33 @@ function PreviewDetails({
         ) : null}
         {p.unknown.length > 0 ? (
           <li>
-            Left out, not on the regear list:{" "}
-            {p.unknown.map((u) => `${u.name} (${fmt(u.quantity)})`).join(", ")}.
+            Left out, not on the regear list. Click one to add it:{" "}
+            {p.unknown.map((u) => (
+              <button
+                key={u.name}
+                type="button"
+                onClick={() => setAdding(u.name)}
+                className="mr-1.5 mt-1 rounded-md border border-border px-2 py-0.5 text-foreground hover:border-primary"
+              >
+                {u.name} ({fmt(u.quantity)})
+              </button>
+            ))}
           </li>
         ) : null}
       </ul>
+      {adding ? (
+        <div className="rounded-lg border border-border bg-surface p-3">
+          <AddItemForm
+            key={adding}
+            initialName={adding}
+            onCancel={() => setAdding(null)}
+            onAdded={() => {
+              setAdding(null);
+              onItemAdded();
+            }}
+          />
+        </div>
+      ) : null}
       {p.removed > 0 ? (
         <label className="flex items-center gap-2">
           <input

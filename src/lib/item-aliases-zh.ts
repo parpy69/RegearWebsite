@@ -111,6 +111,7 @@ export const ITEM_ZH_ALIASES: Readonly<Record<string, readonly string[]>> = {
   "Lightcaller": ["唤光者法杖", "光之召喚者"],
   "Locus": ["虚无轨迹", "惡毒軌跡"],
   "Longbow": ["长弓", "長弓"],
+  "Mage Cowl": ["法师风帽", "法師風帽"],
   "Mage Robe": ["法师长袍", "法師長袍"],
   "Mage Sandals": ["法师便鞋", "法師便鞋"],
   "Mercenary Hood": ["雇佣兵兜帽", "傭兵兜帽"],
