@@ -97,7 +97,8 @@ async function seedItems() {
   // Drop legacy starter-catalog rows that nobody has submitted yet — keeps
   // autocomplete from surfacing duplicate shorthand vs full-name pairs.
   const stale = await prisma.item.findMany({
-    where: { normalizedName: { notIn: [...allowed] } },
+    // `stockGroup` is set on items admins added on the site; keep those.
+    where: { normalizedName: { notIn: [...allowed] }, stockGroup: null },
     select: { id: true, name: true, _count: { select: { submissionItems: true } } },
   });
   const removable = stale.filter((r) => r._count.submissionItems === 0);

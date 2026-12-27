@@ -215,12 +215,20 @@ function assertThreadOpenForMember(
 /** Verify that every referenced item exists. */
 async function assertItemsExist(
   items: { itemId: string; tier: number; quantity: number }[],
+  /** Items already on the ticket; those stay valid after being removed. */
+  keep: readonly { itemId: string }[] = [],
 ): Promise<void> {
   const ids = Array.from(new Set(items.map((i) => i.itemId)));
   const found = await getItemsByIds(ids);
   const missing = ids.filter((id) => !found.has(id));
   if (missing.length > 0) {
     throw new SubmissionError(400, `Unknown item id(s): ${missing.join(", ")}`);
+  }
+  const kept = new Set(keep.map((i) => i.itemId));
+  for (const item of found.values()) {
+    if (item.hiddenAt && !kept.has(item.id)) {
+      throw new SubmissionError(400, `${item.name} can't be requested anymore.`);
+    }
   }
 }
 
@@ -268,7 +276,10 @@ async function assertItemTiersAllowed(
   for (const it of items) {
     const item = found.get(it.itemId);
     if (!item) continue;
-    const allowed = allowedTiersForItem(item.name, lockOpts);
+    const allowed = allowedTiersForItem(item.name, {
+      ...lockOpts,
+      itemTiers: item.allowedTiers,
+    });
     if (!allowed.includes(it.tier)) {
       throw new SubmissionError(
         400,
@@ -438,6 +449,7 @@ export const submissionInclude = {
           enchantment: true,
           itemType: true,
           slot: true,
+          allowedTiers: true,
         },
       },
     },
@@ -611,7 +623,7 @@ export async function updateSubmission(
   const itemThreadSlug = nextSlug;
 
   if (patch.items) {
-    await assertItemsExist(patch.items);
+    await assertItemsExist(patch.items, existing.items);
     await assertItemsAllowedOnThread(
       patch.items,
       itemThreadSlug,

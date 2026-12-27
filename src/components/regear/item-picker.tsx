@@ -10,6 +10,7 @@ import { DEFAULT_ITEM_TIER } from "@/lib/item-tiers";
 import {
   allowedTiersForItem,
   snapItemTier,
+  type ItemTierLockOptions,
   type TierEligibilityGrants,
 } from "@/lib/item-tier-locks";
 
@@ -20,6 +21,7 @@ export interface PickerItem {
   enchantment: number | null;
   itemType: string | null;
   slot: string | null;
+  allowedTiers?: number[];
 }
 
 export interface SelectedItem {
@@ -27,6 +29,8 @@ export interface SelectedItem {
   name: string;
   tier: number;
   quantity: number;
+  /** Tiers set for an item added on the site; built-in items leave it empty. */
+  allowedTiers?: number[];
 }
 
 interface ItemPickerProps {
@@ -47,6 +51,16 @@ interface ItemPickerProps {
   eligibility?: TierEligibilityGrants;
   /** Daily thread — hides items restricted to other categories. */
   threadSlug?: string;
+}
+
+function tiersFor(
+  item: { name: string; allowedTiers?: number[] },
+  opts: ItemTierLockOptions,
+): readonly number[] {
+  return allowedTiersForItem(item.name, {
+    ...opts,
+    itemTiers: item.allowedTiers,
+  });
 }
 
 function keyFor(itemId: string, tier: number) {
@@ -211,7 +225,7 @@ export function ItemPicker({
       setQuery(item.name);
       setShowDropdown(false);
       setQuantity(1);
-      const allowed = allowedTiersForItem(item.name, lockOpts);
+      const allowed = tiersFor(item, lockOpts);
       setTier((prev) => snapItemTier(allowed, prev));
     },
     [lockOpts],
@@ -228,7 +242,7 @@ export function ItemPicker({
   const addItem = useCallback(() => {
     if (!pending || quantity < 1) return;
     const q = Math.max(1, Math.min(999, Math.floor(quantity)));
-    const allowed = allowedTiersForItem(pending.name, lockOpts);
+    const allowed = tiersFor(pending, lockOpts);
     if (allowed.length === 0) return;
     const t = snapItemTier(allowed, Math.floor(tier));
     const existingIdx = value.findIndex(
@@ -242,7 +256,13 @@ export function ItemPicker({
     } else {
       next = [
         ...value,
-        { itemId: pending.id, name: pending.name, tier: t, quantity: q },
+        {
+          itemId: pending.id,
+          name: pending.name,
+          tier: t,
+          quantity: q,
+          allowedTiers: pending.allowedTiers,
+        },
       ];
     }
     onChange(next);
@@ -271,7 +291,7 @@ export function ItemPicker({
   const setItemTier = useCallback(
     (itemId: string, oldTier: number, newTier: number) => {
       const row = value.find((v) => v.itemId === itemId && v.tier === oldTier);
-      const allowed = allowedTiersForItem(row?.name ?? "", lockOpts);
+      const allowed = row ? tiersFor(row, lockOpts) : [];
       const t = snapItemTier(allowed, Math.floor(newTier));
       // Moving to a tier we already track for this item → merge quantities.
       const collisionIdx = value.findIndex(
@@ -300,20 +320,20 @@ export function ItemPicker({
   );
 
   const pendingTiers = pending
-    ? allowedTiersForItem(pending.name, lockOpts)
+    ? tiersFor(pending, lockOpts)
     : [DEFAULT_ITEM_TIER];
   const pendingTierLocked = pendingTiers.length === 1;
 
   useEffect(() => {
     if (!pending) return;
-    const allowed = allowedTiersForItem(pending.name, lockOpts);
+    const allowed = tiersFor(pending, lockOpts);
     setTier((prev) => snapItemTier(allowed, prev));
   }, [pending, lockOpts]);
 
   useEffect(() => {
     let changed = false;
     const next = value.map((v) => {
-      const allowed = allowedTiersForItem(v.name, lockOpts);
+      const allowed = tiersFor(v, lockOpts);
       if (allowed.includes(v.tier)) return v;
       changed = true;
       return { ...v, tier: snapItemTier(allowed, v.tier) };
@@ -496,7 +516,7 @@ export function ItemPicker({
         ) : (
           <ul className="divide-y divide-border/40">
             {value.map((v) => {
-              const rowTiers = allowedTiersForItem(v.name, lockOpts);
+              const rowTiers = tiersFor(v, lockOpts);
               return (
               <li
                 key={keyFor(v.itemId, v.tier)}

@@ -13,6 +13,7 @@ export interface StockRow {
   name: string;
   itemType: string | null;
   slot: string | null;
+  stockGroup: string | null;
   tier: number;
   counted: number;
   added: number;
@@ -85,7 +86,15 @@ export async function loadStock(): Promise<StockOverview> {
     // Every item + tier ever stocked, so one that ran out still shows as 0.
     prisma.stockLogLine.groupBy({ by: ["itemId", "tier"] }),
     prisma.item.findMany({
-      select: { id: true, name: true, itemType: true, slot: true },
+      where: { hiddenAt: null },
+      select: {
+        id: true,
+        name: true,
+        itemType: true,
+        slot: true,
+        stockGroup: true,
+        allowedTiers: true,
+      },
     }),
   ]);
 
@@ -102,6 +111,7 @@ export async function loadStock(): Promise<StockOverview> {
       name: item.name,
       itemType: item.itemType,
       slot: item.slot,
+      stockGroup: item.stockGroup,
       tier,
       counted: 0,
       added: 0,
@@ -112,6 +122,8 @@ export async function loadStock(): Promise<StockOverview> {
     return row;
   };
   for (const k of known) rowFor(k.itemId, k.tier);
+  // Items added on the site show right away, even before any stock comes in.
+  for (const i of items) for (const t of i.allowedTiers) rowFor(i.id, t);
   for (const c of counted) {
     const row = rowFor(c.itemId, c.tier);
     if (row) row.counted += c.quantity;
@@ -163,7 +175,10 @@ export async function submitStockLog(input: {
   dryRun: boolean;
   actorName: string;
 }): Promise<StockPreview> {
-  const items = await prisma.item.findMany({ select: { id: true, name: true } });
+  const items = await prisma.item.findMany({
+    where: { hiddenAt: null },
+    select: { id: true, name: true, gameName: true },
+  });
   const index = buildStockNameIndex(items);
   const nameById = new Map(items.map((i) => [i.id, i.name]));
   const base = await latestCount();

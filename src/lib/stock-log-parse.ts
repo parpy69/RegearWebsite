@@ -71,10 +71,11 @@ const GAME_NAMES: Record<string, string[]> = {
 
 /** Lookup from any known spelling to the site's item id. */
 export function buildStockNameIndex(
-  items: Array<{ id: string; name: string }>,
+  items: Array<{ id: string; name: string; gameName?: string | null }>,
 ): Map<string, string> {
   const index = new Map<string, string>();
   for (const item of items) {
+    if (item.gameName) index.set(stockNameKey(item.gameName), item.id);
     for (const alias of GAME_NAMES[item.name] ?? []) {
       index.set(stockNameKey(alias), item.id);
     }

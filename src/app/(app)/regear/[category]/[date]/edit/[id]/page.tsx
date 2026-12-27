@@ -145,6 +145,7 @@ export default async function EditSubmissionPage({
             name: si.item.name,
             tier: si.tier,
             quantity: si.quantity,
+            allowedTiers: si.item.allowedTiers,
           })),
           notes: submission.notes ?? undefined,
           location: submission.location ?? undefined,

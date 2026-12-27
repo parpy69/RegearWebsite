@@ -223,6 +223,7 @@ export async function searchItems(
     // rare Postgres ILIKE quirks on non-Latin scripts.
     const raw = await prisma.item.findMany({
       where: {
+        hiddenAt: null,
         OR: [
           ...tokens.map((token) => ({
             normalizedName: { contains: token },
