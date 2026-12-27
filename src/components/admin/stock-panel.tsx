@@ -1,15 +1,22 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { tierTagClassName } from "@/lib/item-chip-styles";
+import { STOCK_GROUPS, stockGroupOf, type StockGroup } from "@/lib/stock-groups";
 import type { StockOverview, StockPreview, StockRow } from "@/lib/stock";
 import { cn } from "@/lib/utils";
 
-const LOW = 20;
-const GOOD = 50;
+const LOW = 30;
+const GOOD = 40;
 
 type Level = "below" | "low" | "mid" | "good";
 
@@ -51,15 +58,6 @@ const LEVELS: Array<{ id: Level; label: string; card: string; badge: string }> =
     card: GREEN,
     badge: "bg-[#D3EBB8] text-[#27500A] dark:bg-[#29523a] dark:text-[#c2ebc9]",
   },
-];
-
-const GROUPS: Array<{ id: string; label: string; match: (r: StockRow) => boolean }> = [
-  { id: "all", label: "All", match: () => true },
-  { id: "weapons", label: "Weapons", match: (r) => r.slot === "mainhand" },
-  { id: "offhands", label: "Off-hands", match: (r) => r.slot === "offhand" },
-  { id: "helmets", label: "Helmets", match: (r) => r.slot === "head" },
-  { id: "armor", label: "Armor", match: (r) => r.slot === "chest" },
-  { id: "shoes", label: "Shoes", match: (r) => r.slot === "shoes" },
 ];
 
 const BUTTON =
@@ -125,14 +123,19 @@ export function StockPanel({ stock }: { stock: StockOverview }) {
   }, [stock.rows]);
 
   const q = query.trim().toLowerCase();
-  const match = GROUPS.find((g) => g.id === group)?.match ?? (() => true);
-  const rows = stock.rows.filter(
-    (r) =>
-      match(r) &&
-      (!level || levelOf(r.left) === level) &&
-      (!q || r.name.toLowerCase().includes(q)),
-  );
-  const left = rows.reduce((n, r) => n + Math.max(0, r.left), 0);
+  const visible = (r: StockRow) => !level || levelOf(r.left) === level;
+  const blocks = useMemo(() => buildBlocks(stock.rows), [stock.rows]);
+  const shown = blocks
+    .filter((b) => group === "all" || b.group.id === group)
+    .map((b) => ({
+      ...b,
+      items: b.items.filter(
+        (i) =>
+          (!q || i.name.toLowerCase().includes(q)) &&
+          [...i.tiers.values()].some(visible),
+      ),
+    }))
+    .filter((b) => b.items.length > 0);
 
   return (
     <div className="space-y-5">
@@ -195,7 +198,7 @@ export function StockPanel({ stock }: { stock: StockOverview }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {GROUPS.map((g) => (
+            {[{ id: "all", label: "All" }, ...blocks.map((b) => b.group)].map((g) => (
               <button
                 key={g.id}
                 type="button"
@@ -220,87 +223,27 @@ export function StockPanel({ stock }: { stock: StockOverview }) {
               className="h-9 w-48 rounded-md border border-border bg-surface/70 px-3 text-sm"
             />
             <span className="ml-auto text-xs text-muted-foreground">
-              {fmt(rows.length)} rows, {fmt(left)} pieces left
+              Click a number to see its details or correct it
             </span>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-            <table className="w-full min-w-[36rem] text-sm tabular-nums">
-              <thead>
-                <tr className="text-xs text-muted-foreground">
-                  <th className="px-4 py-2.5 text-left font-semibold">Item</th>
-                  <th className="px-3 py-2.5 text-right font-semibold">Last count</th>
-                  <th className="px-3 py-2.5 text-right font-semibold">Restocked</th>
-                  <th className="px-3 py-2.5 text-right font-semibold">Dropped</th>
-                  <th className="px-3 py-2.5 text-right font-semibold">Left</th>
-                  <th className="px-4 py-2.5" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const key = `${r.itemId}#${r.tier}`;
-                  const badge = LEVELS.find((l) => l.id === levelOf(r.left))?.badge;
-                  return (
-                    <Fragment key={key}>
-                      <tr className="border-t border-border/70">
-                        <td className="px-4 py-1.5">
-                          <span
-                            className={cn(
-                              "mr-2.5 inline-block w-8 rounded px-1 text-center text-[0.65rem] font-semibold leading-4",
-                              tierTagClassName(r.tier),
-                            )}
-                          >
-                            T{r.tier}
-                          </span>
-                          {r.name}
-                        </td>
-                        <td className="px-3 py-1.5 text-right">{fmt(r.counted)}</td>
-                        <td className="px-3 py-1.5 text-right">
-                          {r.added ? signed(r.added) : <Dash />}
-                        </td>
-                        <td className="px-3 py-1.5 text-right">
-                          {r.dropped ? fmt(-r.dropped) : <Dash />}
-                        </td>
-                        <td className="px-3 py-1.5 text-right">
-                          <span
-                            className={cn(
-                              "inline-block min-w-12 rounded-md px-2 py-0.5 text-center font-semibold",
-                              badge,
-                            )}
-                          >
-                            {fmt(r.left)}
-                          </span>
-                        </td>
-                        <td className="px-4 py-1.5 text-right">
-                          <button
-                            type="button"
-                            aria-expanded={editing === key}
-                            aria-label={`Correct ${r.name} T${r.tier}`}
-                            onClick={() => setEditing(editing === key ? null : key)}
-                            className="text-xs text-muted-foreground underline-offset-2 hover:text-primary hover:underline"
-                          >
-                            Correct
-                          </button>
-                        </td>
-                      </tr>
-                      {editing === key ? (
-                        <tr>
-                          <td colSpan={6} className="px-4 pb-3 pt-1">
-                            <CorrectForm row={r} onDone={() => setEditing(null)} />
-                          </td>
-                        </tr>
-                      ) : null}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-            {rows.length === 0 ? (
-              <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-                Nothing matches these filters.
-              </p>
-            ) : null}
-          </div>
+          {shown.length > 0 ? (
+            <div className="gap-4 lg:columns-2 2xl:columns-3">
+              {shown.map((b) => (
+                <GroupTable
+                  key={b.group.id}
+                  block={b}
+                  visible={visible}
+                  editing={editing}
+                  onEdit={setEditing}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-border bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
+              Nothing matches these filters.
+            </p>
+          )}
         </>
       ) : null}
 
@@ -309,8 +252,190 @@ export function StockPanel({ stock }: { stock: StockOverview }) {
   );
 }
 
-function Dash() {
-  return <span className="text-muted-foreground">0</span>;
+interface StockBlockItem {
+  itemId: string;
+  name: string;
+  order: number;
+  tiers: Map<number, StockRow>;
+}
+
+interface StockBlock {
+  group: StockGroup;
+  tiers: number[];
+  items: StockBlockItem[];
+}
+
+/** One block per role / slot: items down, tiers across. */
+function buildBlocks(rows: StockRow[]): StockBlock[] {
+  const items = new Map<string, Map<string, StockBlockItem>>();
+  for (const r of rows) {
+    const { id, order } = stockGroupOf(r);
+    const group = items.get(id) ?? new Map<string, StockBlockItem>();
+    items.set(id, group);
+    const item = group.get(r.itemId) ?? {
+      itemId: r.itemId,
+      name: r.name,
+      order,
+      tiers: new Map<number, StockRow>(),
+    };
+    group.set(r.itemId, item);
+    item.tiers.set(r.tier, r);
+  }
+  return STOCK_GROUPS.flatMap((group) => {
+    const list = [...(items.get(group.id)?.values() ?? [])];
+    if (list.length === 0) return [];
+    list.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+    const tiers = [...new Set(list.flatMap((i) => [...i.tiers.keys()]))].sort(
+      (a, b) => a - b,
+    );
+    return [{ group, tiers, items: list }];
+  });
+}
+
+function sumLeft(rows: Iterable<StockRow | undefined>): number {
+  let n = 0;
+  for (const r of rows) n += r?.left ?? 0;
+  return n;
+}
+
+function GroupTable({
+  block,
+  visible,
+  editing,
+  onEdit,
+}: {
+  block: StockBlock;
+  visible: (r: StockRow) => boolean;
+  editing: string | null;
+  onEdit: (key: string | null) => void;
+}) {
+  const { group, tiers, items } = block;
+  const total = sumLeft(items.flatMap((i) => [...i.tiers.values()]));
+
+  return (
+    <section
+      style={
+        {
+          "--h": group.head[0],
+          "--dh": group.head[1],
+          "--t": group.title[0],
+          "--dt": group.title[1],
+        } as CSSProperties
+      }
+      className="mb-4 break-inside-avoid overflow-hidden rounded-xl border border-border bg-surface"
+    >
+      <div className="flex items-baseline justify-between gap-3 bg-[var(--t)] px-4 py-2.5 dark:bg-[var(--dt)]">
+        <h2 className="font-display text-lg font-bold uppercase tracking-wide">
+          {group.label}
+        </h2>
+        <span className="text-sm font-semibold tabular-nums">
+          {fmt(total)} left
+        </span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm tabular-nums">
+          <thead>
+            <tr className="bg-[var(--h)] text-xs font-semibold dark:bg-[var(--dh)]">
+              <th scope="col" className="px-4 py-2 text-left">
+                Item
+              </th>
+              {tiers.map((t) => (
+                <th key={t} scope="col" className="w-16 px-2 py-2 text-center">
+                  T{t}
+                </th>
+              ))}
+              <th scope="col" className="w-20 px-3 py-2 text-center">
+                Total
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => {
+              const open = [...item.tiers.values()].find(
+                (r) => editing === `${r.itemId}#${r.tier}`,
+              );
+              return (
+                <Fragment key={item.itemId}>
+                  <tr className="border-t border-border/70">
+                    <th scope="row" className="px-4 py-1.5 text-left font-medium">
+                      {item.name}
+                    </th>
+                    {tiers.map((t) => {
+                      const r = item.tiers.get(t);
+                      if (!r) {
+                        return (
+                          <td
+                            key={t}
+                            className="border-l border-border/50 text-center text-muted-foreground/50"
+                          >
+                            ·
+                          </td>
+                        );
+                      }
+                      const key = `${r.itemId}#${r.tier}`;
+                      return (
+                        <td key={t} className="border-l border-border/50 p-0">
+                          <button
+                            type="button"
+                            aria-expanded={editing === key}
+                            aria-label={`${r.name} T${t}: ${r.left} left`}
+                            onClick={() => onEdit(editing === key ? null : key)}
+                            className={cn(
+                              "block w-full px-2 py-1.5 text-center font-semibold hover:underline",
+                              LEVELS.find((l) => l.id === levelOf(r.left))?.badge,
+                              !visible(r) && "opacity-30",
+                              editing === key && "ring-2 ring-inset ring-current",
+                            )}
+                          >
+                            {fmt(r.left)}
+                          </button>
+                        </td>
+                      );
+                    })}
+                    <td className="border-l border-border/50 px-3 py-1.5 text-center font-semibold">
+                      {fmt(sumLeft(item.tiers.values()))}
+                    </td>
+                  </tr>
+                  {open ? (
+                    <tr>
+                      <td
+                        colSpan={tiers.length + 2}
+                        className="space-y-2 border-t border-border/70 bg-background/60 px-4 py-3"
+                      >
+                        <p>
+                          <span className="font-semibold">T{open.tier}</span>{" "}
+                          {fmt(open.counted)} counted, {fmt(open.added)} restocked,{" "}
+                          {fmt(open.dropped)} dropped
+                        </p>
+                        <CorrectForm
+                          key={open.tier}
+                          row={open}
+                          onDone={() => onEdit(null)}
+                        />
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-[var(--h)] bg-[var(--t)] font-semibold dark:border-[var(--dh)] dark:bg-[var(--dt)]">
+              <th scope="row" className="px-4 py-2 text-left">
+                Total
+              </th>
+              {tiers.map((t) => (
+                <td key={t} className="px-2 py-2 text-center">
+                  {fmt(sumLeft(items.map((i) => i.tiers.get(t))))}
+                </td>
+              ))}
+              <td className="px-3 py-2 text-center">{fmt(total)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  );
 }
 
 /** Type the real amount; the site works out the difference. */
