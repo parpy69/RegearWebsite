@@ -11,8 +11,8 @@ import {
 } from "@/lib/users-filter";
 import { cn } from "@/lib/utils";
 
-const STATUS_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "all", label: "All statuses" },
+const ALL_STATUSES = { value: "all", label: "All statuses" };
+const STATUS_OPTIONS: Array<{ value: UserStatus; label: string }> = [
   { value: UserStatus.ACTIVE, label: "Active" },
   { value: UserStatus.PENDING, label: "Pending" },
   { value: UserStatus.SUSPENDED, label: "Suspended" },
@@ -35,11 +35,14 @@ const triggerClass = (active: boolean) =>
  */
 export function UsersFilterBar({
   status,
+  statuses,
   sort,
   role,
   roleOptions,
 }: {
   status: string;
+  /** Statuses that belong to the open tab. */
+  statuses: UserStatus[];
   sort: UserSortValue;
   role: string;
   roleOptions: Array<{ value: string; label: string }>;
@@ -73,7 +76,10 @@ export function UsersFilterBar({
       <FilterListbox
         ariaLabel="Filter by status"
         value={status}
-        options={STATUS_OPTIONS}
+        options={[
+          ALL_STATUSES,
+          ...STATUS_OPTIONS.filter((o) => statuses.includes(o.value)),
+        ]}
         active={status !== "all"}
         minWidth="min-w-[9rem]"
         onChange={(v) => patch({ status: v })}

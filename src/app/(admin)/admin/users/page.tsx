@@ -25,6 +25,7 @@ import { AlbionSyncPanel } from "@/components/admin/albion-sync-panel";
 import { RoleManager } from "@/components/admin/role-manager";
 import { UserEligibilityButton } from "@/components/admin/user-eligibility-button";
 import { UserChestEdit } from "@/components/admin/user-chest-edit";
+import { DeactivatedList } from "@/components/admin/deactivated-list";
 import { UsersFilterBar } from "@/components/admin/users-filter-bar";
 import { UsersIgnSearch } from "@/components/admin/users-ign-search";
 import {
@@ -63,6 +64,14 @@ function shortDate(d: Date): string {
   });
 }
 
+/** Accounts that can't use the site anymore; listed in their own tab. */
+const DEACTIVATED: UserStatus[] = [
+  UserStatus.REMOVED,
+  UserStatus.SUSPENDED,
+  UserStatus.REJECTED,
+];
+const MEMBERS: UserStatus[] = [UserStatus.ACTIVE, UserStatus.PENDING];
+
 const STATUS_FILTERS = new Set<string>(Object.values(UserStatus));
 
 /**
@@ -73,16 +82,27 @@ const STATUS_FILTERS = new Set<string>(Object.values(UserStatus));
 export default async function UsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; sort?: string; role?: string }>;
+  searchParams: Promise<{
+    status?: string;
+    sort?: string;
+    role?: string;
+    tab?: string;
+  }>;
 }) {
   const { user: actor } = await requireMinRole(UserRole.OFFICER);
   const isAdminStaff = hasAtLeastRole(actor.role, "ADMIN");
 
   const raw = await searchParams;
-  const statusFilter =
+  const rawStatus =
     raw.status && raw.status !== "all" && STATUS_FILTERS.has(raw.status)
       ? (raw.status as UserStatus)
       : null;
+  const showDeactivated =
+    raw.tab === "deactivated" ||
+    (!raw.tab && rawStatus !== null && DEACTIVATED.includes(rawStatus));
+  const tabStatuses = showDeactivated ? DEACTIVATED : MEMBERS;
+  const statusFilter =
+    rawStatus && tabStatuses.includes(rawStatus) ? rawStatus : null;
   const sort = resolveUserSort(raw.sort);
 
   const categories = await listAssignableCategories();
@@ -102,7 +122,7 @@ export default async function UsersPage({
         : {};
 
   const users = await prisma.user.findMany({
-    where: { ...(statusFilter ? { status: statusFilter } : {}), ...roleWhere },
+    where: { status: statusFilter ?? { in: tabStatuses }, ...roleWhere },
     orderBy: orderByForUserSort(sort),
     select: {
       id: true,
@@ -116,6 +136,19 @@ export default async function UsersPage({
       categoryAccess: { select: { categoryId: true } },
     },
   });
+
+  const [memberTotal, deactivatedTotal, regearCounts] = await Promise.all([
+    prisma.user.count({ where: { status: { in: MEMBERS } } }),
+    prisma.user.count({ where: { status: { in: DEACTIVATED } } }),
+    showDeactivated
+      ? prisma.regearSubmission.groupBy({
+          by: ["submitterId", "status"],
+          where: { submitterId: { in: users.map((u) => u.id) } },
+          _count: { _all: true },
+          _max: { createdAt: true },
+        })
+      : Promise.resolve([]),
+  ]);
 
   const [pendingMembershipCount, pendingResetCount] = await Promise.all([
     isAdminStaff
@@ -222,11 +255,41 @@ export default async function UsersPage({
         </div>
       ) : null}
 
-      <ChestSyncSection />
+      {showDeactivated ? null : (
+        <>
+          <ChestSyncSection />
 
-      <AlbionSyncPanel />
+          <AlbionSyncPanel />
 
-      {isAdminStaff ? <RoleManager roles={customRoleRows} /> : null}
+          {isAdminStaff ? <RoleManager roles={customRoleRows} /> : null}
+        </>
+      )}
+
+      <nav aria-label="User lists" className="flex flex-wrap gap-2">
+        {[
+          { href: "/admin/users", label: "Members", total: memberTotal, on: !showDeactivated },
+          {
+            href: "/admin/users?tab=deactivated",
+            label: "Deactivated",
+            total: deactivatedTotal,
+            on: showDeactivated,
+          },
+        ].map((t) => (
+          <Link
+            key={t.label}
+            href={t.href}
+            aria-current={t.on ? "page" : undefined}
+            className={cn(
+              "rounded-md border px-3.5 py-1.5 text-sm font-medium transition-colors",
+              t.on
+                ? "border-amber-300/80 bg-amber-100/60 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200"
+                : "border-border/70 text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label} <span className="ml-1 tabular-nums opacity-70">{t.total}</span>
+          </Link>
+        ))}
+      </nav>
 
       <div className="surface-panel overflow-visible">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-3">
@@ -237,6 +300,7 @@ export default async function UsersPage({
             <Suspense fallback={null}>
               <UsersFilterBar
                 status={filterValue}
+                statuses={tabStatuses}
                 sort={sort}
                 role={roleFilter}
                 roleOptions={roleOptionsForFilter}
@@ -250,6 +314,7 @@ export default async function UsersPage({
                 albionName: u.albionName,
               }))}
               filtered={Boolean(statusFilter) || roleFilter !== "all"}
+              otherTab={showDeactivated ? "Members" : "Deactivated"}
             />
             <span className="text-xs text-muted-foreground">
               {users.length} user{users.length === 1 ? "" : "s"}
@@ -259,6 +324,41 @@ export default async function UsersPage({
           </div>
         </div>
 
+        {showDeactivated ? (
+          <DeactivatedList
+            canChangeStatus={isAdminStaff}
+            users={users.map((u) => {
+              const mine = regearCounts.filter((c) => c.submitterId === u.id);
+              const count = (status: string) =>
+                mine.find((c) => c.status === status)?._count._all ?? 0;
+              const last = mine.reduce<Date | null>((d, c) => {
+                const at = c._max.createdAt;
+                return at && (!d || at > d) ? at : d;
+              }, null);
+              const kickGate = isAdminStaff
+                ? canKickUser({
+                    actor: { id: actor.id, role: actor.role },
+                    target: { id: u.id, role: u.role },
+                  })
+                : { ok: false as const };
+              return {
+                id: u.id,
+                albionName: u.albionName,
+                status: u.status,
+                chestNumber: u.chestNumber,
+                joined: shortDate(u.createdAt),
+                lastSeen: u.lastLoginAt ? shortDate(u.lastLoginAt) : null,
+                pending: count("PENDING"),
+                approved: count("APPROVED"),
+                delivered: count("REGEARED"),
+                denied: count("REJECTED"),
+                lastRequest: last ? shortDate(last) : null,
+                canDelete: kickGate.ok,
+              };
+            })}
+          />
+        ) : (
+        <>
         <div className="hidden grid-cols-[minmax(0,1.3fr)_110px_110px_minmax(7.5rem,9rem)_minmax(0,2fr)_88px] gap-4 border-b border-border px-6 py-3 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground md:grid">
           <div>Albion IGN</div>
           <div>Guild role</div>
@@ -403,12 +503,16 @@ export default async function UsersPage({
             );
           })}
         </ul>
+        </>
+        )}
 
         {users.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted-foreground">
             {statusFilter || roleLabel
               ? "No users match these filters."
-              : "No users yet."}
+              : showDeactivated
+                ? "No deactivated accounts."
+                : "No users yet."}
           </div>
         ) : null}
       </div>

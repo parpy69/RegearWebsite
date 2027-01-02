@@ -55,8 +55,11 @@ export function pickUserByIgnQuery(
 export function UsersIgnSearch({
   users,
   filtered,
+  otherTab,
 }: {
   users: readonly UsersIgnSearchEntry[];
+  /** The tab this list does not include, named when nothing matches. */
+  otherTab: string;
   /** True when a status filter is active (affects empty-state copy). */
   filtered?: boolean;
 }) {
@@ -80,7 +83,7 @@ export function UsersIgnSearch({
       setMessage(
         filtered
           ? "No match in this filter — try All statuses"
-          : "No user with that name",
+          : `No match here. Try the ${otherTab} tab`,
       );
       return;
     }
