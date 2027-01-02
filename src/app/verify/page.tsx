@@ -70,7 +70,9 @@ export default async function VerifyPage() {
                   {user.albionName}
                 </div>
               </div>
-              <Badge tone={view.tone}>{user.status}</Badge>
+              <Badge tone={view.tone}>
+                {view.kind === "form" ? "Screenshot needed" : user.status}
+              </Badge>
             </div>
           </div>
 

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { ScreenshotField } from "@/components/auth/screenshot-field";
+import { SCREENSHOT_REQUIRED, shrinkScreenshot } from "@/lib/screenshot-file";
 
 interface FieldError {
   path: (string | number)[];
@@ -16,8 +18,9 @@ interface FieldError {
  * passwords + non-empty IGN) so the user gets fast feedback, but the server
  * repeats every check — never trust the client.
  *
- * After a successful signup we push the user to /verify. New accounts land
- * as PENDING and can't touch regear routes until an admin approves them.
+ * The character-select screenshot is part of signup: no screenshot, no account.
+ * After a successful signup we push the user to /verify, where they wait as
+ * PENDING until an admin approves the request.
  */
 export function RegisterForm() {
   const router = useRouter();
@@ -26,6 +29,8 @@ export function RegisterForm() {
     password: "",
     confirmPassword: "",
   });
+  const [file, setFile] = useState<File | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
@@ -44,6 +49,7 @@ export function RegisterForm() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting || pending) return;
     setError(null);
     setFieldErrors({});
 
@@ -51,12 +57,24 @@ export function RegisterForm() {
       setFieldErrors({ confirmPassword: "Passwords do not match" });
       return;
     }
+    if (!file) {
+      setFieldErrors({ screenshot: SCREENSHOT_REQUIRED });
+      return;
+    }
 
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(form),
-    });
+    setSubmitting(true);
+    let res: Response;
+    try {
+      const body = new FormData();
+      for (const [key, value] of Object.entries(form)) body.append(key, value);
+      body.append("screenshot", await shrinkScreenshot(file));
+      res = await fetch("/api/auth/register", { method: "POST", body });
+    } catch {
+      setError("Couldn't send your request. Check your connection and try again.");
+      return;
+    } finally {
+      setSubmitting(false);
+    }
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       const msg: string = body?.error?.message ?? "Registration failed";
@@ -88,8 +106,9 @@ export function RegisterForm() {
           Create account
         </h2>
         <p className="text-sm text-muted-foreground">
-          Use your exact Albion in-game name. An officer will verify your guild
-          membership before you can submit regears.
+          Use your exact Albion in-game name and upload a screenshot of your
+          character selection screen. An admin will check it before you can
+          submit regears.
         </p>
       </div>
 
@@ -122,6 +141,19 @@ export function RegisterForm() {
         error={fieldErrors.confirmPassword}
       />
 
+      <ScreenshotField
+        file={file}
+        error={fieldErrors.screenshot ?? null}
+        onChange={(next, problem) => {
+          setFile(next);
+          setFieldErrors((m) => {
+            const rest = { ...m };
+            delete rest.screenshot;
+            return problem ? { ...rest, screenshot: problem } : rest;
+          });
+        }}
+      />
+
       {error && Object.keys(fieldErrors).length === 0 ? (
         <p
           role="alert"
@@ -131,7 +163,7 @@ export function RegisterForm() {
         </p>
       ) : null}
 
-      <Button type="submit" className="w-full" loading={pending}>
+      <Button type="submit" className="w-full" loading={submitting || pending}>
         Create account
       </Button>
 

@@ -10,7 +10,8 @@ import {
   signSessionToken,
 } from "@/lib/session";
 import { toSessionUser } from "@/lib/auth";
-import { jsonError, jsonOk, parseJson, withApi } from "@/lib/api";
+import { jsonError, jsonOk, withApi } from "@/lib/api";
+import { deleteByUrl, saveVerificationScreenshot, UploadError } from "@/lib/uploads";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -22,8 +23,9 @@ export const runtime = "nodejs";
 const REGISTER_LIMIT = { limit: 20, windowMs: 15 * 60_000 };
 
 /**
- * IGN-only signup. Registration is intentionally minimal: only in-game name +
- * password. Every account lands as `status = PENDING` (needs admin/officer
+ * Signup: in-game name, password and a character-select screenshot. The account
+ * and its membership request are created together, so nobody sits as PENDING
+ * without a screenshot for admins to review. Every account lands as `status = PENDING` (needs admin/officer
  * approval before hitting the regear system) except the bootstrap admin
  * configured via `INITIAL_ADMIN_ALBION_NAME`, which comes in ACTIVE + ADMIN so
  * a fresh install can approve everyone else.
@@ -63,7 +65,22 @@ export const POST = withApi(async (req) => {
     });
   }
 
-  const input = await parseJson(req, registerSchema);
+  // JSON (no file) still works for the first owner account and, outside
+  // production, for the smoke scripts.
+  const isMultipart = (req.headers.get("content-type") ?? "")
+    .toLowerCase()
+    .startsWith("multipart/form-data");
+  let raw: unknown;
+  try {
+    raw = isMultipart
+      ? Object.fromEntries(await req.formData())
+      : await req.json();
+  } catch {
+    return jsonError(400, "Invalid request body");
+  }
+  const input = registerSchema.parse(raw);
+  const upload = (raw as { screenshot?: unknown }).screenshot;
+  const file = upload instanceof File && upload.size > 0 ? upload : null;
 
   const normalizedIgn = normalizeIgn(input.albionName);
   const passwordHash = await hashPassword(input.password);
@@ -88,6 +105,35 @@ export const POST = withApi(async (req) => {
     canBootstrap &&
     (userCount === 0 || (bootstrapIgn.length > 0 && bootstrapIgn === normalizedIgn));
 
+  if (!shouldBootstrap && !file && process.env.NODE_ENV === "production") {
+    return jsonError(
+      400,
+      "Upload your character selection screenshot first. Your request can't be sent without it.",
+      { field: "screenshot" },
+    );
+  }
+
+  const taken = () =>
+    jsonError(409, "That in-game name is already taken", {
+      field: "albionName",
+    });
+  // Checked before the upload so a taken name doesn't store a file.
+  if (await prisma.user.findUnique({ where: { normalizedIgn }, select: { id: true } })) {
+    return taken();
+  }
+
+  let screenshotUrl: string | null = null;
+  if (file && !shouldBootstrap) {
+    try {
+      screenshotUrl = (await saveVerificationScreenshot(file)).url;
+    } catch (err) {
+      if (err instanceof UploadError) {
+        return jsonError(400, err.message, { field: "screenshot" });
+      }
+      throw err;
+    }
+  }
+
   let user;
   try {
     user = await prisma.user.create({
@@ -97,18 +143,27 @@ export const POST = withApi(async (req) => {
         passwordHash,
         role: shouldBootstrap ? UserRole.OWNER : UserRole.MEMBER,
         status: shouldBootstrap ? UserStatus.ACTIVE : UserStatus.PENDING,
+        ...(screenshotUrl
+          ? {
+              membershipRequests: {
+                create: {
+                  ignAtRequest: input.albionName.trim(),
+                  screenshotUrl,
+                },
+              },
+            }
+          : {}),
       },
     });
   } catch (err) {
+    if (screenshotUrl) await deleteByUrl(screenshotUrl).catch(() => {});
     if (
       err instanceof Prisma.PrismaClientKnownRequestError &&
       err.code === "P2002"
     ) {
       // Both `albionName` and `normalizedIgn` are unique — either firing here
       // means the IGN is taken. Surface a friendly message either way.
-      return jsonError(409, "That in-game name is already taken", {
-        field: "albionName",
-      });
+      return taken();
     }
     throw err;
   }
